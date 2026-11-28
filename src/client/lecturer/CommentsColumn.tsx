@@ -1,41 +1,59 @@
 import { clockTime } from "../time";
+import { isOpen } from "../../shared/feedback";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, ok } from "../api";
 import { useToast } from "../toast";
 import { BackIcon, CheckIcon, IgnoreIcon, PinIcon } from "./icons";
+import { withStatus } from "./comment-status";
 import { STATUS_LABEL, useInbox, type CommentStatus } from "./queries";
 
 type Inbox = NonNullable<ReturnType<typeof useInbox>["data"]>;
 type Item = Inbox["open"][number];
 export type LecturerComment = Inbox["dealtWith"][number];
 
-/** Sets statuses with Undo: the toast puts every Comment back to the status it had. */
+/**
+ * Sets statuses with Undo: the toast puts every Comment back to the status it had. Each change
+ * shows at once in every cached Comment list (optimistic), then the refetch confirms it; a
+ * refused change puts the lists back.
+ */
 export function useSetStatus(courseId: string) {
   const client = useQueryClient();
   const toast = useToast();
   const route = api.api.lecturer.courses[":courseId"].comments.status;
   const send = async (ids: number[], status: CommentStatus) =>
     ok(await route.$post({ param: { courseId }, json: { ids, status } }));
+  const comments = { queryKey: ["comments"] };
+  async function showNow(ids: number[], status: CommentStatus) {
+    await client.cancelQueries(comments);
+    const before = client.getQueriesData(comments);
+    client.setQueriesData(comments, (data: unknown) => (data === undefined ? data : withStatus(data, ids, status)));
+    return before;
+  }
+  const putBack = (before: Awaited<ReturnType<typeof showNow>>) => {
+    for (const [key, data] of before) client.setQueryData(key, data);
+  };
 
+  type Change = { before: { id: number; status: CommentStatus }[]; status: CommentStatus };
   const mutation = useMutation({
-    mutationFn: async (change: { before: { id: number; status: CommentStatus }[]; status: CommentStatus }) => {
-      await send(
-        change.before.map((c) => c.id),
-        change.status,
-      );
-    },
+    mutationFn: (change: Change) => send(change.before.map((c) => c.id), change.status),
+    onMutate: (change: Change) => showNow(change.before.map((c) => c.id), change.status),
+    onError: (_error, _change, before) => before && putBack(before),
+    onSettled: () => client.invalidateQueries(comments),
     onSuccess: (_, change) => {
-      void client.invalidateQueries({ queryKey: ["comments"] });
       const n = change.before.length;
       const what = n === 1 ? "Comment" : `${n} Comments`;
       const message = change.status === "new" ? "Back in the list" : `${what} ${STATUS_LABEL[change.status].toLowerCase()}`;
       toast.show(message, () => {
         const byStatus = new Map<CommentStatus, { id: number }[]>();
         for (const c of change.before) byStatus.set(c.status, [...(byStatus.get(c.status) ?? []), c]);
-        void Promise.all([...byStatus].map(([status, cs]) => send(cs.map((c) => c.id), status))).then(() =>
-          client.invalidateQueries({ queryKey: ["comments"] }),
-        );
+        void Promise.all(
+          [...byStatus].map(async ([status, cs]) => {
+            const ids = cs.map((c) => c.id);
+            const before = await showNow(ids, status);
+            await send(ids, status).catch(() => putBack(before));
+          }),
+        ).then(() => client.invalidateQueries(comments));
       });
     },
   });
@@ -107,6 +125,7 @@ export function CommentsColumn({ courseId, sessionId }: { courseId: string; sess
                 </div>
               </div>
               <span className="icons">
+                <StatusSelect status={c.status} onChange={(status) => act([c], status)} />
                 <button className="ib" aria-label="Back to the list" title="Back to the list" onClick={() => act([c], "new")}>
                   <BackIcon />
                 </button>
@@ -193,5 +212,63 @@ export function CommentMeta({ c, sessionTopic, showTopic = true }: { c: Lecturer
       {c.present !== null && <span>{c.present ? "checked in" : "not checked in"}</span>}
       <span className="num">{clockTime(c.createdAt)}</span>
     </>
+  );
+}
+
+/** Every status for every Comment, Ignored and Addressed included, so any can be moved back. */
+export function StatusSelect({ status, onChange }: { status: CommentStatus; onChange: (status: CommentStatus) => void }) {
+  return (
+    <select className="status-select" aria-label="Status" value={status} onChange={(e) => onChange(e.target.value as CommentStatus)}>
+      {(Object.keys(STATUS_LABEL) as CommentStatus[]).map((s) => (
+        <option key={s} value={s}>{STATUS_LABEL[s]}</option>
+      ))}
+    </select>
+  );
+}
+
+/**
+ * One Comment with its actions, on the all-comments screen and the Course desk: pin, Addressed
+ * and Ignore while open, Back to the list once dealt with, and the status select always.
+ */
+export function CommentCard({ c, act, showDate = false }: { c: LecturerComment; act: (status: CommentStatus) => void; showDate?: boolean }) {
+  const pinned = c.status === "pinned";
+  return (
+    <div className={`card cm ${pinned ? "pinned" : ""}`}>
+      <div className="body">
+        <div className={`cm-text ${isOpen(c.status) ? "" : "muted"}`}>{c.text}</div>
+        <div className="cm-meta">
+          <CommentMeta c={c} />
+          {showDate && (
+            <span className="num">{new Date(c.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
+          )}
+        </div>
+      </div>
+      <span className="icons">
+        {isOpen(c.status) ? (
+          <>
+            <button
+              className={`ib ${pinned ? "on" : ""}`}
+              aria-label={pinned ? "Unpin" : "Pin to top"}
+              aria-pressed={pinned}
+              title={pinned ? "Unpin" : "Pin to top"}
+              onClick={() => act(pinned ? "new" : "pinned")}
+            >
+              <PinIcon />
+            </button>
+            <button className="ib ok" aria-label="Addressed" title="Addressed" onClick={() => act("addressed")}>
+              <CheckIcon />
+            </button>
+            <button className="ib bad" aria-label="Ignore" title="Ignore" onClick={() => act("ignored")}>
+              <IgnoreIcon />
+            </button>
+          </>
+        ) : (
+          <button className="ib" aria-label="Back to the list" title="Back to the list" onClick={() => act("new")}>
+            <BackIcon />
+          </button>
+        )}
+        <StatusSelect status={c.status} onChange={act} />
+      </span>
+    </div>
   );
 }

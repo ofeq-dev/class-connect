@@ -178,6 +178,8 @@ export interface AttendanceModule {
    * before the Course itself is deleted (the demo seed's --replace).
    */
   deleteCourseData(courseId: number): void;
+  /** Deletes a Student's Check-ins, marks and held scans in every Session (before their Roster entry goes). */
+  deleteStudentData(rosterEntryId: number): void;
 }
 
 export interface AttendanceDeps {
@@ -398,6 +400,23 @@ export function createAttendanceModule({
         tx.delete(heldScan).where(inArray(heldScan.sessionId, sessionIds)).run();
       });
       scheduleChanged();
+    },
+
+    deleteStudentData(rosterEntryId) {
+      const sessionIds = db.transaction((tx) => {
+        const touched = [
+          ...tx.delete(attendance).where(eq(attendance.rosterEntryId, rosterEntryId)).returning({ sessionId: attendance.sessionId }).all(),
+          ...tx.delete(heldScan).where(eq(heldScan.rosterEntryId, rosterEntryId)).returning({ sessionId: heldScan.sessionId }).all(),
+        ];
+        return [...new Set(touched.map((r) => r.sessionId))];
+      });
+      for (const sessionId of sessionIds) {
+        try {
+          changed(sessionId, "lecturer", true);
+        } catch (e) {
+          if (!(e instanceof NotFoundError)) throw e; // rows left by a deleted Session: nobody to tell
+        }
+      }
     },
 
     openWindow(sessionId, lecturer) {

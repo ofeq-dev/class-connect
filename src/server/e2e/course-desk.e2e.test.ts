@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { aCourse, aRoster, aSession, listen, makeTestApp, openSse, signInLecturer, type TestApp } from "../testing";
+import { aClaimedStudent, aCourse, anAssignmentWithCriteria, aRoster, aSession, listen, makeTestApp, openSse, signInLecturer, type TestApp } from "../testing";
 
 let t: TestApp;
 let server: Awaited<ReturnType<typeof listen>>;
@@ -115,5 +115,37 @@ describe("Course desk over HTTP", () => {
     const res = await fetch(`${server.url}/api/lecturer/courses/${aCourse(t).id}/attendance.xlsx`);
     expect(res.status).toBe(401);
     expect((await call("GET", "/courses/999/attendance.xlsx")).status).toBe(404);
+  });
+});
+
+describe("Editing and deleting a Student over HTTP", () => {
+  it("corrects a Student's name and student ID", async () => {
+    const { id } = aCourse(t);
+    const [dana] = aRoster(t, id, 2);
+    const res = await call("PATCH", `/courses/${id}/roster/${dana!.id}`, { name: "Dana Levi-Cohen", studentId: "2001" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ id: dana!.id, name: "Dana Levi-Cohen", studentId: "2001" });
+    expect((await call("PATCH", `/courses/${id}/roster/${dana!.id}`, { studentId: "1002" })).status).toBe(400);
+  });
+
+  it("deletes a Student with their attendance, Comments and Submissions, and only on their own Course", async () => {
+    const { id } = aCourse(t);
+    aRoster(t, id, 2);
+    const dana = aClaimedStudent(t, id, "1001");
+    const session = aSession(t, id);
+    t.modules.attendance.mark(session.id, dana.rosterEntry.id, true);
+    const general = t.modules.feedback.listTopics(id).find((x) => x.kind === "general")!.id;
+    t.modules.feedback.comment(dana.deviceToken, general, { text: "A question", anonymous: true });
+    const assignment = anAssignmentWithCriteria(t, id);
+    await t.modules.homework.submit(assignment.id, dana.rosterEntry.id, { text: "My use cases." });
+
+    const other = aCourse(t, "Algorithms");
+    expect((await call("DELETE", `/courses/${other.id}/roster/${dana.rosterEntry.id}`)).status).toBe(404);
+
+    expect((await call("DELETE", `/courses/${id}/roster/${dana.rosterEntry.id}`)).status).toBe(200);
+    expect(t.modules.course.listRoster(id).map((e) => e.studentId)).toEqual(["1002"]);
+    expect(t.modules.attendance.sheet(id).headcount).toEqual([0]);
+    expect(t.modules.feedback.listComments(id)).toEqual([]);
+    expect(t.modules.homework.lecturerView(assignment.id).submissions).toEqual([]);
   });
 });

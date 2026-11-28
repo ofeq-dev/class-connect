@@ -226,8 +226,11 @@ function Welcome() {
       <p className="eyebrow">Class Connect</p>
       <h1>Scan the code on the board</h1>
       <p>
-        Point your phone camera at the QR code your Lecturer shows. The first time, you’ll enter your student ID;
-        after that, one scan checks you in.
+        <b>Student?</b> Scan your Lecturer’s QR code with your phone camera. The first time, you’ll enter your student
+        ID; after that, one scan checks you in.
+      </p>
+      <p>
+        <b>Lecturer?</b> <a href="/lecturer">Sign in to Class Connect</a>
       </p>
     </main>
   );

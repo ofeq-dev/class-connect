@@ -97,7 +97,7 @@ export function SummaryPage() {
       <div className="desk">
         <section className="sec" data-s="sum">
           <div className="sec-head"><h2><span className="hl">Transcript</span></h2></div>
-          <p className="notice">A Zoom <code>.vtt</code> or a <code>.txt</code> file, or paste the text. A new upload replaces the old one.</p>
+          <p className="notice">A Zoom <code>.vtt</code> or a <code>.txt</code> file, or paste the text. A new upload replaces the old one, and a different Transcript can be summarised again.</p>
           <input
             type="file"
             accept=".vtt,.txt,text/vtt,text/plain"
@@ -137,17 +137,18 @@ export function SummaryPage() {
         <section className="sec" data-s="sum">
           <div className="sec-head">
             <h2><span className="hl">Draft</span></h2>
-            {data?.transcript && !busy && (
+            {/* Regenerating is offered only once a different Transcript is uploaded (canGenerate). */}
+            {data?.canGenerate && data.state !== "failed" && (
               <button
                 className="btn"
                 disabled={generate.isPending}
                 onClick={() => {
-                  if (!latest || confirm("Generate a new draft? It's added as a new version; nothing is lost.")) {
+                  if (!latest || confirm("Generate a new draft from the new Transcript? It's added as a new version; nothing is lost.")) {
                     generate.mutate();
                   }
                 }}
               >
-                {latest ? "Regenerate" : "Generate"}
+                {latest ? "Generate from the new Transcript" : "Generate"}
               </button>
             )}
           </div>

@@ -26,6 +26,8 @@ export const summary = sqliteTable(
     publishedVersionId: integer("published_version_id"),
     /** The latest summary.generate job; its status is the "Summarising…" / failed state. */
     generationJobId: integer("generation_job_id"),
+    /** SHA-256 of the Transcript text the newest AI version was made from; regenerating needs a different one. */
+    generatedFrom: text("generated_from"),
   },
   (t) => [uniqueIndex("summary_session").on(t.sessionId)],
 );

@@ -312,3 +312,28 @@ describe("The console's Comments column", () => {
     ]);
   });
 });
+
+describe("Deleting a Student's feedback", () => {
+  it("removes their Comments, anonymous ones too, and their Votes, and nobody else's", () => {
+    aRoster(t, courseId, 2);
+    const dana = aClaimedStudent(t, courseId, "1001");
+    const omar = aClaimedStudent(t, courseId, "1002");
+    feedback().comment(dana.deviceToken, topicOf("general"), { text: "Named" });
+    feedback().comment(dana.deviceToken, topicOf("general"), { text: "Secret", anonymous: true });
+    feedback().comment(omar.deviceToken, topicOf("general"), { text: "Omar's" });
+    const topicId = topicOf("session", session.id);
+    const poll = feedback().createPoll(courseId, { topicId, question: "Pace?", options: ["Slow", "Fast"], opensAt: "now" });
+    feedback().vote(poll.id, dana.rosterEntry.id, poll.options[0]!.id);
+    feedback().vote(poll.id, omar.rosterEntry.id, poll.options[1]!.id);
+    t.fakes.events.clear();
+
+    feedback().deleteStudentData(dana.rosterEntry.id);
+
+    expect(feedback().listComments(courseId).map((c) => c.text)).toEqual(["Omar's"]);
+    const results = feedback().results(courseId, poll.id, "lecturer");
+    expect(results.options.map((o) => [o.label, o.votes])).toEqual([["Slow", 0], ["Fast", 1]]);
+    expect(t.fakes.events.published.map((r) => r.notice.type)).toEqual(
+      expect.arrayContaining(["comment.changed", "poll.changed"]),
+    );
+  });
+});

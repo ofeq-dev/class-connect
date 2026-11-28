@@ -307,6 +307,12 @@ export interface HomeworkModule {
    * Submission files no other Submission uses (the demo seed's --replace).
    */
   deleteCourseData(courseId: number): Promise<void>;
+  /**
+   * Deletes a Student's Submissions with their Reviews, similarity pairs and queued review jobs,
+   * and their Help requests, offers and matches, before their Roster entry goes. Class summaries
+   * already made stay as they are; their files go when no other Submission uses them.
+   */
+  deleteStudentData(rosterEntryId: number): Promise<void>;
 }
 
 export interface HomeworkDeps {
@@ -823,6 +829,39 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
         tx.delete(assignmentTable).where(inArray(assignmentTable.id, assignmentIds)).run();
         return submitted.map((r) => r.fileHash);
       });
+      await deleteUnusedFiles(files, hashes, (left) =>
+        db
+          .select({ fileHash: submissionTable.fileHash })
+          .from(submissionTable)
+          .where(inArray(submissionTable.fileHash, left))
+          .all()
+          .map((r) => r.fileHash),
+      );
+    },
+
+    async deleteStudentData(rosterEntryId) {
+      const submissions = db
+        .select({ id: submissionTable.id, assignmentId: submissionTable.assignmentId, fileHash: submissionTable.fileHash })
+        .from(submissionTable)
+        .where(eq(submissionTable.rosterEntryId, rosterEntryId))
+        .all();
+      const submissionIds = new Set(submissions.map((r) => r.id));
+      jobs.discard((job) => job.kind === "review.submission" && submissionIds.has(job.payload.submissionId));
+      const helped = db.transaction((tx) => {
+        const criteria = [
+          ...tx.delete(helpRequest).where(eq(helpRequest.rosterEntryId, rosterEntryId)).returning({ id: helpRequest.criterionId }).all(),
+          ...tx.delete(helpOffer).where(eq(helpOffer.rosterEntryId, rosterEntryId)).returning({ id: helpOffer.criterionId }).all(),
+        ].map((r) => r.id);
+        // Reviews, similarity pairs and review jobs go with the Submission (on delete cascade).
+        if (submissionIds.size) tx.delete(submissionTable).where(inArray(submissionTable.id, [...submissionIds])).run();
+        return criteria.length
+          ? tx.select({ assignmentId: criterion.assignmentId }).from(criterion).where(inArray(criterion.id, criteria)).all()
+          : [];
+      });
+      for (const assignmentId of new Set([...submissions, ...helped].map((r) => r.assignmentId))) {
+        changed(assignmentRow(assignmentId).courseId, assignmentId);
+      }
+      const hashes = submissions.map((r) => r.fileHash).filter((h): h is string => h !== null);
       await deleteUnusedFiles(files, hashes, (left) =>
         db
           .select({ fileHash: submissionTable.fileHash })

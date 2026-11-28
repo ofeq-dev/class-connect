@@ -455,3 +455,20 @@ describe("A Late Submission after Release", () => {
     expect(() => homework().releaseReview(assignmentId, submissionOf(student("F")).id)).toThrow(DomainError);
   });
 });
+
+describe("Deleting a Student's homework", () => {
+  it("removes their Submissions with Reviews, Help requests, offers and matches, and nobody else's", async () => {
+    await released({ A: "NPSS", B: "SSSS", C: "NSSS" });
+    ask("A1", "C1");
+    offer("B1");
+    await matchNow();
+    expect(matches()).toEqual(["A1<B", "C1<B"]);
+
+    await homework().deleteStudentData(student("B"));
+
+    expect(view().submissions.map((s) => letter(s.rosterEntryId)).sort()).toEqual(["A", "C"]);
+    expect(matches()).toEqual([]);
+    // Matching has run, so A's request now reads as unmatched rather than going back in the queue.
+    expect(helpOf("A", 1).kind).toBe("no-helper");
+  });
+});
