@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "ef6fa99f-436f-4abe-b7e5-cc82c141c48e",
+  "id": "e34e5564-38d2-4b6b-ae69-d784c59966a2",
   "prevId": "e4e5da2f-b5fb-4a51-9e62-7e54735c3a60",
   "tables": {
     "approved_network": {
@@ -1965,8 +1965,8 @@
           "notNull": false,
           "autoincrement": false
         },
-        "generated_from": {
-          "name": "generated_from",
+        "generated_from_hash": {
+          "name": "generated_from_hash",
           "type": "text",
           "primaryKey": false,
           "notNull": false,

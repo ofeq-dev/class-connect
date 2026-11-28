@@ -847,18 +847,19 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
         .all();
       const submissionIds = new Set(submissions.map((r) => r.id));
       jobs.discard((job) => job.kind === "review.submission" && submissionIds.has(job.payload.submissionId));
-      const helped = db.transaction((tx) => {
-        const criteria = [
-          ...tx.delete(helpRequest).where(eq(helpRequest.rosterEntryId, rosterEntryId)).returning({ id: helpRequest.criterionId }).all(),
-          ...tx.delete(helpOffer).where(eq(helpOffer.rosterEntryId, rosterEntryId)).returning({ id: helpOffer.criterionId }).all(),
-        ].map((r) => r.id);
-        // Reviews, similarity pairs and review jobs go with the Submission (on delete cascade).
+      const helpAssignments = db.transaction((tx) => {
+        const criterionIds = [
+          ...tx.delete(helpRequest).where(eq(helpRequest.rosterEntryId, rosterEntryId)).returning({ criterionId: helpRequest.criterionId }).all(),
+          ...tx.delete(helpOffer).where(eq(helpOffer.rosterEntryId, rosterEntryId)).returning({ criterionId: helpOffer.criterionId }).all(),
+        ].map((r) => r.criterionId);
+        // Reviews, similarity pairs and review_job rows go with the Submission (on delete cascade);
+        // the queued job-table entries were discarded above. Help matches go with their request or offer.
         if (submissionIds.size) tx.delete(submissionTable).where(inArray(submissionTable.id, [...submissionIds])).run();
-        return criteria.length
-          ? tx.select({ assignmentId: criterion.assignmentId }).from(criterion).where(inArray(criterion.id, criteria)).all()
+        return criterionIds.length
+          ? tx.select({ assignmentId: criterion.assignmentId }).from(criterion).where(inArray(criterion.id, criterionIds)).all()
           : [];
       });
-      for (const assignmentId of new Set([...submissions, ...helped].map((r) => r.assignmentId))) {
+      for (const assignmentId of new Set([...submissions, ...helpAssignments].map((r) => r.assignmentId))) {
         changed(assignmentRow(assignmentId).courseId, assignmentId);
       }
       const hashes = submissions.map((r) => r.fileHash).filter((h): h is string => h !== null);

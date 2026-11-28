@@ -56,12 +56,13 @@ export function withStatus<T>(data: T, ids: number[], status: CommentStatus): T 
   });
 
   const stay = (items: Item<CachedComment>[]) => items.filter((item) => !moves(item));
-  const into = (target: CommentStatus) => moved.filter(() => status === target);
+  /** The moved items, when the new status files them under `target`. */
+  const movedInto = (target: CommentStatus) => (status === target ? moved : []);
   return {
     ...inbox,
     topics: inbox.topics.map((x) => ({ ...x, open: x.open + (opened.get(x.id) ?? 0) })),
-    pinned: [...stay(inbox.pinned), ...into("pinned")].sort(newestFirst),
-    open: [...stay(inbox.open), ...into("new")].sort(newestFirst),
+    pinned: [...stay(inbox.pinned), ...movedInto("pinned")].sort(newestFirst),
+    open: [...stay(inbox.open), ...movedInto("new")].sort(newestFirst),
     dealtWith: isOpen(status)
       ? inbox.dealtWith.filter((c) => !chosen.has(c.id))
       : [

@@ -157,8 +157,8 @@ export function RosterPage() {
                       if (
                         confirm(
                           `Delete ${e.name} (${e.studentId}) from the Roster? Their attendance, Comments, Poll votes, ` +
-                            "Submissions with their Reviews, and Help requests and offers are deleted too, and their phone " +
-                            "stops working. This can't be undone. (To move them to a new phone, use Reset Claim instead.)",
+                            "Submissions with their Reviews, and Help requests and offers are deleted too (anyone they were " +
+                            "matched with for Help loses that match), and their phone stops working. This can't be undone. (To move them to a new phone, use Reset Claim instead.)",
                         )
                       ) {
                         remove.mutate(e.id);

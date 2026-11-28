@@ -36,10 +36,13 @@ export function useSetStatus(courseId: string) {
 
   type Change = { before: { id: number; status: CommentStatus }[]; status: CommentStatus };
   const mutation = useMutation({
+    mutationKey: ["comment-status"],
     mutationFn: (change: Change) => send(change.before.map((c) => c.id), change.status),
     onMutate: (change: Change) => showNow(change.before.map((c) => c.id), change.status),
     onError: (_error, _change, before) => before && putBack(before),
-    onSettled: () => client.invalidateQueries(comments),
+    // While another change is still on its way, its own settle refetches; refetching now would
+    // briefly show the server's state without it (two quick pins flickering).
+    onSettled: () => (client.isMutating({ mutationKey: ["comment-status"] }) > 1 ? undefined : client.invalidateQueries(comments)),
     onSuccess: (_, change) => {
       const n = change.before.length;
       const what = n === 1 ? "Comment" : `${n} Comments`;

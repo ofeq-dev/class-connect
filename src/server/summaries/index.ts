@@ -208,6 +208,18 @@ export function createSummariesModule({ db, clock, course, llm, jobs, files, eve
     return { ...base, state: "translating", error: null };
   }
 
+  /** The AI hasn't summarised this Transcript text yet. */
+  function transcriptIsNew(
+    t: typeof transcriptTable.$inferSelect,
+    row: typeof summary.$inferSelect | undefined,
+    versions: SummaryVersion[],
+  ): boolean {
+    if (row?.generatedFromHash) return row.generatedFromHash !== textHash(t.text);
+    // Made before the hash was recorded: new only if uploaded after the newest AI version.
+    const lastAi = versions.find((v) => v.author === "ai");
+    return !lastAi || t.uploadedAt.toISOString() > lastAi.createdAt;
+  }
+
   function forLecturer(sessionId: number): LecturerSummary {
     course.readSession(sessionId);
     const t = transcriptRow(sessionId);
@@ -232,7 +244,7 @@ export function createSummariesModule({ db, clock, course, llm, jobs, files, eve
       sessionId,
       transcript: t ? toTranscript(t) : null,
       ...current,
-      canGenerate: !!t && current.state !== "summarising" && row?.generatedFrom !== textHash(t.text),
+      canGenerate: !!t && current.state !== "summarising" && transcriptIsNew(t, row, versions),
       versions,
       publishedVersionId: row?.publishedVersionId ?? null,
       translations: row ? translationRows(row.id).map(toTranslation) : [],
@@ -317,7 +329,7 @@ export function createSummariesModule({ db, clock, course, llm, jobs, files, eve
       const markdown = draftMarkdown(result.value, t.hasTimestamps);
       jobs.complete(job, (tx) => {
         addVersion(tx, row.id, markdown, "ai");
-        tx.update(summary).set({ generatedFrom: textHash(t.text) }).where(eq(summary.id, row.id)).run();
+        tx.update(summary).set({ generatedFromHash: textHash(t.text) }).where(eq(summary.id, row.id)).run();
       });
     }
     changed(sessionId);

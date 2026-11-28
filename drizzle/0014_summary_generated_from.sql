@@ -1,1 +1,0 @@
-ALTER TABLE `summary` ADD `generated_from` text;
