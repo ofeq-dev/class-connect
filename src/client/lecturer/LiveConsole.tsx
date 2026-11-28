@@ -10,6 +10,7 @@ import { DiagnosticsItem } from "./DiagnosticsItem";
 import { LlmUsage } from "./LlmUsage";
 import { Menu } from "./Menu";
 import { PollColumn } from "./PollColumn";
+import { SignedInAs } from "./SignedInAs";
 import { ProjectorControl } from "./ProjectorControl";
 import { currentPoll, formatDate, useCourse, useCourseLive, useSessionPolls } from "./queries";
 
@@ -60,6 +61,7 @@ export function LiveConsole() {
           <AttendanceSheetItem courseId={courseId} />
           <DiagnosticsItem />
           <LlmUsage />
+          <SignedInAs />
         </Menu>
       </header>
       <div className="console">

@@ -14,4 +14,10 @@ export {
   DEMO_COURSE_NAME,
   DEMO_COURSE_NAMES,
   DEMO_LECTURER_ID_NUMBER,
-  deleteDemoCourses, seedDemo, type SeedDeps, type SeedOptions, type SeedResult, type SettableClock } from "./seed";
+  deleteDemoCourses,
+  seedDemo,
+  type SeedDeps,
+  type SeedOptions,
+  type SeedResult,
+  type SettableClock,
+} from "./seed";

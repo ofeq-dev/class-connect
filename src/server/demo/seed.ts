@@ -12,14 +12,18 @@ import { FIXTURES_DIR } from "./rehearsal";
 /** The main demo Course: the one the demo runs in. */
 export const DEMO_COURSE_NAME = "Software Engineering (demo)";
 
-/** The other demo Courses, so "Your Courses" isn't a list of one. Lighter: a Roster, attendance and Sessions. */
-const SIDE_COURSES = [
+/**
+ * The other demo Courses, so "Your Courses" isn't a list of one. Lighter: a Roster of 16 (Student IDs
+ * from `firstId`, names from ROSTER starting at `rosterFrom`, so each Course shows different people),
+ * three held Sessions, one today and one upcoming.
+ */
+const OTHER_DEMO_COURSES = [
   { name: "Data Structures (demo)", firstId: 2001, rosterFrom: 12, today: { start: "14:00", end: "15:30" } },
   { name: "Human–Computer Interaction (demo)", firstId: 3001, rosterFrom: 26, today: { start: "16:00", end: "17:00" } },
 ];
 
 /** Every Course the seed makes, and so every Course `--replace` deletes. */
-export const DEMO_COURSE_NAMES: readonly string[] = [DEMO_COURSE_NAME, ...SIDE_COURSES.map((c) => c.name)];
+export const DEMO_COURSE_NAMES: readonly string[] = [DEMO_COURSE_NAME, ...OTHER_DEMO_COURSES.map((c) => c.name)];
 
 /** The Lecturer ID the demo shows beside the Lecturer's name (a display value; real accounts are v2). */
 export const DEMO_LECTURER_ID_NUMBER = "123456789";
@@ -156,7 +160,7 @@ export async function deleteDemoCourses(deps: { modules: SeedDeps["modules"]; le
  * the Clock. The main one has four weekly Sessions with attendance, Comments and a Poll, last
  * Session's published summary, Assignment 2 with eight Submissions, the demo Session and a lab
  * today, and two upcoming Sessions; the others a Roster, three Sessions with attendance, one
- * today and one upcoming. It also sets the Lecturer ID. Nothing moves past the Clock's starting
+ * today and one upcoming. It also sets the Lecturer ID, unless one is set. Nothing moves past the Clock's starting
  * moment except the Late Submission when the due date is still ahead, and the Clock is put back
  * at the end.
  */
@@ -180,26 +184,27 @@ export async function seedDemo(deps: SeedDeps, options: SeedOptions): Promise<Se
     throw new Error(`A Course named "${existing.name}" already exists. Run again with --replace to seed fresh demo Courses.`);
   }
   await deleteDemoCourses({ modules: deps.modules, lecturerId });
-  course.setLecturerIdNumber(lecturerId, DEMO_LECTURER_ID_NUMBER);
+  // Never over a real Lecturer ID.
+  if (course.readLecturer(lecturerId).idNumber === null) course.setLecturerIdNumber(lecturerId, DEMO_LECTURER_ID_NUMBER);
 
   /**
    * Attendance for a held Session: most check in on the classroom network, a few from mobile data
    * (never approved, so Absent once the window closes), some don't come; one Manual present and
-   * one Manual absent. `s` varies who, Session to Session.
+   * one Manual absent. `variant` changes who, Session to Session.
    */
-  const holdSession = (session: Session, s: number, roster: RosterEntry[]) => {
+  const holdSession = (session: Session, variant: number, roster: RosterEntry[]) => {
     at(local(session.date, session.start, -5));
     attendance.openWindow(session.id, { ipv4: CLASSROOM(2), ipv6: null });
     const absent: RosterEntry[] = [];
     roster.forEach((e, i) => {
-      if ((i * 7 + s * 3) % 10 === 0) return absent.push(e);
+      if ((i * 7 + variant * 3) % 10 === 0) return absent.push(e);
       at(local(session.date, session.start, (i % 12) - 4));
-      const mobile = (i + s) % 13 === 0;
+      const mobile = (i + variant) % 13 === 0;
       attendance.checkIn(session.id, e.id, mobile ? MOBILE(10 + i) : CLASSROOM(10 + i), `seed-${e.courseId}-${e.studentId}`);
     });
     at(local(session.date, session.start, 20));
     attendance.mark(session.id, absent[0]!.id, true);
-    attendance.mark(session.id, roster[(s * 11 + 6) % roster.length]!.id, false);
+    attendance.mark(session.id, roster[(variant * 11 + 6) % roster.length]!.id, false);
     at(local(session.date, session.end));
     attendance.closeWindow(session.id);
   };
@@ -209,17 +214,17 @@ export async function seedDemo(deps: SeedDeps, options: SeedOptions): Promise<Se
     const upcomingDates = [7, 14].map((d) => addDays(options.date, d));
     const created = local(pastDates[0]!, options.start, -7 * 24 * 60);
 
-    for (const side of SIDE_COURSES) {
+    for (const other of OTHER_DEMO_COURSES) {
       at(created);
-      const id = course.createCourse(lecturerId, side.name).id;
+      const id = course.createCourse(lecturerId, other.name).id;
       course.updateCourse(id, { translationLanguages: LANGUAGES });
-      const names = [...ROSTER.slice(side.rosterFrom), ...ROSTER.slice(0, side.rosterFrom)].slice(0, 16);
-      const sideRoster = names.map((name, i) => course.addRosterEntry(id, String(side.firstId + i), name));
-      const { start, end } = side.today;
+      const names = [...ROSTER.slice(other.rosterFrom), ...ROSTER.slice(0, other.rosterFrom)].slice(0, 16);
+      const otherRoster = names.map((name, i) => course.addRosterEntry(id, String(other.firstId + i), name));
+      const { start, end } = other.today;
       const sessions = [...pastDates.slice(1), options.date, upcomingDates[0]!].map((date) =>
         course.createSession(id, { date, start, end }),
       );
-      sessions.slice(0, 3).forEach((session, s) => holdSession(session, s, sideRoster));
+      sessions.slice(0, 3).forEach((session, s) => holdSession(session, s, otherRoster));
     }
 
     at(created);
@@ -346,8 +351,8 @@ export async function seedDemo(deps: SeedDeps, options: SeedOptions): Promise<Se
       `Seeded "${DEMO_COURSE_NAME}" (Course ${courseId}): 40 unclaimed Students (IDs 1001–1040), 4 past Sessions,`,
       `the demo Session on ${options.date} ${options.start}–${options.end} at /s/${demo.qrCode}, a lab ${lab.start}–${lab.end},`,
       `2 upcoming Sessions, and Assignment 2 due ${dueAt.toISOString()}.`,
-      `Also seeded ${SIDE_COURSES.map((c) => `"${c.name}" (today ${c.today.start}–${c.today.end})`).join(" and ")},`,
-      `and Lecturer ID ${DEMO_LECTURER_ID_NUMBER}.`,
+      `Also seeded ${OTHER_DEMO_COURSES.map((c) => `"${c.name}" (today ${c.today.start}–${c.today.end})`).join(" and ")},`,
+      `Lecturer ID: ${course.readLecturer(lecturerId).idNumber}.`,
       "Demo IDs with a Submission (claim one on a phone to show Release and Help):",
       ...submitters.map((s) => `  ${s.studentId}  ${s.name}${s.pdf ? "  (PDF)" : ""}${s.late ? "  (Late)" : ""}`),
       ...(limit < dueAt ? [`Note: Assignment 2 isn't due until ${dueAt.toISOString()}; the review run can start after that.`] : []),

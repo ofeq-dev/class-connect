@@ -6,6 +6,7 @@ import { aCourse, anAssignmentWithCriteria, aRoster, aSession, makeTestApp, type
 import {
   DEMO_COURSE_NAME,
   DEMO_COURSE_NAMES,
+  DEMO_LECTURER_ID_NUMBER,
   deleteDemoCourses,
   FIXTURES_DIR,
   loadRehearsalFixtures,
@@ -152,6 +153,19 @@ describe("seed:demo on a fresh database", () => {
     homework.matchNow(seeded.assignmentId);
     await t.jobs.runDue();
     expect(homework.lecturerView(seeded.assignmentId).help.matches).toHaveLength(1);
+  });
+});
+
+describe("The Lecturer ID", () => {
+  it("is set to the demo one on a Lecturer without one, and printed", () => {
+    expect(t.modules.course.readLecturer(t.lecturer.id).idNumber).toBe(DEMO_LECTURER_ID_NUMBER);
+    expect(seeded.report).toContain(DEMO_LECTURER_ID_NUMBER);
+  });
+
+  it("is never written over a real one", async () => {
+    t.modules.course.setLecturerIdNumber(t.lecturer.id, "987654321");
+    await seed({ replace: true });
+    expect(t.modules.course.readLecturer(t.lecturer.id).idNumber).toBe("987654321");
   });
 });
 
