@@ -1,7 +1,8 @@
-import { clockTime } from "../time";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, ok } from "../api";
+import { arriveClass, useArrivals } from "../motion";
+import { Time, useAgeStyle } from "../Time";
 import { useToast } from "../toast";
 import { BackIcon, CheckIcon, IgnoreIcon, PinIcon } from "./icons";
 import { STATUS_LABEL, useInbox, type CommentStatus } from "./queries";
@@ -58,6 +59,7 @@ export function CommentsColumn({ courseId, sessionId }: { courseId: string; sess
   const done = data?.dealtWith.filter(inTopic) ?? [];
   const openCount = [...pinned, ...open].reduce((n, i) => n + (i.kind === "reactions" ? i.count : 1), 0);
   const allOpen = data?.topics.reduce((n, x) => n + x.open, 0) ?? 0;
+  const isNew = useArrivals(data && [...data.pinned, ...data.open].map(key));
 
   const act = (comments: { id: number; status: CommentStatus }[], status: CommentStatus) =>
     setStatus.mutate({ before: comments.map((c) => ({ id: c.id, status: c.status })), status });
@@ -83,10 +85,10 @@ export function CommentsColumn({ courseId, sessionId }: { courseId: string; sess
       )}
       <div className="cm-list" aria-live="polite">
         {pinned.map((item) => (
-          <ItemCard key={key(item)} item={item} pinned sessionTopic={sessionTopic} showTopic={topic === "all"} act={act} />
+          <ItemCard key={key(item)} item={item} pinned fresh={isNew(key(item))} sessionTopic={sessionTopic} showTopic={topic === "all"} act={act} />
         ))}
         {open.map((item) => (
-          <ItemCard key={key(item)} item={item} sessionTopic={sessionTopic} showTopic={topic === "all"} act={act} />
+          <ItemCard key={key(item)} item={item} fresh={isNew(key(item))} sessionTopic={sessionTopic} showTopic={topic === "all"} act={act} />
         ))}
         {data && !pinned.length && !open.length && <p className="empty">All caught up.</p>}
       </div>
@@ -125,8 +127,10 @@ const key = (item: Item) => (item.kind === "comment" ? `c${item.comment.id}` : `
 
 type Act = (comments: { id: number; status: CommentStatus }[], status: CommentStatus) => void;
 
-function ItemCard(props: { item: Item; pinned?: boolean; sessionTopic?: number; showTopic: boolean; act: Act }) {
+function ItemCard(props: { item: Item; pinned?: boolean; fresh: boolean; sessionTopic?: number; showTopic: boolean; act: Act }) {
   const { item, pinned = false, act } = props;
+  const age = useAgeStyle(item.kind === "comment" ? item.comment.createdAt : item.to);
+  const cls = `card cm aged${pinned ? " pinned" : ""}${arriveClass(props.fresh)}`;
   const [who, setWho] = useState(false);
   const status: CommentStatus = pinned ? "pinned" : "new";
   const members = item.kind === "comment" ? [{ id: item.comment.id, status }] : item.commentIds.map((id) => ({ id, status }));
@@ -152,7 +156,7 @@ function ItemCard(props: { item: Item; pinned?: boolean; sessionTopic?: number; 
 
   if (item.kind === "comment") {
     return (
-      <div className={`card cm ${pinned ? "pinned" : ""}`}>
+      <div className={cls} style={age}>
         <div className="body">
           <div className="cm-text">{item.comment.text}</div>
           <div className="cm-meta">
@@ -165,13 +169,13 @@ function ItemCard(props: { item: Item; pinned?: boolean; sessionTopic?: number; 
   }
   const people = [...item.named, ...(item.anonymous ? [`${item.anonymous} anonymous`] : [])].join(", ");
   return (
-    <div className={`card cm ${pinned ? "pinned" : ""}`}>
+    <div className={cls} style={age}>
       <span className="n"><span className="hl">×{item.count}</span></span>
       <div className="body">
         <div className="cm-text"><b>{item.text}</b></div>
         <div className="cm-meta">
           {props.showTopic && item.topicId !== props.sessionTopic && <span>{item.topicName}</span>}
-          <span className="num">{clockTime(item.from)}–{clockTime(item.to)}</span>
+          <span className="num"><Time at={item.from} />–<Time at={item.to} /></span>
           {who && <span>{people}</span>}
           <button className="link small" onClick={() => setWho(!who)} aria-expanded={who}>
             {who ? "hide names" : "who?"}
@@ -191,7 +195,7 @@ export function CommentMeta({ c, sessionTopic, showTopic = true }: { c: Lecturer
       {showTopic && c.topicId !== sessionTopic && <span>{c.topicName}</span>}
       {c.timing && c.timing !== "during" && <span>{c.timing} the Session</span>}
       {c.present !== null && <span>{c.present ? "checked in" : "not checked in"}</span>}
-      <span className="num">{clockTime(c.createdAt)}</span>
+      <Time className="num" at={c.createdAt} />
     </>
   );
 }

@@ -1,4 +1,5 @@
 import { localInput } from "../time";
+import { DateTimeInput } from "../TimeInput";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
@@ -134,10 +135,10 @@ function AssignmentForm(props: { courseId: string; assignmentId?: number; initia
         <span>Instructions</span>
         <textarea dir="auto" rows={6} value={form.instructions} onChange={(e) => edit({ instructions: e.target.value })} />
       </label>
-      <label className="field">
+      <div className="field">
         <span>Due</span>
-        <input type="datetime-local" required value={form.due} onChange={(e) => edit({ due: e.target.value })} />
-      </label>
+        <DateTimeInput label="Due" required value={form.due} onChange={(due) => edit({ due })} />
+      </div>
 
       <div className="sec-head">
         <h3>Criteria <span className="muted small">({MIN}–{MAX})</span></h3>

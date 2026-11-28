@@ -1,9 +1,11 @@
 import { localInput } from "../time";
+import { Time } from "../Time";
+import { DateTimeInput } from "../TimeInput";
 import { LEVEL_LABEL } from "../../shared/homework";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, ok } from "../api";
-import { formatInstant, type useAssignment } from "./queries";
+import { type useAssignment } from "./queries";
 
 type AssignmentData = NonNullable<ReturnType<typeof useAssignment>["data"]>;
 
@@ -44,10 +46,9 @@ export function ReleasePanel({ courseId, data }: { courseId: string; data: Assig
           Every Review and the class summary go to Students at once, and Help opens until the match deadline.
         </p>
         <div className="row">
-          <label className="small">
-            Match deadline{" "}
-            <input type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
-          </label>
+          <span className="small row">
+            Match deadline <DateTimeInput label="Match deadline" value={deadline} onChange={setDeadline} />
+          </span>
           <button
             className="btn"
             disabled={release.isPending || !!data.releaseBlocker || !deadline}
@@ -70,8 +71,8 @@ export function ReleasePanel({ courseId, data }: { courseId: string; data: Assig
       <div className="sec-head">
         <h2><span className="hl">Help</span></h2>
         <span className="muted small num">
-          Released {formatInstant(data.releasedAt)} ·{" "}
-          {data.matchedAt ? `matched ${formatInstant(data.matchedAt)}` : `matching ${formatInstant(data.matchDeadline!)}`}
+          Released <Time at={data.releasedAt} format="instant" /> ·{" "}
+          {data.matchedAt ? `matched $<Time at={data.matchedAt} format="instant" />` : `matching $<Time at={data.matchDeadline!} format="instant" />`}
         </span>
       </div>
       {!data.matchedAt && (
@@ -114,7 +115,7 @@ export function ReleasePanel({ courseId, data }: { courseId: string; data: Assig
                 <td dir="auto">{r.criterion}</td>
                 <td>{r.student.name}</td>
                 <td>{LEVEL_LABEL[r.level]}</td>
-                <td className="num">{formatInstant(r.createdAt)}</td>
+                <td className="num"><Time at={r.createdAt} format="instant" /></td>
                 <td>{r.helper?.name ?? (data.matchedAt ? <span className="chip c-warn">No Helper</span> : "—")}</td>
               </tr>
             ))}
@@ -133,7 +134,7 @@ export function ReleasePanel({ courseId, data }: { courseId: string; data: Assig
               <tr key={o.id}>
                 <td dir="auto">{o.criterion}</td>
                 <td>{o.student.name}</td>
-                <td className="num">{formatInstant(o.createdAt)}</td>
+                <td className="num"><Time at={o.createdAt} format="instant" /></td>
                 <td>{o.matched.map((s) => s.name).join(", ") || "—"}</td>
               </tr>
             ))}

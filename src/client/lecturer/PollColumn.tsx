@@ -1,4 +1,5 @@
-import { clockTime } from "../time";
+import { Time } from "../Time";
+import { TimeInput } from "../TimeInput";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api, ok } from "../api";
@@ -134,7 +135,7 @@ export function PollColumn(props: {
 
 function StatusChip({ poll }: { poll: LecturerPoll }) {
   if (poll.status === "open") return <span className="chip c-ok">Open</span>;
-  if (poll.status === "scheduled") return <span className="chip c-warn">{poll.opensAt ? clockTime(poll.opensAt) : "Scheduled"}</span>;
+  if (poll.status === "scheduled") return <span className="chip c-warn">{poll.opensAt ? <Time at={poll.opensAt} /> : "Scheduled"}</span>;
   if (poll.status === "closed") return <span className="chip c-mute">Closed</span>;
   return <span className="chip c-mute">{poll.complete ? "Saved" : "Draft"}</span>;
 }
@@ -176,7 +177,7 @@ function Glance(props: {
           <span className="dot on" />
           <span className="grow" aria-live="polite">
             Open · {plural(p.votes, "vote")}
-            {p.closesAt && ` · closes ${clockTime(p.closesAt)}`}
+            {p.closesAt && ` · closes $<Time at={p.closesAt} />`}
           </span>
         </div>
         {question}
@@ -200,7 +201,7 @@ function Glance(props: {
         <div className="state">
           <span className="dot" />
           <span className="grow">
-            Closed{p.closesAt && ` ${clockTime(p.closesAt)}`} · {plural(p.votes, "vote")} · Students see the results
+            Closed{p.closesAt && ` $<Time at={p.closesAt} />`} · {plural(p.votes, "vote")} · Students see the results
           </span>
         </div>
         {question}
@@ -221,7 +222,7 @@ function Glance(props: {
       <>
         <div className="state">
           <span className="dot" />
-          <span className="grow">Next poll opens {p.opensAt && clockTime(p.opensAt)}</span>
+          <span className="grow">Next poll opens {p.opensAt && <Time at={p.opensAt} />}</span>
         </div>
         {question}
         <div className="row">
@@ -390,7 +391,7 @@ function PollForm(props: {
             ))}
           </span>
           {f.opens === "at" && (
-            <input type="time" aria-label="Opens at" value={f.openAt} onChange={(e) => set({ openAt: e.target.value })} />
+            <TimeInput aria-label="Opens at" value={f.openAt} onChange={(openAt) => set({ openAt })} />
           )}
         </div>
       </div>

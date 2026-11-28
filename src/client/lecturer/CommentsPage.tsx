@@ -1,6 +1,7 @@
 import { isOpen } from "../../shared/feedback";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
+import { Time } from "../Time";
 import { CommentMeta, useSetStatus, type LecturerComment } from "./CommentsColumn";
 import { BackIcon, CheckIcon, IgnoreIcon, PinIcon } from "./icons";
 import {
@@ -85,7 +86,7 @@ export function CommentsPage() {
                 <div className={`cm-text ${c.status === "addressed" || c.status === "ignored" ? "muted" : ""}`}>{c.text}</div>
                 <div className="cm-meta">
                   <CommentMeta c={c} />
-                  <span className="num">{new Date(c.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
+                  <Time className="num" at={c.createdAt} format="day" />
                   <span className={`chip ${c.status === "new" ? "c-ok" : "c-mute"}`}>{STATUS_LABEL[c.status]}</span>
                 </div>
               </div>
