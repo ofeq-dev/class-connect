@@ -120,7 +120,7 @@ There is exactly one Lecturer account. It can run several Courses.
 | FR-FB-10 | The Lecturer must be able to create a single-choice Poll with 2–6 options on a Topic (default: the current Session), as a draft in advance or on the spot. An incomplete draft can be saved but not opened. |
 | FR-FB-11 | A Poll must open and close by hand, on a schedule, or both; the latest action wins. Several Polls may be open at once. A closed Poll can't reopen (the Lecturer copies it instead). |
 | FR-FB-12 | Any claimed Student must be able to Vote with one tap, once per Roster entry, and change the Vote while the Poll is open. |
-| FR-FB-13 | The Lecturer must see live totals only, never who voted for what. Students must see the totals only once the Poll closes. |
+| FR-FB-13 | The Lecturer must see live totals only, never who voted for what. Closing a Poll only ends voting; Students and the projector see the totals only once the Lecturer chooses **Share results** on the closed Poll, which can't be undone. A Poll closed on its timer is not shared. |
 | FR-FB-14 | A Poll that opens while the Student app is open must show a badge on the Polls tab and a banner; the app never switches tab on its own. |
 | FR-FB-15 | Past Polls must be browsable by Topic. |
 
@@ -179,12 +179,12 @@ There is exactly one Lecturer account. It can run several Courses.
 | ID | Requirement |
 |---|---|
 | FR-LC-1 | The live console must show three columns, Attendance, Comments (widest) and Poll, each a summary with detail on demand, in the Binder look (Attendance yellow, Poll pink, Comments green, Roster blue). |
-| FR-LC-2 | The header must show the Session, the time and Projector control (QR + count / Poll / Blank) with a live thumbnail. A ⋯ menu holds the Roster, Download attendance sheet and Diagnostics. |
+| FR-LC-2 | The header must show the Session, the time and Projector control (QR + count / Blank; a Poll shown from the Poll column sits on top, with a small QR and count in the corner over QR + count) with a live thumbnail. A ⋯ menu holds the Roster, Download attendance sheet and Diagnostics. |
 | FR-LC-3 | The Attendance column must show the count, the window state with one Close / Reopen button, one card per network with Pending check-ins and an **Approve network** button, and expandable lists with ✓ / ✕ Manual mark icons and Undo. |
 | FR-LC-4 | The Comments column must show Pinned Comments on top, Topic filter chips with open counts, icon actions (pin, Addressed, Ignore) with Undo, and Addressed and Ignored Comments folded under "Dealt with (n)". |
-| FR-LC-5 | The Poll column must show only the current Poll (focused, else open, else next scheduled); others sit behind "All polls (n)". A closed Poll stays on the card with its results until **Done**. |
+| FR-LC-5 | The Poll column must show only the current Poll (the last one acted on, else open, else next scheduled); others sit behind "All polls (n)". **+ New poll** is always there. The New poll form shows the question and answers and **Open poll**; Topic, Opens and Closes sit under **More options**. **Show on projector / Hide from projector** is the only way to put a Poll on screen; showing one switches the header to Blank. A closed Poll shows its totals to the Lecturer and a **Share results** button until shared. |
 | FR-LC-6 | IP addresses, network blocks and a short device ID (the first 6 characters of the stored device-token hash) must be shown only when the Diagnostics flag is on (off by default). |
-| FR-LC-7 | The Projector window must be its own page, updated live, showing either the QR code with the Session title and checked-in count, or the current Poll with its vote count (results only after it closes), or nothing. It never shows Comments or Pending names. It opens from an unguessable per-Course link (`/p/<secret>`) with no sign-in, so a classroom PC can be set up once; the Lecturer can make a new link, which stops the old one working. It shows the Course's Session whose projector mode was set most recently, else Blank. The projector mode is server state, so the console thumbnail, the window and a classroom PC always agree. |
+| FR-LC-7 | The Projector window must be its own page, updated live, showing either the QR code with the Session title and checked-in count, or nothing; a Poll the Lecturer shows sits on top, with its vote count (totals only once its results are shared) and, over QR + count, a small QR and count in the corner. It never shows Comments or Pending names. It opens from an unguessable per-Course link (`/p/<secret>`) with no sign-in, so a classroom PC can be set up once; the Lecturer can make a new link, which stops the old one working. It shows the Course's Session whose projector mode was set most recently, else Blank. The projector mode is server state, so the console thumbnail, the window and a classroom PC always agree. |
 | FR-LC-8 | The console must show today's LLM request count against the 1000-a-day limit. |
 | FR-LC-9 | Outside a live Session, the Lecturer must work from a **Course desk** per Course: its Sessions (with **Open live console** for today's), Session summaries and Assignments, with the Roster, Topics, Course settings, Download attendance sheet and Diagnostics in its ⋯ menu. Those screens keep the live console's Binder look; tier 3 screens are minimal. |
 
@@ -192,7 +192,7 @@ There is exactly one Lecturer account. It can run several Courses.
 
 | ID | Requirement |
 |---|---|
-| FR-SA-1 | The app must have four bottom tabs in the Binder look, each with its own highlighter colour: **Today** (Session, Check-in status, shortcuts to open Polls and commenting, then a **Session summaries** list and an **Assignments** list, each opening a plain sub-page for reading a summary, handing in a Submission, reading a Review and asking for or offering help; yellow), **Polls** (open Polls, then results of closed ones; pink), **Comment** (Topic, text, anonymous switch, quick reactions, Send; green), **Mine** (own Comments with status; blue). |
+| FR-SA-1 | The app must have four bottom tabs in the Binder look, each with its own highlighter colour: **Today** (Session, Check-in status, shortcuts to open Polls and commenting, then a **Session summaries** list and an **Assignments** list, each opening a plain sub-page for reading a summary, handing in a Submission, reading a Review and asking for or offering help; yellow), **Polls** (open Polls, then closed ones with their results once shared; pink), **Comment** (Topic, text, anonymous switch, quick reactions, Send; green), **Mine** (own Comments with status; blue). |
 | FR-SA-2 | Check-in status and its problems (off-network Pending, window closed) must show in the same spot on Today. |
 | FR-SA-3 | The app should offer a dark theme. |
 

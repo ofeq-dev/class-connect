@@ -142,12 +142,18 @@ describe("The demo's main path, across three streams", () => {
     // A Student still sees no totals while it's open.
     expect((await get<StudentPolls>("/api/student/polls", omar)).open[0]).toMatchObject({ myVote: option("About right"), votes: null });
 
-    // 6. The Lecturer closes it: everyone hears, and the phones show the results.
+    // 6. The Lecturer closes it: everyone hears, but the phones show no totals yet.
     await send("POST", coursePath(`/polls/${poll.id}/close`), {}, lecturer);
     for (const stream of [s.console, s.dana, s.omar]) expect(await stream.nextMessage()).toEqual(pollNotice);
+    const closed = await get<StudentPolls>("/api/student/polls", dana);
+    expect(closed.open).toEqual([]);
+    expect(closed.closed[0]).toMatchObject({ id: poll.id, myVote: option("Too fast"), shared: false, votes: null });
+
+    // 7. The Lecturer shares the results: everyone hears, and the phones show them.
+    await send("POST", coursePath(`/polls/${poll.id}/share`), {}, lecturer);
+    for (const stream of [s.console, s.dana, s.omar]) expect(await stream.nextMessage()).toEqual(pollNotice);
     const after = await get<StudentPolls>("/api/student/polls", dana);
-    expect(after.open).toEqual([]);
-    expect(after.closed[0]).toMatchObject({ id: poll.id, myVote: option("Too fast"), votes: 2 });
+    expect(after.closed[0]).toMatchObject({ id: poll.id, myVote: option("Too fast"), shared: true, votes: 2 });
     expect(after.closed[0]!.options.map((o) => o.votes)).toEqual([0, 1, 1]);
     const refused = await fetch(`${server.url}/api/student/polls/${poll.id}/vote`, {
       method: "POST",
@@ -193,7 +199,8 @@ describe("A scheduled Poll", () => {
     t.fakes.clock.set("2026-11-30T08:07:00Z");
     t.fakes.timers.fireDue();
     for (const stream of [s.console, s.dana, s.omar, projector]) expect(await stream.nextMessage()).toEqual(pollNotice);
-    expect((await get<StudentPolls>("/api/student/polls", omar)).closed).toMatchObject([{ id: poll.id, votes: 0 }]);
+    // Closed on its timer, not shared: no totals on the phones.
+    expect((await get<StudentPolls>("/api/student/polls", omar)).closed).toMatchObject([{ id: poll.id, shared: false, votes: null }]);
 
     for (const stream of [s.console, s.dana, s.omar, projector]) stream.close();
   });

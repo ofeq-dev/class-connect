@@ -39,6 +39,11 @@
 }
 .proj.poll .po i { position: absolute; inset: 0 auto 0 0; background: #ff9dc4; }
 .proj.poll .po span, .proj.poll .po b { position: relative; }
+/* A Poll over QR + count: a small QR and the count in the bottom-right corner, for latecomers. */
+.proj.poll.with-qr { grid-template-columns: 1fr auto; gap: 4cqw; }
+.proj.poll .corner { align-self: end; width: 14cqw; display: flex; flex-direction: column; align-items: center; gap: 0.8cqw; }
+.proj.poll .corner .qr { width: 14cqw; }
+.proj.poll .corner .p-say { font-size: 1.8cqw; text-align: center; }
 .proj.blank { display: grid; place-items: center; grid-template-columns: 1fr; }
 .proj.blank span { font-size: 2cqw; font-weight: 700; color: #d6d6d6; }
 

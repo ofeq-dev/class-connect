@@ -46,7 +46,7 @@ describe("The Projector window link", () => {
   it("opens /p/<secret> with no sign-in, Blank until the Lecturer projects a Session", async () => {
     const res = await get(`/api/projector/${await secret()}`);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ courseName: "Software Engineering", mode: "blank", sessionId: null });
+    expect(await res.json()).toEqual({ courseName: "Software Engineering", mode: "blank", sessionId: null, poll: null });
   });
 
   it("shows the QR code, the Session and the checked-in count once projected, and nothing else", async () => {
@@ -64,6 +64,7 @@ describe("The Projector window link", () => {
       session: { date: session.date, start: session.start, end: session.end, qrCode: session.qrCode },
       window: "open",
       checkedIn: 1,
+      poll: null,
     });
     expect(JSON.stringify(view)).not.toMatch(/Dana|Omar|1001|1002|pending/i);
   });
@@ -92,23 +93,25 @@ describe("The Projector window link", () => {
     expect((await setMode("poll")).status).toBe(400);
   });
 
-  it("shows a projected Poll: question, options and vote count while open; totals only once closed", async () => {
+  it("shows a projected Poll over Blank: question, options and vote count while open; totals only once shared", async () => {
     const topicId = t.modules.feedback.listTopics(courseId)[0]!.id;
     const poll = (await (
       await send("POST", `${coursePath()}/polls`, { topicId, question: "Ready?", options: ["Yes", "No"], opensAt: "now" }, lecturer)
     ).json()) as { id: number; options: { id: number }[] };
-    expect((await send("PATCH", sessionPath(), { projectorMode: "poll", projectedPollId: poll.id }, lecturer)).status).toBe(200);
+    await setMode("qr");
+    expect((await send("PATCH", sessionPath(), { projectedPollId: poll.id }, lecturer)).status).toBe(200);
     await send("POST", `/api/student/polls/${poll.id}/vote`, { optionId: poll.options[0]!.id }, claimed("1001"));
 
     const open = await (await get(`/api/projector/${await secret()}`)).json();
     expect(open).toEqual({
       courseName: "Software Engineering",
-      mode: "poll",
+      mode: "blank",
       sessionId: session.id,
       poll: {
         id: poll.id,
         question: "Ready?",
         status: "open",
+        shared: false,
         votes: 1,
         options: [
           { id: poll.options[0]!.id, label: "Yes", votes: null },
@@ -116,10 +119,20 @@ describe("The Projector window link", () => {
         ],
       },
     });
+    type Shown = { mode: string; poll: { options: { votes: number | null }[] } | null };
+    const shown = async () => (await (await get(`/api/projector/${await secret()}`)).json()) as Shown;
     await send("POST", `${coursePath()}/polls/${poll.id}/close`, {}, lecturer);
-    const closed = (await (await get(`/api/projector/${await secret()}`)).json()) as { poll: { options: { votes: number }[] } };
-    expect(closed.poll.options.map((o) => o.votes)).toEqual([1, 0]);
-    expect(JSON.stringify(closed)).not.toMatch(/Dana|1001/);
+    expect((await shown()).poll!.options.map((o) => o.votes)).toEqual([null, null]);
+    expect((await send("POST", `${coursePath()}/polls/${poll.id}/share`, {}, lecturer)).status).toBe(200);
+    const shared = await shown();
+    expect(shared.poll!.options.map((o) => o.votes)).toEqual([1, 0]);
+    expect(JSON.stringify(shared)).not.toMatch(/Dana|1001/);
+
+    // QR + count keeps the Poll on top (the corner QR); taking the Poll off leaves the QR.
+    await setMode("qr");
+    expect(await shown()).toMatchObject({ mode: "qr", poll: { id: poll.id } });
+    await send("PATCH", sessionPath(), { projectedPollId: null }, lecturer);
+    expect(await shown()).toMatchObject({ mode: "qr", poll: null });
   });
 
   it("refuses to project another Course's Poll", async () => {
@@ -130,7 +143,7 @@ describe("The Projector window link", () => {
       question: "Q",
       options: ["a", "b"],
     });
-    expect((await send("PATCH", sessionPath(), { projectorMode: "poll", projectedPollId: theirs.id }, lecturer)).status).toBe(404);
+    expect((await send("PATCH", sessionPath(), { projectedPollId: theirs.id }, lecturer)).status).toBe(404);
   });
 
   it("gives the console what the class sees, for its thumbnail", async () => {

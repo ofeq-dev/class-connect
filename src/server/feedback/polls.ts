@@ -28,6 +28,8 @@ interface PollBase {
   id: number;
   question: string;
   status: PollStatus;
+  /** The Lecturer has shared the closed Poll's results with the Students and the projector. */
+  shared: boolean;
 }
 
 /** The Lecturer's view: live totals, never who voted. */
@@ -44,7 +46,7 @@ export interface LecturerPoll extends PollBase {
   options: { id: number; label: string; votes: number }[];
 }
 
-/** A Student's view: their own Vote, and the totals only once the Poll has closed. */
+/** A Student's view: their own Vote, and the totals only once the Lecturer shares them. */
 export interface StudentPoll extends PollBase {
   topicName: string;
   myVote: number | null;
@@ -52,7 +54,7 @@ export interface StudentPoll extends PollBase {
   options: { id: number; label: string; votes: number | null }[];
 }
 
-/** The Projector window's view: the question, options and vote count; totals once closed. */
+/** The Projector window's view: the question, options and vote count; totals once shared. */
 export interface ProjectorPoll extends PollBase {
   votes: number;
   options: { id: number; label: string; votes: number | null }[];
@@ -70,8 +72,10 @@ export interface PollOps {
   /** Rewrites a Poll that hasn't opened yet (finishing a draft, or moving its schedule). */
   updatePoll(courseId: number, pollId: number, input: PollInput): LecturerPoll;
   openPoll(courseId: number, pollId: number): LecturerPoll;
-  /** Closes an open Poll for good; there is no reopen. */
+  /** Closes an open Poll for good; there is no reopen. Its totals stay the Lecturer's until shared. */
   closePoll(courseId: number, pollId: number): LecturerPoll;
+  /** Shows a closed Poll's totals to the Students and the projector; can't be undone. */
+  shareResults(courseId: number, pollId: number): LecturerPoll;
   /** A new draft with the same Topic, question and options (the way to run a closed Poll again). */
   copyPoll(courseId: number, pollId: number): LecturerPoll;
   /** One Vote per Roster entry; voting again changes it. Refused unless the Poll is open. */
@@ -180,7 +184,7 @@ export function createPollOps({ db, clock, events, course, topics, readTopic, to
       const mine = options.filter((o) => o.pollId === row.id);
       const cast = votes.filter((v) => v.pollId === row.id);
       const count = (optionId: number) => cast.filter((v) => v.optionId === optionId).length;
-      const base = { id: row.id, question: row.question, status };
+      const base = { id: row.id, question: row.question, status, shared: row.resultsSharedAt !== null };
       if (viewer === "lecturer") {
         const { opensAt, closesAt } = moments(row);
         return {
@@ -195,7 +199,8 @@ export function createPollOps({ db, clock, events, course, topics, readTopic, to
           options: mine.map((o) => ({ id: o.id, label: o.label, votes: count(o.id) })),
         } satisfies LecturerPoll;
       }
-      const closed = status === "closed";
+      // Sharing is only possible once closed, so shared alone means the totals are final.
+      const closed = base.shared;
       const options2 = mine.map((o) => ({ id: o.id, label: o.label, votes: closed ? count(o.id) : null }));
       if (viewer === "projector") return { ...base, votes: cast.length, options: options2 } satisfies ProjectorPoll;
       return {
@@ -293,6 +298,17 @@ export function createPollOps({ db, clock, events, course, topics, readTopic, to
       db.update(pollTable).set({ closedAt: clock.now() }).where(eq(pollTable.id, pollId)).run();
       changed(courseId, pollId, "all", true);
       scheduleChanged();
+      return view(courseId, pollId, "lecturer");
+    },
+
+    shareResults(courseId, pollId) {
+      const { row } = ownPoll(courseId, pollId);
+      if (row.resultsSharedAt !== null) return view(courseId, pollId, "lecturer");
+      if (statusAt(row, clock.now()) !== "closed") {
+        throw new DomainError("poll.not-closed", "Close the Poll before sharing its results.");
+      }
+      db.update(pollTable).set({ resultsSharedAt: clock.now() }).where(eq(pollTable.id, pollId)).run();
+      changed(courseId, pollId, "all", true);
       return view(courseId, pollId, "lecturer");
     },
 

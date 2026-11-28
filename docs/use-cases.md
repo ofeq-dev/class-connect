@@ -248,13 +248,15 @@ The brief's features as stories, each pointing at its use case.
 **Main flow**
 1. The Lecturer taps **+ New poll**, types a question and 2–6 options, and chooses "Opens now".
 2. The Lecturer taps **Show on projector**. Live totals appear on the console only.
-3. The Lecturer taps **Close and show results**. The projector and the phones show the results.
-4. The Lecturer taps **Done**.
+3. The Lecturer taps **Close poll**. Voting ends; only the Lecturer sees the totals.
+4. The Lecturer taps **Share results**. The projector (if the Poll is on it) and the phones show the totals.
 
 **Alternative flows**
 - 1a. The Poll is prepared in advance, to open at a set time and/or close after N minutes. The Clock opens and closes it.
 - 1b. "Later" saves an incomplete draft; it can't open until it has a question and two options.
+- 2a. The Lecturer switches the header to **QR + count**: the Poll stays, with a small QR and count in the corner for latecomers.
 - 3a. A closed Poll can't reopen; the Lecturer copies it.
+- 4a. The Lecturer doesn't share: Students see the Poll as closed, with their own Vote and "Results not shared".
 
 ### UC-10 Vote
 
@@ -267,7 +269,7 @@ The brief's features as stories, each pointing at its use case.
 **Main flow**
 1. A Poll opens; the Polls tab shows a badge and a "New poll: …" banner appears.
 2. The Student opens it and taps an option. That tap is the Vote.
-3. When the Poll closes, the Student sees the totals.
+3. When the Poll closes and the Lecturer shares its results, the Student sees the totals.
 
 **Alternative flows**
 - 2a. The Student taps another option while the Poll is open; the Vote changes.

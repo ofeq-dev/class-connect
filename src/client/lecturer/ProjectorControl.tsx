@@ -18,18 +18,18 @@ function useWindowOpen() {
 
 const MODES = [
   { mode: "qr", label: "QR + count" },
-  { mode: "poll", label: "Poll" },
   { mode: "blank", label: "Blank" },
 ] as const;
 type Mode = (typeof MODES)[number]["mode"];
 
 /**
- * The console header's projector control: QR + count / Poll (the Poll column's open or closed Poll) / Blank for this Session, a live thumbnail of
+ * The console header's projector control: QR + count / Blank for this Session (a Poll the Poll column
+ * shows sits on top, with the QR in its corner over QR + count), a live thumbnail of
  * what the class sees (the same picture the window draws, from the same server state), and the
  * button that opens the window. The mode is server state, so a classroom PC agrees too.
  */
-export function ProjectorControl(props: { courseId: string; sessionId: string; pollId: number | null }) {
-  const { courseId, sessionId, pollId } = props;
+export function ProjectorControl(props: { courseId: string; sessionId: string }) {
+  const { courseId, sessionId } = props;
   const client = useQueryClient();
   const projector = useProjector(courseId);
   const sessions = useSessions(courseId);
@@ -41,7 +41,7 @@ export function ProjectorControl(props: { courseId: string; sessionId: string; p
       ok(
         await api.api.lecturer.courses[":courseId"].sessions[":sessionId"].$patch({
           param: { courseId, sessionId },
-          json: projectorMode === "poll" ? { projectorMode, projectedPollId: pollId ?? 0 } : { projectorMode },
+          json: { projectorMode },
         }),
       ),
     onSuccess: () => client.invalidateQueries({ queryKey: ["projector"] }),
@@ -84,13 +84,16 @@ export function ProjectorControl(props: { courseId: string; sessionId: string; p
               key={mode}
               type="button"
               aria-pressed={current === mode}
-              disabled={!projector.data || setMode.isPending || (mode === "poll" && pollId === null)}
+              disabled={!projector.data || setMode.isPending}
               onClick={() => choose(mode)}
             >
               {label}
             </button>
           ))}
         </span>
+        {ours && view?.poll && (
+          <span className="small muted">{current === "qr" ? "Poll on top, QR in the corner" : "Poll on screen"}</span>
+        )}
         {other && (
           <span className="small muted">Showing the {formatDate(other.date)} Session</span>
         )}

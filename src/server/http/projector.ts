@@ -7,13 +7,13 @@ import { streamLiveEvents } from "../live-events";
 import type { AppDeps } from "./app";
 
 /**
- * What the Projector window shows, and everything it may know: the Course name, and in QR mode the
- * Session's times, its QR code and the checked-in count; in Poll mode the Poll's question, options
- * and vote count, with totals once it closes. Never a name, a Pending Check-in, a Comment or a voter.
+ * What the Projector window shows, and everything it may know: the Course name; in QR mode the
+ * Session's times, its QR code and the checked-in count; and any Poll on top of either mode, with its
+ * question, options and vote count, and its totals once shared. Never a name, a Pending Check-in, a
+ * Comment or a voter.
  */
 export type ProjectorView =
-  | { courseName: string; mode: "blank"; sessionId: number | null }
-  | { courseName: string; mode: "poll"; sessionId: number; poll: ProjectorPoll }
+  | { courseName: string; mode: "blank"; sessionId: number | null; poll: ProjectorPoll | null }
   | {
       courseName: string;
       mode: "qr";
@@ -21,16 +21,14 @@ export type ProjectorView =
       session: { date: string; start: string; end: string; qrCode: string };
       window: WindowState;
       checkedIn: number;
+      poll: ProjectorPoll | null;
     };
 
 export function projectorView(deps: Pick<AppDeps, "course" | "attendance" | "feedback">, course: Course): ProjectorView {
   const projection = deps.course.projection(course.id);
-  if (projection.mode === "blank") {
-    return { courseName: course.name, mode: "blank", sessionId: projection.session?.id ?? null };
-  }
-  if (projection.mode === "poll") {
-    const poll = deps.feedback.results(course.id, projection.pollId, "projector");
-    return { courseName: course.name, mode: "poll", sessionId: projection.session.id, poll };
+  const poll = projection.pollId === null ? null : deps.feedback.results(course.id, projection.pollId, "projector");
+  if (projection.mode === "blank" || projection.session === null) {
+    return { courseName: course.name, mode: "blank", sessionId: projection.session?.id ?? null, poll };
   }
   const { id, date, start, end, qrCode } = projection.session;
   const attendance = deps.attendance.forLecturer(id);
@@ -41,6 +39,7 @@ export function projectorView(deps: Pick<AppDeps, "course" | "attendance" | "fee
     session: { date, start, end, qrCode },
     window: attendance.window.state,
     checkedIn: attendance.present,
+    poll,
   };
 }
 

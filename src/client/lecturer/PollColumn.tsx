@@ -1,41 +1,35 @@
 import { clockTime } from "../time";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { api, ok } from "../api";
 import { currentPoll, useProjector, useSessionPolls, useTopics, type LecturerPoll } from "./queries";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /**
- * The live console's Poll column (pink): only the current Poll (focused, else open, else next
- * scheduled), the rest behind "All polls (n)", and "+ New poll". Totals are the Lecturer's alone.
+ * The live console's Poll column (pink): the current Poll (the last one touched, else open, else next
+ * scheduled), the rest behind "All polls (n)", and "+ New poll" always. Closing ends voting; the
+ * totals stay the Lecturer's until "Share results". "Show on projector" puts the Poll over the
+ * header's QR + count / Blank.
  */
-export function PollColumn(props: {
-  courseId: string;
-  sessionId: string;
-  focus: number | null;
-  setFocus: (id: number | null) => void;
-}) {
-  const { courseId, sessionId, focus, setFocus } = props;
+export function PollColumn(props: { courseId: string; sessionId: string }) {
+  const { courseId, sessionId } = props;
   const client = useQueryClient();
   const polls = useSessionPolls(courseId, sessionId);
   const projector = useProjector(courseId);
+  const [focus, setFocus] = useState<number | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
   const [listOpen, setListOpen] = useState(false);
   const current = currentPoll(polls.data, focus);
 
-  // An open Poll stays on the card after it closes (until Done), so it keeps the focus.
-  useEffect(() => {
-    if (focus === null && current?.status === "open") setFocus(current.id);
-  }, [focus, current, setFocus]);
-
   const pollRoute = api.api.lecturer.courses[":courseId"].polls[":pollId"];
   const refetch = () => client.invalidateQueries({ queryKey: ["polls"] });
   const action = useMutation({
-    mutationFn: async ({ id, verb }: { id: number; verb: "open" | "close" | "copy" }) => {
+    mutationFn: async ({ id, verb }: { id: number; verb: "open" | "close" | "share" | "copy" }) => {
       const param = { courseId, pollId: String(id) };
       if (verb === "open") return ok(await pollRoute.open.$post({ param }));
       if (verb === "close") return ok(await pollRoute.close.$post({ param }));
+      if (verb === "share") return ok(await pollRoute.share.$post({ param }));
       return ok(await pollRoute.copy.$post({ param }));
     },
     onSuccess: (poll, { verb }) => {
@@ -49,19 +43,14 @@ export function PollColumn(props: {
       ok(
         await api.api.lecturer.courses[":courseId"].sessions[":sessionId"].$patch({
           param: { courseId, sessionId },
-          json: pollId === null ? { projectorMode: "qr" } : { projectorMode: "poll", projectedPollId: pollId },
+          json: { projectedPollId: pollId },
         }),
       ),
     onSuccess: () => client.invalidateQueries({ queryKey: ["projector"] }),
   });
 
   const view = projector.data?.view;
-  const onScreen = (p: LecturerPoll) => view?.mode === "poll" && view.poll.id === p.id;
-
-  function done(p: LecturerPoll) {
-    if (onScreen(p)) project.mutate(null);
-    setFocus(null);
-  }
+  const onScreen = (p: LecturerPoll) => view?.sessionId === Number(sessionId) && view.poll?.id === p.id;
 
   const error = action.error ?? project.error;
   return (
@@ -77,7 +66,7 @@ export function PollColumn(props: {
           initial={form}
           onDone={(poll) => {
             setForm(null);
-            if (poll && poll.status === "open") setFocus(poll.id);
+            if (poll) setFocus(poll.id);
           }}
         />
       ) : (
@@ -88,13 +77,10 @@ export function PollColumn(props: {
               onScreen={current ? onScreen(current) : false}
               busy={action.isPending || project.isPending}
               act={(verb) => current && action.mutate({ id: current.id, verb })}
-              show={() => current && project.mutate(current.id)}
-              done={() => current && done(current)}
+              project={(show) => current && project.mutate(show ? current.id : null)}
               edit={() => current && setForm(formFrom(current))}
             />
-            {(!current || (current.status !== "open" && current.status !== "closed")) && (
-              <button className="btn-line" onClick={() => setForm(blankForm())}>+ New poll</button>
-            )}
+            <button className="btn-line" onClick={() => setForm(blankForm())}>+ New poll</button>
           </>
         )
       )}
@@ -135,7 +121,7 @@ export function PollColumn(props: {
 function StatusChip({ poll }: { poll: LecturerPoll }) {
   if (poll.status === "open") return <span className="chip c-ok">Open</span>;
   if (poll.status === "scheduled") return <span className="chip c-warn">{poll.opensAt ? clockTime(poll.opensAt) : "Scheduled"}</span>;
-  if (poll.status === "closed") return <span className="chip c-mute">Closed</span>;
+  if (poll.status === "closed") return <span className="chip c-mute">{poll.shared ? "Shared" : "Closed"}</span>;
   return <span className="chip c-mute">{poll.complete ? "Saved" : "Draft"}</span>;
 }
 
@@ -160,14 +146,18 @@ function Glance(props: {
   poll: LecturerPoll | undefined;
   onScreen: boolean;
   busy: boolean;
-  act: (verb: "open" | "close") => void;
-  show: () => void;
-  done: () => void;
+  act: (verb: "open" | "close" | "share") => void;
+  project: (show: boolean) => void;
   edit: () => void;
 }) {
   const { poll: p, onScreen, busy } = props;
   if (!p) return <p className="empty">No poll running.</p>;
   const question = <div className="poll-q" dir="auto">{p.question || "Untitled poll"}</div>;
+  const projectorButton = onScreen ? (
+    <button className="btn-line" disabled={busy} onClick={() => props.project(false)}>Hide from projector</button>
+  ) : (
+    <button className="btn-line" disabled={busy} onClick={() => props.project(true)}>Show on projector</button>
+  );
 
   if (p.status === "open") {
     return (
@@ -182,14 +172,8 @@ function Glance(props: {
         {question}
         <Bars poll={p} />
         <div className="row">
-          <button className="btn" disabled={busy} onClick={() => props.act("close")}>
-            {onScreen ? "Close and show results" : "Close poll"}
-          </button>
-          {onScreen ? (
-            <span className="chip c-ok">On projector</span>
-          ) : (
-            <button className="btn-line" disabled={busy} onClick={props.show}>Show on projector</button>
-          )}
+          <button className="btn" disabled={busy} onClick={() => props.act("close")}>Close poll</button>
+          {projectorButton}
         </div>
       </>
     );
@@ -200,18 +184,17 @@ function Glance(props: {
         <div className="state">
           <span className="dot" />
           <span className="grow">
-            Closed{p.closesAt && ` ${clockTime(p.closesAt)}`} · {plural(p.votes, "vote")} · Students see the results
+            Closed{p.closesAt && ` ${clockTime(p.closesAt)}`} · {plural(p.votes, "vote")} ·{" "}
+            {p.shared ? "results shared" : "only you see the results"}
           </span>
         </div>
         {question}
         <Bars poll={p} />
         <div className="row">
-          {onScreen ? (
-            <span className="chip c-ok">Results on projector</span>
-          ) : (
-            <button className="btn" disabled={busy} onClick={props.show}>Show results on projector</button>
+          {!p.shared && (
+            <button className="btn" disabled={busy} onClick={() => props.act("share")}>Share results</button>
           )}
-          <button className="btn-line" onClick={props.done}>Done</button>
+          {projectorButton}
         </div>
       </>
     );
@@ -257,6 +240,8 @@ interface FormState {
   openAt: string;
   closes: "hand" | "after";
   minutes: number;
+  /** Topic, Opens and Closes are folded away until "More options". */
+  more: boolean;
 }
 
 const hhmm = (d: Date) => d.toTimeString().slice(0, 5);
@@ -267,6 +252,7 @@ const blankForm = (): FormState => ({
   openAt: hhmm(new Date(Date.now() + 10 * 60_000)),
   closes: "hand",
   minutes: 3,
+  more: false,
 });
 const formFrom = (p: LecturerPoll): FormState => ({
   editId: p.status === "draft" || p.status === "scheduled" ? p.id : undefined,
@@ -277,6 +263,7 @@ const formFrom = (p: LecturerPoll): FormState => ({
   openAt: p.opensAt ? hhmm(new Date(p.opensAt)) : blankForm().openAt,
   closes: p.closeAfterMinutes ? "after" : "hand",
   minutes: p.closeAfterMinutes ?? 3,
+  more: true,
 });
 
 /** "At" a time today, on this laptop's clock. */
@@ -287,7 +274,10 @@ function todayAt(time: string): string {
   return d.toISOString();
 }
 
-/** "+ New poll" (and Edit): question, 2–6 answers, Opens now / at a time / later, Closes by hand / after N min. */
+/**
+ * "+ New poll" (and Edit): question and 2–6 answers, then Open poll. Under "More options": Topic,
+ * Opens now / at a time / later, and Closes by hand / after N min.
+ */
 function PollForm(props: {
   courseId: string;
   sessionId: string;
@@ -363,67 +353,75 @@ function PollForm(props: {
           </button>
         )}
       </div>
-      {topics.data && topics.data.length > 1 && (
-        <label className="field">
-          <span>Topic</span>
-          <select value={topicId} onChange={(e) => set({ topicId: Number(e.target.value) })}>
-            {topics.data.map((x) => (
-              <option key={x.id} value={x.id}>{x.name}</option>
-            ))}
-          </select>
-        </label>
-      )}
-      <div className="field">
-        <span>Opens</span>
-        <div className="row">
-          <span className="seg" role="group" aria-label="Opens">
-            {(
-              [
-                ["now", "Now"],
-                ["at", "At"],
-                ["later", "Later"],
-              ] as const
-            ).map(([v, label]) => (
-              <button key={v} type="button" aria-pressed={f.opens === v} onClick={() => set({ opens: v })}>
-                {label}
-              </button>
-            ))}
-          </span>
-          {f.opens === "at" && (
-            <input type="time" aria-label="Opens at" value={f.openAt} onChange={(e) => set({ openAt: e.target.value })} />
-          )}
-        </div>
-      </div>
-      {f.opens !== "later" ? (
+      {f.more ? (
+        <>
+        {topics.data && topics.data.length > 1 && (
+          <label className="field">
+            <span>Topic</span>
+            <select value={topicId} onChange={(e) => set({ topicId: Number(e.target.value) })}>
+              {topics.data.map((x) => (
+                <option key={x.id} value={x.id}>{x.name}</option>
+              ))}
+            </select>
+          </label>
+        )}
         <div className="field">
-          <span>Closes</span>
+          <span>Opens</span>
           <div className="row">
-            <span className="seg" role="group" aria-label="Closes">
+            <span className="seg" role="group" aria-label="Opens">
               {(
                 [
-                  ["hand", "When I close it"],
-                  ["after", "After"],
+                  ["now", "Now"],
+                  ["at", "At"],
+                  ["later", "Later"],
                 ] as const
               ).map(([v, label]) => (
-                <button key={v} type="button" aria-pressed={f.closes === v} onClick={() => set({ closes: v })}>
+                <button key={v} type="button" aria-pressed={f.opens === v} onClick={() => set({ opens: v })}>
                   {label}
                 </button>
               ))}
             </span>
-            {f.closes === "after" && (
-              <>
-                <select aria-label="Minutes" value={f.minutes} onChange={(e) => set({ minutes: Number(e.target.value) })}>
-                  {[1, 2, 3, 5, 10].map((m) => (
-                    <option key={m} value={m}>{m}</option>
-                  ))}
-                </select>
-                min
-              </>
+            {f.opens === "at" && (
+              <input type="time" aria-label="Opens at" value={f.openAt} onChange={(e) => set({ openAt: e.target.value })} />
             )}
           </div>
         </div>
+        {f.opens !== "later" ? (
+          <div className="field">
+            <span>Closes</span>
+            <div className="row">
+              <span className="seg" role="group" aria-label="Closes">
+                {(
+                  [
+                    ["hand", "When I close it"],
+                    ["after", "After"],
+                  ] as const
+                ).map(([v, label]) => (
+                  <button key={v} type="button" aria-pressed={f.closes === v} onClick={() => set({ closes: v })}>
+                    {label}
+                  </button>
+                ))}
+              </span>
+              {f.closes === "after" && (
+                <>
+                  <select aria-label="Minutes" value={f.minutes} onChange={(e) => set({ minutes: Number(e.target.value) })}>
+                    {[1, 2, 3, 5, 10].map((m) => (
+                      <option key={m} value={m}>{m}</option>
+                    ))}
+                  </select>
+                  min
+                </>
+              )}
+            </div>
+          </div>
+        ) : (
+          <span className="small muted">Saved polls can be half-written; finish them later.</span>
+        )}
+        </>
       ) : (
-        <span className="small muted">Saved polls can be half-written; finish them later.</span>
+        <button type="button" className="link small" style={{ alignSelf: "flex-start" }} onClick={() => set({ more: true })}>
+          More options (Topic, when it opens and closes)
+        </button>
       )}
       {save.error && <p className="error" role="alert">{save.error.message}</p>}
       <div className="row">
