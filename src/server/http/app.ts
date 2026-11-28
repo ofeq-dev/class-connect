@@ -10,6 +10,7 @@ import type { HomeworkModule } from "../homework";
 import type { LiveEvents } from "../live-events";
 import type { LlmGateway } from "../llm";
 import type { SummariesModule } from "../summaries";
+import type { WordLinks } from "../word-links";
 import { lecturerRoutes } from "./lecturer";
 import { projectorRoutes } from "./projector";
 import { studentRoutes } from "./student";
@@ -20,6 +21,7 @@ export interface AppDeps {
   feedback: FeedbackModule;
   summaries: SummariesModule;
   homework: HomeworkModule;
+  wordLinks: WordLinks;
   llm: Pick<LlmGateway, "usageToday">;
   events: LiveEvents;
   lecturer: { id: number; passwordHash: string };
@@ -40,6 +42,8 @@ export function createApp(deps: AppDeps) {
       return c.json({ error: "internal", message: "Something went wrong." }, 500);
     })
     .get("/healthz", (c) => c.json(deps.health()))
+    // A word link, cc.ofeq.dev/amber-otter-lamp, opens the same page as its code link would.
+    .get("/:words{[a-z]+-[a-z]+-[a-z]+}", (c) => c.redirect(wordLinkPath(deps, c.req.param("words"))))
     .route("/api/lecturer", lecturerRoutes(deps))
     .route("/api/student", studentRoutes(deps))
     .route("/api/projector", projectorRoutes(deps));
@@ -52,6 +56,20 @@ export function createApp(deps: AppDeps) {
   }
 
   return app;
+}
+
+/** Where a word link goes: a Session's Check-in page, the Polls tab, or the app's start when unknown. */
+function wordLinkPath(deps: Pick<AppDeps, "course" | "wordLinks">, words: string): string {
+  const target = deps.wordLinks.resolve(words);
+  if (target?.kind === "poll") return "/polls";
+  if (target?.kind === "session") {
+    try {
+      return `/s/${encodeURIComponent(deps.course.readSession(target.sessionId).qrCode)}`;
+    } catch (err) {
+      if (!(err instanceof NotFoundError)) throw err;
+    }
+  }
+  return "/";
 }
 
 export type AppType = ReturnType<typeof createApp>;

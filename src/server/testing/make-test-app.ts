@@ -9,6 +9,7 @@ import { createJobs, createNextEventTimer, type NextEventTimer } from "../jobs";
 import { createScriptedGateway } from "../llm";
 import { createHomeworkModule } from "../homework";
 import { createSummariesModule } from "../summaries";
+import { createWordLinks } from "../word-links";
 import { hashPassword } from "../lecturer-auth";
 import { FakeClock } from "./fake-clock";
 import { FakeTimers } from "./fake-timers";
@@ -62,6 +63,7 @@ export function makeTestApp(options: TestAppOptions = {}) {
   const files = new MemoryFileStore();
   const summaries = createSummariesModule({ db: database.db, clock, course, llm, jobs, files, events });
   const homework = createHomeworkModule({ db: database.db, clock, course, llm, files, events, jobs });
+  const wordLinks = createWordLinks({ db: database.db });
 
   const app = createApp({
     course,
@@ -69,6 +71,7 @@ export function makeTestApp(options: TestAppOptions = {}) {
     feedback,
     summaries,
     homework,
+    wordLinks,
     llm,
     events,
     lecturer: { id: lecturer.id, passwordHash },
@@ -79,7 +82,7 @@ export function makeTestApp(options: TestAppOptions = {}) {
 
   return {
     app,
-    modules: { course, attendance, feedback, summaries, homework },
+    modules: { course, attendance, feedback, summaries, homework, wordLinks },
     fakes: { clock, events, llm, files, timers },
     jobs,
     timer,

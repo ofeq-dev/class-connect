@@ -76,7 +76,7 @@ There is exactly one Lecturer account. It can run several Courses.
 
 | ID | Requirement |
 |---|---|
-| FR-ATT-1 | Each Session must have one fixed QR code encoding `https://cc.ofeq.dev/s/<code>`. |
+| FR-ATT-1 | Each Session must have one fixed QR code encoding `https://cc.ofeq.dev/s/<code>`, and a Word link to the same page shown under it. |
 | FR-ATT-2 | The Lecturer must be able to open and close the Check-in window, and reopen it, keeping earlier Check-ins. It closes automatically at midnight. |
 | FR-ATT-3 | When the window opens, the Lecturer's browser must look up its own public IPv4 and IPv6 addresses (ipify) and report both; they are captured afresh on every opening. |
 | FR-ATT-4 | Loading the QR code link on a claimed phone while the window is open must check the Student in with no tap. |
@@ -184,7 +184,7 @@ There is exactly one Lecturer account. It can run several Courses.
 | FR-LC-4 | The Comments column must show Pinned Comments on top, Topic filter chips with open counts, icon actions (pin, Addressed, Ignore) with Undo, and Addressed and Ignored Comments folded under "Dealt with (n)". |
 | FR-LC-5 | The Poll column must show only the current Poll (focused, else open, else next scheduled); others sit behind "All polls (n)". A closed Poll stays on the card with its results until **Done**. |
 | FR-LC-6 | IP addresses, network blocks and a short device ID (the first 6 characters of the stored device-token hash) must be shown only when the Diagnostics flag is on (off by default). |
-| FR-LC-7 | The Projector window must be its own page, updated live, showing either the QR code with the Session title and checked-in count, or the current Poll with its vote count (results only after it closes), or nothing. It never shows Comments or Pending names. It opens from an unguessable per-Course link (`/p/<secret>`) with no sign-in, so a classroom PC can be set up once; the Lecturer can make a new link, which stops the old one working. It shows the Course's Session whose projector mode was set most recently, else Blank. The projector mode is server state, so the console thumbnail, the window and a classroom PC always agree. |
+| FR-LC-7 | The Projector window must be its own page, updated live, showing either the QR code with the Session title and checked-in count, or the current Poll with its QR code and vote count (results only after it closes), or nothing; each QR code has its Word link under it. It never shows Comments or Pending names. It opens from an unguessable per-Course link (`/p/<secret>`) with no sign-in, so a classroom PC can be set up once; the Lecturer can make a new link, which stops the old one working. It shows the Course's Session whose projector mode was set most recently, else Blank. The projector mode is server state, so the console thumbnail, the window and a classroom PC always agree. |
 | FR-LC-8 | The console must show today's LLM request count against the 1000-a-day limit. |
 | FR-LC-9 | Outside a live Session, the Lecturer must work from a **Course desk** per Course: its Sessions (with **Open live console** for today's), Session summaries and Assignments, with the Roster, Topics, Course settings, Download attendance sheet and Diagnostics in its ⋯ menu. Those screens keep the live console's Binder look; tier 3 screens are minimal. |
 

@@ -34,6 +34,10 @@ _Avoid_: Class, lecture, meeting, lesson
 A Student's act of recording that they are present at a Session, by scanning the Session's QR code. From the Classroom network it counts at once; from any other network it is Pending.
 _Avoid_: Sign-in, registration, attendance mark
 
+**Word link**:
+An easy-to-type link to a Session's Check-in page or to a Poll, made of three words, such as `cc.ofeq.dev/amber-otter-lamp`. It is shown under the QR code, for a phone that can't scan. A Session's code link (`/s/<code>`) still works.
+_Avoid_: Short link, slug, code
+
 **Classroom network**:
 A network a Session accepts Check-ins from: the one the Lecturer's device is on when the Check-in window opens, plus any network approved for the Session.
 _Avoid_: Campus Wi-Fi, local network

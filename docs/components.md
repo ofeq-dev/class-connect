@@ -115,7 +115,7 @@ Injected into the feature modules so that tests pass in fakes (see the [testing 
 
 ### Check-in and the network rule
 
-The Session QR code encodes `https://cc.ofeq.dev/s/<code>`; loading it checks a claimed phone in. When the Lecturer opens the Check-in window, their browser reports its own IPv4 and IPv6 (from ipify). A Check-in from the same IPv4 `/24` or IPv6 `/64`, or from a block approved for this Session, is Present; any other is a Pending check-in until a Network approval. The client address comes from `CF-Connecting-IP`, which can be trusted because the app listens only on `127.0.0.1` behind the tunnel ([ADR 0001](adr/0001-qr-and-network-check-in-instead-of-photo-count.md), [ADR 0003](adr/0003-home-server-behind-cloudflare-tunnel.md)).
+The Session QR code encodes `https://cc.ofeq.dev/s/<code>`; loading it checks a claimed phone in. Under it is the Session's Word link (`cc.ofeq.dev/amber-otter-lamp`), which the server redirects to the same `/s/<code>`; a Poll's Word link redirects to the Polls tab. The `word-links` module owns them in one table, so no two links clash, and gives each Session or Poll its link the first time one is asked for. When the Lecturer opens the Check-in window, their browser reports its own IPv4 and IPv6 (from ipify). A Check-in from the same IPv4 `/24` or IPv6 `/64`, or from a block approved for this Session, is Present; any other is a Pending check-in until a Network approval. The client address comes from `CF-Connecting-IP`, which can be trusted because the app listens only on `127.0.0.1` behind the tunnel ([ADR 0001](adr/0001-qr-and-network-check-in-instead-of-photo-count.md), [ADR 0003](adr/0003-home-server-behind-cloudflare-tunnel.md)).
 
 ### Real time
 
