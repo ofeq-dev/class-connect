@@ -1,34 +1,39 @@
 import { randomInt } from "node:crypto";
 import { and, eq } from "drizzle-orm";
+import type { CourseModule } from "../course";
 import type { Db } from "../db";
+import { NotFoundError } from "../errors";
 import { wordLink } from "./schema";
 import { WORDS } from "./words";
 
 export { WORDS } from "./words";
 
-/** What a word link opens. */
-export type WordLinkTarget = { kind: "session"; sessionId: number } | { kind: "poll"; pollId: number };
-
 /**
- * Easy-to-type links, cc.ofeq.dev/amber-otter-lamp, alongside the codes: one for each Session's
- * Check-in and one for each Poll. A target gets its link the first time it is asked for, and keeps it.
+ * Word links, cc.ofeq.dev/amber-otter-lamp, alongside the codes: one for each Session's Check-in
+ * and one for each Poll. A Session or Poll gets its link the first time it is asked for, and keeps it.
  */
-export interface WordLinks {
+export interface WordLinksModule {
   forSession(sessionId: number): string;
   forPoll(pollId: number): string;
-  resolve(words: string): WordLinkTarget | null;
+  /** Where a word link opens: the Session's /s/<code>, the Polls tab, or the app's start when unknown. */
+  destination(words: string): string;
 }
 
+/** Three words from the list, hyphenated. The HTTP route and the Vite dev proxy match the same shape. */
 const SHAPE = /^[a-z]+-[a-z]+-[a-z]+$/;
 
-/** Whether a path segment has a word link's shape; it may still not resolve. */
-export const isWordLink = (segment: string) => SHAPE.test(segment);
+type Target = { kind: "session" | "poll"; targetId: number };
 
-/** `random` returns a value in [0, 1); tests pass a fixed sequence. */
-export function createWordLinks(deps: { db: Db; random?: () => number }): WordLinks {
-  const { db } = deps;
-  const index = deps.random ? () => Math.floor(deps.random!() * WORDS.length) : () => randomInt(WORDS.length);
+/** `random` returns a value in [0, 1), and defaults to crypto; tests pass a fixed sequence to force redraws. */
+export function createWordLinksModule(deps: {
+  db: Db;
+  course: Pick<CourseModule, "readSession">;
+  random?: () => number;
+}): WordLinksModule {
+  const { db, course, random } = deps;
+  const index = random ? () => Math.floor(random() * WORDS.length) : () => randomInt(WORDS.length);
 
+  /** Three different words; drawn again if a word repeats. */
   function draw(): string {
     for (;;) {
       const picked = [index(), index(), index()];
@@ -36,30 +41,39 @@ export function createWordLinks(deps: { db: Db; random?: () => number }): WordLi
     }
   }
 
-  function linkFor(kind: "session" | "poll", targetId: number): string {
+  const taken = (words: string) =>
+    db.select({ words: wordLink.words }).from(wordLink).where(eq(wordLink.words, words)).get() !== undefined;
+
+  function linkFor({ kind, targetId }: Target): string {
     const existing = db
       .select({ words: wordLink.words })
       .from(wordLink)
       .where(and(eq(wordLink.kind, kind), eq(wordLink.targetId, targetId)))
       .get();
     if (existing) return existing.words;
-    for (;;) {
-      const words = draw();
-      const taken = db.select({ words: wordLink.words }).from(wordLink).where(eq(wordLink.words, words)).get();
-      if (taken) continue;
-      db.insert(wordLink).values({ words, kind, targetId }).run();
-      return words;
+    let words = draw();
+    while (taken(words)) words = draw();
+    db.insert(wordLink).values({ words, kind, targetId }).run();
+    return words;
+  }
+
+  function sessionPath(sessionId: number): string | null {
+    try {
+      return `/s/${encodeURIComponent(course.readSession(sessionId).qrCode)}`;
+    } catch (err) {
+      if (err instanceof NotFoundError) return null;
+      throw err;
     }
   }
 
   return {
-    forSession: (sessionId) => linkFor("session", sessionId),
-    forPoll: (pollId) => linkFor("poll", pollId),
-    resolve(words) {
-      if (!isWordLink(words)) return null;
-      const row = db.select().from(wordLink).where(eq(wordLink.words, words)).get();
-      if (!row) return null;
-      return row.kind === "session" ? { kind: "session", sessionId: row.targetId } : { kind: "poll", pollId: row.targetId };
+    forSession: (sessionId) => linkFor({ kind: "session", targetId: sessionId }),
+    forPoll: (pollId) => linkFor({ kind: "poll", targetId: pollId }),
+    destination(words) {
+      const row = SHAPE.test(words) ? db.select().from(wordLink).where(eq(wordLink.words, words)).get() : undefined;
+      if (row?.kind === "poll") return "/polls";
+      if (row?.kind === "session") return sessionPath(row.targetId) ?? "/";
+      return "/";
     },
   };
 }

@@ -2,7 +2,7 @@
 
 Drawn from [System architecture and components](https://github.com/ofeq-dev/class-connect/issues/10). Terms follow [`GLOSSARY.md`](../../GLOSSARY.md).
 
-The server is one Hono process. HTTP routes are thin adapters: they call only the module interfaces below. Five **feature modules** own all domain state. Five **infrastructure modules** are injected into them, so tests can pass in fakes.
+The server is one Hono process. HTTP routes are thin adapters: they call only the module interfaces below. Six **feature modules** own all domain state. Five **infrastructure modules** are injected into them, so tests can pass in fakes.
 
 Operations the architecture resolution didn't name, but the decided behaviour needs, were confirmed by [Open seams found while drawing the diagrams](https://github.com/ofeq-dev/class-connect/issues/15). `nextMoment(after)` on Attendance and Feedback gives the earliest scheduled Check-in window close, or scheduled Poll open or close, after a given time. The next-event timer wakes at the earliest of those and the next job `run_at`.
 
@@ -94,6 +94,12 @@ classDiagram
       +studentView(assignment, rosterEntry) StudentAssignmentView
       +deleteCourseData(course)
     }
+    class WordLinks {
+      <<module>>
+      +forSession(session) words
+      +forPoll(poll) words
+      +destination(words) path
+    }
   }
 
   namespace Infrastructure {
@@ -133,6 +139,7 @@ classDiagram
   Routes --> Feedback
   Routes --> Summaries
   Routes --> Homework
+  Routes --> WordLinks : projector view, redirect
   Routes --> LiveEvents : subscribe per page
 
   Attendance --> Course : Sessions
@@ -140,6 +147,7 @@ classDiagram
   Feedback --> Attendance : isPresent for presence notes
   Summaries --> Course : Sessions, translation languages
   Homework --> Course : Roster
+  WordLinks --> Course : Session QR code
 
   Course ..> Clock
   Attendance ..> Clock
@@ -517,6 +525,21 @@ classDiagram
 ```
 
 A Submission being Late is worked out from `submitted_at` and `due_at`, not stored.
+
+### Word links
+
+```mermaid
+classDiagram
+  direction LR
+  class word_link {
+    <<table>>
+    words
+    kind : Session, Poll
+    target_id
+  }
+```
+
+`words` is the key, so no two Word links clash across Sessions and Polls; `(kind, target_id)` is unique too. A row is written the first time a Session's or Poll's link is asked for. `target_id` is a Course or Feedback id, so there is no cross-module foreign key.
 
 ### Infrastructure
 
