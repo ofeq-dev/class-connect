@@ -159,7 +159,7 @@ export function lecturerRoutes(deps: AppDeps) {
       deleteCookie(c, LECTURER_COOKIE, { path: "/", secure: true });
       return c.json({ ok: true });
     })
-    .get("/me", requireLecturer, (c) => c.json({ id: c.var.lecturerId }))
+    .get("/me", requireLecturer, (c) => c.json(deps.course.readLecturer(c.var.lecturerId)))
 
     // Courses
     .get("/courses", requireLecturer, (c) => c.json(deps.course.listCourses(c.var.lecturerId)))

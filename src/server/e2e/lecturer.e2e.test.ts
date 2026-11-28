@@ -50,6 +50,14 @@ describe("Lecturer identity", () => {
     expect((await fetch(`${server.url}/api/lecturer/events`)).status).toBe(401);
   });
 
+  it("tells a signed-in Lecturer their name and Lecturer ID", async () => {
+    t.modules.course.setLecturerIdNumber(t.lecturer.id, "123456789");
+    const cookie = await signInLecturer(server.url);
+    const me = await fetch(`${server.url}/api/lecturer/me`, { headers: { cookie } });
+    expect(await me.json()).toEqual({ id: t.lecturer.id, name: t.lecturer.name, idNumber: "123456789" });
+    expect((await fetch(`${server.url}/api/lecturer/me`)).status).toBe(401);
+  });
+
   it("lets a signed-in Lecturer create and list Courses", async () => {
     const cookie = await signInLecturer(server.url);
     const created = await fetch(`${server.url}/api/lecturer/courses`, {

@@ -3,10 +3,12 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { api, ok } from "../api";
 import { useLiveEvents } from "../live";
+import { useLecturer } from "./queries";
 
 export function CoursesPage() {
   useLiveEvents("/api/lecturer/events");
   const client = useQueryClient();
+  const me = useLecturer();
   const courses = useQuery({
     queryKey: ["courses"],
     queryFn: async () => ok(await api.api.lecturer.courses.$get()),
@@ -36,6 +38,12 @@ export function CoursesPage() {
     <div className="page">
       <header className="top">
         <span className="title">Class Connect</span>
+        {me.data && (
+          <span className="muted small" aria-label="Signed in as">
+            {me.data.name}
+            {me.data.idNumber && <> · ID <span className="num">{me.data.idNumber}</span></>}
+          </span>
+        )}
         <button className="link" onClick={() => signOut.mutate()}>
           Sign out
         </button>

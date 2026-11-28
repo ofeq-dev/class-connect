@@ -10,4 +10,8 @@ export {
   type RehearsalGatewayDeps,
   scriptRehearsalReplies,
 } from "./rehearsal";
-export { DEMO_COURSE_NAME, deleteDemoCourses, seedDemo, type SeedDeps, type SeedOptions, type SeedResult, type SettableClock } from "./seed";
+export {
+  DEMO_COURSE_NAME,
+  DEMO_COURSE_NAMES,
+  DEMO_LECTURER_ID_NUMBER,
+  deleteDemoCourses, seedDemo, type SeedDeps, type SeedOptions, type SeedResult, type SettableClock } from "./seed";

@@ -62,6 +62,20 @@ describe("Course", () => {
     expect(again.name).toBe("Dr. Renamed");
   });
 
+  it("shows no Lecturer ID until one is set, and keeps it across restarts", () => {
+    const { course } = t.modules;
+    expect(course.readLecturer(t.lecturer.id).idNumber).toBeNull();
+    course.setLecturerIdNumber(t.lecturer.id, " 123456789 ");
+    course.ensureLecturer("Dr. Renamed");
+    expect(course.readLecturer(t.lecturer.id)).toEqual({ id: t.lecturer.id, name: "Dr. Renamed", idNumber: "123456789" });
+    course.setLecturerIdNumber(t.lecturer.id, "");
+    expect(course.readLecturer(t.lecturer.id).idNumber).toBeNull();
+  });
+
+  it("refuses an overlong Lecturer ID", () => {
+    expect(() => t.modules.course.setLecturerIdNumber(t.lecturer.id, "1".repeat(31))).toThrow(DomainError);
+  });
+
   it("deletes a Course with its Roster, Claims and Sessions, leaving other Courses alone", () => {
     const gone = aCourse(t, "Old demo").id;
     const kept = aCourse(t, "Databases").id;
