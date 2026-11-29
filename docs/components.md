@@ -113,7 +113,7 @@ Injected into the feature modules so that tests pass in fakes (see the [testing 
 
 ### Identity
 
-- **Lecturer:** one account; the password hash lives in server config, and a signed cookie keeps the Lecturer signed in. Courses carry a `lecturer_id` so real accounts can come in v2.
+- **Lecturer:** one account; the password hash lives in server config, with the Lecturer ID (`LECTURER_ID_NUMBER`, required) that sign-in asks for too, and a signed cookie keeps the Lecturer signed in. Courses carry a `lecturer_id` so real accounts can come in v2.
 - **Student:** no account. A Claim sets a device-token cookie (`httpOnly`, `Secure`, `SameSite=Lax`, 400 days, refreshed each visit); only its hash is stored. `Course.whoIs(token)` resolves it on every request ([ADR 0002](adr/0002-no-student-accounts-roster-claim-and-device-binding.md)).
 
 ### Check-in and the network rule

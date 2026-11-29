@@ -78,7 +78,7 @@ describe("notice → query keys", () => {
     expect(client.getQueryState(["student", "summary", 6])?.isInvalidated).toBe(false);
   });
 
-  it("projector.changed and attendance.changed refresh what the Projector window and the thumbnail show", () => {
+  it("projector.changed and attendance.changed refresh what the Projector window and the console's projector control show", () => {
     const client = clientWith(["projector", "secret-a"], ["projector", "course", "1"]);
     applyNotice(client, { type: "projector.changed", id: 1 });
     expect(stale(client, ["projector", "secret-a"])).toBe(true);

@@ -212,13 +212,20 @@ export function createFeedbackModule({
     const all = topicRows(courseId, sessions)
       .map(toTopic)
       .filter((x): x is Topic => x !== null);
-    const rank = (x: Topic) =>
-      x.kind === "session" && x.sessionDate === today ? 0 : x.kind === "general" ? 1 : x.kind === "named" ? 2 : 3;
     const startOf = (x: Topic) => sessions.find((s) => s.id === x.sessionId)?.start ?? "";
+    const now = clock.now();
+    const started = (x: Topic) => localInstant(x.sessionDate!, startOf(x), timeZone) <= now;
+    // Today's Sessions first: the one in progress (latest started), then any still to start, soonest first.
+    const rank = (x: Topic) =>
+      x.kind === "session" && x.sessionDate === today
+        ? started(x) ? 0 : 1
+        : x.kind === "general" ? 2 : x.kind === "named" ? 3 : 4;
+    const newestFirst = (a: Topic, b: Topic) =>
+      `${b.sessionDate}${startOf(b)}`.localeCompare(`${a.sessionDate}${startOf(a)}`);
     return all.sort(
       (a, b) =>
         rank(a) - rank(b) ||
-        (a.kind === "session" ? `${b.sessionDate}${startOf(b)}`.localeCompare(`${a.sessionDate}${startOf(a)}`) : 0) ||
+        (rank(a) === 1 ? -newestFirst(a, b) : a.kind === "session" ? newestFirst(a, b) : 0) ||
         a.id - b.id,
     );
   }

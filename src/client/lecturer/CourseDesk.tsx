@@ -9,17 +9,16 @@ import { AttendanceSheetItem } from "./AttendanceSheetItem";
 import { DiagnosticsItem } from "./DiagnosticsItem";
 import { LlmUsage } from "./LlmUsage";
 import { Menu } from "./Menu";
+import { useProjectorLink, useProjectorWindow } from "./projectorWindow";
 import {
   ASSIGNMENT_STATE_LABEL,
   formatDate,
   formatInstant,
-  projectorUrl,
   SUMMARY_STATE_LABEL,
   useAssignments,
   useCourse,
   useCourseLive,
   useComments,
-  useProjector,
   useRoster,
   useSessions,
   useSummaries,
@@ -373,27 +372,8 @@ function SessionForm(props: {
  * classroom PC. "New link" replaces it, and the old one stops working (say, after it was shared).
  */
 function ProjectorSection({ courseId }: { courseId: string }) {
-  const client = useQueryClient();
-  const projector = useProjector(courseId);
-  const [copied, setCopied] = useState(false);
-  const renew = useMutation({
-    mutationFn: async () =>
-      ok(await api.api.lecturer.courses[":courseId"].projector["new-link"].$post({ param: { courseId } })),
-    onSuccess: (data) => {
-      client.setQueryData(["projector", "course", Number(courseId)], data);
-      setCopied(false);
-    },
-  });
-  const url = projector.data ? projectorUrl(projector.data.secret) : "";
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  }
+  const { projector, url, copied, copy, renew, makeNew } = useProjectorLink(courseId);
+  const { openWindow } = useProjectorWindow(projector.data?.secret);
 
   return (
     <section className="sec" data-s="att">
@@ -412,19 +392,10 @@ function ProjectorSection({ courseId }: { courseId: string }) {
             <button type="button" className="btn-line btn-sm" onClick={() => void copy()}>
               {copied ? "Copied" : "Copy link"}
             </button>
-            <a className="btn-line btn-sm" href={url} target="cc-projector" rel="noopener">
+            <button type="button" className="btn-line btn-sm" onClick={openWindow}>
               Open
-            </a>
-            <button
-              type="button"
-              className="btn-line btn-sm"
-              disabled={renew.isPending}
-              onClick={() => {
-                if (confirm("Make a new projector link? The old one stops working at once, including on a classroom PC.")) {
-                  renew.mutate();
-                }
-              }}
-            >
+            </button>
+            <button type="button" className="btn-line btn-sm" disabled={renew.isPending} onClick={makeNew}>
               {renew.isPending ? "Making…" : "New link"}
             </button>
           </div>

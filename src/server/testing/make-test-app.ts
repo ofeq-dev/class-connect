@@ -17,6 +17,7 @@ import { MemoryFileStore } from "./memory-file-store";
 import { RecordingEvents } from "./recording-events";
 
 export const TEST_PASSWORD = "correct horse battery staple";
+export const TEST_ID_NUMBER = "100000001";
 export const TEST_COOKIE_SECRET = "test-cookie-secret-test-cookie-secret";
 const passwordHash = hashPassword(TEST_PASSWORD);
 
@@ -37,7 +38,7 @@ export function makeTestApp(options: TestAppOptions = {}) {
   let timer: NextEventTimer | null = null;
   const scheduleChanged = () => timer?.recompute();
   const course = createCourseModule({ db: database.db, clock, events, timeZone: DEFAULT_TIME_ZONE });
-  const lecturer = course.ensureLecturer("Test Lecturer");
+  const lecturer = course.setLecturerIdNumber(course.ensureLecturer("Test Lecturer").id, TEST_ID_NUMBER);
   const attendance = createAttendanceModule({
     db: database.db,
     clock,

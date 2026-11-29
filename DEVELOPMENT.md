@@ -4,13 +4,13 @@ Node 22.12 or newer.
 
 ```sh
 npm install
-cp .env.example .env          # then fill in the two secrets:
+cp .env.example .env          # LECTURER_ID_NUMBER is 123456789; fill in the two secrets:
 npm run hash-password -- <pw> # → LECTURER_PASSWORD_HASH
                               # COOKIE_SECRET: any long random string
 npm run dev                   # Hono on :3000, Vite on :5173 (proxies /api and /healthz)
 ```
 
-Open `http://localhost:5173/lecturer` and sign in.
+Open `http://localhost:5173/lecturer` and sign in with the Lecturer ID and password.
 
 | Command | What it does |
 |---|---|
@@ -21,7 +21,7 @@ Open `http://localhost:5173/lecturer` and sign in.
 | `npm start` | Runs the built server (migrations apply at startup, then it listens on `127.0.0.1`). |
 | `npm run backup -- --kind nightly\|pre-deploy` | Consistent copy of `DATABASE_PATH` into `BACKUP_DIR` (default `/mnt/d/class-connect-backups`), pruned to 14 nightly and 5 pre-deploy. Needs `npm run build` first. |
 | `npm run deploy -- <sha>` | Runs `scripts/deploy.sh <sha>` on the home server over `ssh wsl` (the manual fallback). |
-| `npm run seed:demo -- --date <YYYY-MM-DD> --start <HH:MM> --end <HH:MM> [--replace]` | Builds the demo Course in `DATABASE_PATH` through module operations, with the canned fake LLM (README, Rehearsing the demo). |
+| `npm run seed:demo -- --date <YYYY-MM-DD> --start <HH:MM> --end <HH:MM> [--replace]` | Builds the demo Courses in `DATABASE_PATH` through module operations, with the canned fake LLM (README, Rehearsing the demo). |
 | `npm run db:generate -- --name <name>` | Generates a migration from the module schema files. Migrations are additive only. |
 | `npm run db:rebase [-- <base>]` | After merging `dev` (or `<base>`) in: keeps its migrations, regenerates this branch's on top with the next free number, refuses if the SQL changed, and checks fresh and upgrade migration. Use it whenever two branches took the same migration number. |
 

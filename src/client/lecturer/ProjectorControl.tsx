@@ -1,20 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
 import { api, ok } from "../api";
-import { ProjectorView } from "../projector/ProjectorView";
-import { formatDate, projectorUrl, useProjector, useSessions } from "./queries";
-
-/** The one Projector window this console opened, kept across console pages so it can be brought forward. */
-let projectorWindow: Window | null = null;
-
-function useWindowOpen() {
-  const [open, setOpen] = useState(() => !!projectorWindow && !projectorWindow.closed);
-  useEffect(() => {
-    const timer = setInterval(() => setOpen(!!projectorWindow && !projectorWindow.closed), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  return [open, setOpen] as const;
-}
+import { useProjectorLink, useProjectorWindow } from "./projectorWindow";
+import { formatDate, useSessions } from "./queries";
 
 const MODES = [
   { mode: "qr", label: "QR + count" },
@@ -24,17 +11,17 @@ const MODES = [
 type Mode = (typeof MODES)[number]["mode"];
 
 /**
- * The console header's projector control: QR + count / Poll (the Poll column's open or closed Poll) / Blank for this Session, a live thumbnail of
- * what the class sees (the same picture the window draws, from the same server state), and the
- * button that opens the window. The mode is server state, so a classroom PC agrees too.
+ * The console header's projector control: QR + count / Poll (the Poll column's open or closed Poll) / Blank for this
+ * Session, whether the window is open, and Open / Show window, Copy link and New link. The mode is server state, so
+ * a classroom PC agrees too. (The live thumbnail was dropped after the 2026-11-28 rehearsal, #68.)
  */
 export function ProjectorControl(props: { courseId: string; sessionId: string; pollId: number | null }) {
   const { courseId, sessionId, pollId } = props;
   const client = useQueryClient();
-  const projector = useProjector(courseId);
+  const link = useProjectorLink(courseId);
+  const projector = link.projector;
   const sessions = useSessions(courseId);
-  const [windowOpen, setWindowOpen] = useWindowOpen();
-  const [blocked, setBlocked] = useState(false);
+  const { open: windowOpen, blocked, openWindow } = useProjectorWindow(projector.data?.secret);
 
   const setMode = useMutation({
     mutationFn: async (projectorMode: Mode) =>
@@ -52,20 +39,9 @@ export function ProjectorControl(props: { courseId: string; sessionId: string; p
   const current = ours ? view?.mode : null;
   const other = view && view.sessionId !== null && !ours ? sessions.data?.sessions.find((s) => s.id === view.sessionId) : null;
 
-  function openWindow() {
-    if (!projector.data) return;
-    if (projectorWindow && !projectorWindow.closed) {
-      projectorWindow.focus();
-      return;
-    }
-    projectorWindow = window.open(projectorUrl(projector.data.secret), "cc-projector", "width=1280,height=720");
-    setBlocked(!projectorWindow);
-    setWindowOpen(!!projectorWindow);
-  }
-
   function choose(mode: Mode) {
     setMode.mutate(mode);
-    if (!projectorWindow || projectorWindow.closed) openWindow();
+    if (!windowOpen) openWindow();
   }
 
   return (
@@ -75,7 +51,7 @@ export function ProjectorControl(props: { courseId: string; sessionId: string; p
           {blocked
             ? "The browser blocked the window. Allow pop-ups for this site."
             : windowOpen
-              ? "The class sees"
+              ? "Projector window open"
               : "Projector window not open"}
         </span>
         <span className="seg" role="group" aria-label="What the projector shows">
@@ -95,18 +71,21 @@ export function ProjectorControl(props: { courseId: string; sessionId: string; p
           <span className="small muted">Showing the {formatDate(other.date)} Session</span>
         )}
         {setMode.error && <span className="error small" role="alert">{setMode.error.message}</span>}
+        {projector.data && (
+          <span className="small row">
+            <button type="button" className="link" onClick={openWindow}>
+              {windowOpen ? "Show window" : "Open window"}
+            </button>
+            <button type="button" className="link" aria-label="Copy projector link" onClick={() => void link.copy()}>
+              {link.copied ? "Copied" : "Copy link"}
+            </button>
+            <button type="button" className="link" aria-label="New projector link" disabled={link.renew.isPending} onClick={link.makeNew}>
+              {link.renew.isPending ? "Making…" : "New link"}
+            </button>
+          </span>
+        )}
+        {link.renew.error && <span className="error small" role="alert">{link.renew.error.message}</span>}
       </div>
-      <button
-        type="button"
-        className="thumb"
-        onClick={openWindow}
-        disabled={!projector.data}
-        title={windowOpen ? "Bring the projector window forward" : "Open projector window"}
-        aria-label={windowOpen ? "Bring the projector window forward" : "Open projector window"}
-      >
-        {view && <ProjectorView view={view} origin={window.location.origin} />}
-        {!windowOpen && <span className="off">Open projector window</span>}
-      </button>
     </div>
   );
 }

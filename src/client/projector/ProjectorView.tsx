@@ -52,7 +52,7 @@ const SAY = {
 
 /**
  * What the class sees, at 16:9 and always light: the QR code, the Session and the live checked-in
- * count, a Poll, or Blank. Sized in container units so the console thumbnail is the same picture, smaller.
+ * count, a Poll, or Blank. Sized in container units, so it fills the window at any size.
  */
 export function ProjectorView({ view, origin }: { view: View; origin: string }) {
   if (view.mode === "blank") {

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "f0506a0b-8698-45cc-aba2-b337949856bd",
+  "id": "28b68b5f-e496-4cfc-8f43-8187fa5b1914",
   "prevId": "e4e5da2f-b5fb-4a51-9e62-7e54735c3a60",
   "tables": {
     "approved_network": {
@@ -374,6 +374,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
+          "autoincrement": false
+        },
+        "id_number": {
+          "name": "id_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         }
       },
@@ -2195,46 +2202,6 @@
           "name": "transcript_session",
           "columns": [
             "session_id"
-          ],
-          "isUnique": true
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "word_link": {
-      "name": "word_link",
-      "columns": {
-        "words": {
-          "name": "words",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "target_id": {
-          "name": "target_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "word_link_target": {
-          "name": "word_link_target",
-          "columns": [
-            "kind",
-            "target_id"
           ],
           "isUnique": true
         }

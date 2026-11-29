@@ -141,10 +141,13 @@ export function lecturerRoutes(deps: AppDeps) {
   };
 
   return new Hono<{ Variables: { lecturerId: number } }>()
-    .post("/session", json((b) => ({ password: str(b.password) })), async (c) => {
-      const { password } = c.req.valid("json");
-      if (!verifyPassword(password, deps.lecturer.passwordHash)) {
-        return c.json({ error: "wrong-password", message: "That password isn't right." }, 401);
+    // The Lecturer ID (LECTURER_ID_NUMBER) and the password; without a stored ID, nobody signs in.
+    .post("/session", json((b) => ({ idNumber: str(b.idNumber), password: str(b.password) })), async (c) => {
+      const { idNumber, password } = c.req.valid("json");
+      const expected = deps.course.readLecturer(deps.lecturer.id).idNumber;
+      const idOk = expected !== null && idNumber.trim() === expected;
+      if (!verifyPassword(password, deps.lecturer.passwordHash) || !idOk) {
+        return c.json({ error: "wrong-password", message: "That Lecturer ID or password isn't right." }, 401);
       }
       await setSignedCookie(c, LECTURER_COOKIE, String(deps.lecturer.id), deps.cookieSecret, {
         httpOnly: true,
@@ -159,7 +162,7 @@ export function lecturerRoutes(deps: AppDeps) {
       deleteCookie(c, LECTURER_COOKIE, { path: "/", secure: true });
       return c.json({ ok: true });
     })
-    .get("/me", requireLecturer, (c) => c.json({ id: c.var.lecturerId }))
+    .get("/me", requireLecturer, (c) => c.json(deps.course.readLecturer(c.var.lecturerId)))
 
     // Courses
     .get("/courses", requireLecturer, (c) => c.json(deps.course.listCourses(c.var.lecturerId)))
@@ -199,7 +202,7 @@ export function lecturerRoutes(deps: AppDeps) {
       return c.json(deps.course.resetClaim(course.id, idParam(c, "entryId")));
     })
 
-    // The Projector window: its link, and what the class sees (the console's thumbnail).
+    // The Projector window: its link, and what the class sees (the console's projector control).
     .get("/courses/:courseId/projector", requireLecturer, (c) => {
       const course = ownCourse(c);
       return c.json({ secret: deps.course.projectorSecret(course.id), view: projectorView(deps, course) });
