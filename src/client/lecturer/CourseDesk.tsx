@@ -3,6 +3,9 @@ import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import { isOpen, openByTopic } from "../../shared/feedback";
 import { api, ok } from "../api";
+import { useArrivals } from "../motion";
+import { Time, wallClock } from "../Time";
+import { TimeInput } from "../TimeInput";
 import { EditIcon, TrashIcon } from "./icons";
 import { AttendanceSheetItem } from "./AttendanceSheetItem";
 import { CommentCard, useSetStatus } from "./CommentsColumn";
@@ -13,7 +16,6 @@ import { useProjectorLink, useProjectorWindow } from "./projectorWindow";
 import {
   ASSIGNMENT_STATE_LABEL,
   formatDate,
-  formatInstant,
   SUMMARY_STATE_LABEL,
   useAssignments,
   useCourse,
@@ -63,12 +65,17 @@ export function CourseDesk() {
       </header>
 
       <div className="desk">
-        <SessionsSection courseId={courseId} />
-        <CommentsSection courseId={courseId} />
-        <SummariesSection courseId={courseId} />
-        <AssignmentsSection courseId={courseId} />
-        <ProjectorSection courseId={courseId} />
-        <section className="sec" data-s="ros">
+        <div className="desk-col">
+          <SessionsSection courseId={courseId} />
+          <AssignmentsSection courseId={courseId} />
+        </div>
+        <div className="desk-col">
+          <CommentsSection courseId={courseId} />
+          <ProjectorSection courseId={courseId} />
+        </div>
+        <div className="desk-col">
+          <SummariesSection courseId={courseId} />
+          <section className="sec" data-s="ros">
           <div className="sec-head">
             <h2><span className="hl">Roster</span></h2>
             <Link className="btn-line" to={`/lecturer/courses/${courseId}/roster`}>Open</Link>
@@ -82,7 +89,8 @@ export function CourseDesk() {
                 claimed phone.
               </p>
             ))}
-        </section>
+          </section>
+        </div>
       </div>
     </div>
   );
@@ -142,6 +150,7 @@ function CommentsSection({ courseId }: { courseId: string }) {
   const pinned = open.filter((c) => c.status === "pinned");
   const perTopic = openByTopic(open);
   const shown = [...pinned, ...open.filter((c) => c.status !== "pinned")].slice(0, 5);
+  const isNew = useArrivals(comments.data && shown.map((c) => c.id));
   return (
     <section className="sec" data-s="cm">
       <div className="sec-head">
@@ -172,6 +181,8 @@ function CommentsSection({ courseId }: { courseId: string }) {
             key={c.id}
             c={c}
             showDate
+            aged
+            fresh={isNew(c.id)}
             act={(status) => setStatus.mutate({ before: [{ id: c.id, status: c.status }], status })}
           />
         ))}
@@ -217,7 +228,7 @@ function SummariesSection({ courseId }: { courseId: string }) {
           return (
             <li key={row.sessionId}>
               <Link className="grow" to={`/lecturer/courses/${courseId}/sessions/${row.sessionId}/summary`}>
-                <b>{formatDate(s.date)}</b> <span className="muted num">{s.start}</span>
+                <b>{formatDate(s.date)}</b> <SessionClock date={s.date} start={s.start} />
               </Link>
               <span className={`chip ${row.state === "failed" ? "c-warn" : row.state === "draft" ? "c-ok" : "c-mute"}`}>
                 {SUMMARY_STATE_LABEL[row.state]}
@@ -251,7 +262,7 @@ function AssignmentsSection({ courseId }: { courseId: string }) {
         {assignments.data?.map((a) => (
           <li key={a.id}>
             <Link className="grow" to={`/lecturer/courses/${courseId}/assignments/${a.id}`}>
-              <b>{a.title}</b> <span className="muted num">due {formatInstant(a.dueAt)}</span>
+              <b>{a.title}</b> <span className="muted">due <Time className="num" at={a.dueAt} format="instant" /></span>
             </Link>
             <span className="muted small num">
               {a.state === "reviewing" && a.reviewRun
@@ -309,7 +320,7 @@ function TodaySession({ courseId, session }: { courseId: string; session: Sessio
   return (
     <div className="today">
       <span className="muted small">Today</span>
-      <span className="when num">{session.start}–{session.end}</span>
+      <span className="when"><SessionClock className="" date={session.date} start={session.start} end={session.end} /></span>
       <div className="row">
         <Link className="btn" to={`/lecturer/courses/${courseId}/sessions/${session.id}/live`}>Open live console</Link>
         <span className="grow muted small num">{headcountText(session.headcount)}</span>
@@ -326,12 +337,22 @@ function SessionRow({ courseId, session }: { courseId: string; session: Session 
   return (
     <li>
       <span className="grow">
-        <b>{formatDate(session.date)}</b> <span className="muted num">{session.start}–{session.end}</span>
+        <b>{formatDate(session.date)}</b> <SessionClock date={session.date} start={session.start} end={session.end} />
       </span>
       {session.headcount !== null && <span className="muted small num">{headcountText(session.headcount)}</span>}
       {buttons}
       {error && <p className="error">{error.message}</p>}
     </li>
+  );
+}
+
+/** A Session's start (and end) on its date, with the relative-time tooltips. */
+function SessionClock(props: { date: string; start: string; end?: string; className?: string }) {
+  return (
+    <span className={`num ${props.className ?? "muted"}`}>
+      <Time at={wallClock(props.date, props.start)} />
+      {props.end && <>–<Time at={wallClock(props.date, props.end)} /></>}
+    </span>
   );
 }
 
@@ -369,8 +390,8 @@ function SessionForm(props: {
   return (
     <form className="form-row" onSubmit={submit}>
       <label className="field"><span>Date</span><input type="date" required value={form.date} onChange={set("date")} /></label>
-      <label className="field"><span>Starts</span><input type="time" required value={form.start} onChange={set("start")} /></label>
-      <label className="field"><span>Ends</span><input type="time" required value={form.end} onChange={set("end")} /></label>
+      <label className="field"><span>Starts</span><TimeInput required value={form.start} onChange={(start) => setForm({ ...form, start })} /></label>
+      <label className="field"><span>Ends</span><TimeInput required value={form.end} onChange={(end) => setForm({ ...form, end })} /></label>
       <button className="btn" type="submit" disabled={save.isPending}>{props.sessionId ? "Save" : "Add"}</button>
       <button className="link" type="button" onClick={props.onDone}>Cancel</button>
       {save.error && <p className="error">{save.error.message}</p>}

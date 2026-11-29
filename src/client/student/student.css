@@ -57,9 +57,10 @@
 
 .st h1 { font-family: var(--font-display); font-weight: 800; letter-spacing: -0.02em; margin: 0; }
 .st .hl { --hl: var(--hl-mark); }
-.st .btn { background: var(--btn); color: var(--btn-ink); border-radius: 6px; font-weight: 700; padding: 10px 16px; }
+.st .btn { background: var(--btn); color: var(--btn-ink); border-color: var(--btn); border-radius: 6px; font-weight: 700; padding: 10px 16px; }
+.st .btn:hover:not(:disabled) { background: var(--btn); filter: brightness(1.15); }
 .st .btn-big { width: 100%; padding: 15px 16px; font-size: 17px; }
-.st .btn-ghost { background: none; color: var(--ink); }
+.st .btn-ghost, .st .btn-ghost:hover:not(:disabled) { background: none; color: var(--ink); border-color: transparent; filter: none; }
 .st .eyebrow { color: var(--muted); font-size: 14px; margin: 0; }
 .st .empty { color: var(--muted); font-size: 16px; }
 .st .err { color: var(--warn); font-weight: 700; font-size: 15px; }
@@ -193,8 +194,9 @@
 }
 
 /* Session summaries on Today, and the read page. */
-.st-summaries { display: grid; gap: 8px; margin-top: 18px; }
-.st-h2 { font-family: var(--font-display); font-size: 19px; margin: 0; }
+.st-summaries { display: grid; gap: 8px; margin-top: 10px; }
+.hw-list { margin-top: 10px; }
+.st-h2 { font-family: var(--font-display); font-size: 19px; line-height: 1.3; margin: 0; }
 .st-back { color: var(--muted); text-decoration: none; font-size: 15px; }
 .hw-review ul { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 10px; }
 .hw-review li p { margin: 2px 0 0; }
@@ -222,6 +224,9 @@
 .st .link { border: 0; background: none; padding: 0; color: var(--ink); font-weight: 700; text-decoration: underline; font: inherit; }
 .cms { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .cms .cm { background: var(--card); border: 1.5px solid var(--line); border-radius: 4px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+/* Older Comments grey out (#66): --age runs from 0 (new) to 1 (an hour old). */
+.cms .cm.aged { background: color-mix(in srgb, var(--surface) calc(var(--age, 0) * 100%), var(--card)); }
+.cms .cm.aged p { color: color-mix(in srgb, var(--muted) calc(var(--age, 0) * 100%), var(--ink)); }
 .cms p { margin: 0; overflow-wrap: anywhere; }
 .cm-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .cms .cm-meta { font-size: 13px; color: var(--muted); }
@@ -229,7 +234,7 @@
 .st-chip.st-new { background: var(--hl-mine); color: #20272e; }
 .st-chip.st-pinned { background: var(--hl-today); color: #20272e; }
 .st-chip.st-addressed { background: var(--hl-comment); color: #20272e; }
-.st .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 84px; z-index: 30; width: min(496px, calc(100vw - 24px)); background: var(--ink); color: var(--surface); border-radius: 8px; padding: 11px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 15px; }
+.st .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 84px; animation: cc-toast var(--t) var(--ease); z-index: 30; width: min(496px, calc(100vw - 24px)); background: var(--ink); color: var(--surface); border-radius: 8px; padding: 11px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 15px; }
 .st .toast .link { color: var(--surface); }
 
 /* Polls */
@@ -242,14 +247,15 @@
   display: flex; align-items: center; gap: 10px; text-align: start; padding: 12px 14px; min-height: 48px;
   border-radius: 4px; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; font-weight: 500;
 }
-.st-poll .opt .radio { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--muted); flex: none; }
+.st-poll .opt { transition: background-color var(--t-fast) ease, border-color var(--t-fast) ease; }
+.st-poll .opt .radio { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--muted); flex: none; transition: border-width var(--t-fast) var(--ease), border-color var(--t-fast) ease; }
 .st-poll .opt[aria-checked="true"] { border-color: var(--ink); background: color-mix(in srgb, var(--hl-polls) 30%, var(--surface)); }
 .st-poll .opt[aria-checked="true"] .radio { border: 5px solid var(--ink); }
 .st-poll .res {
   position: relative; display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 4px;
   background: var(--surface); border: 1px solid var(--line); overflow: hidden; font-variant-numeric: tabular-nums;
 }
-.st-poll .res .bar { position: absolute; inset: 0 auto 0 0; background: var(--line); }
+.st-poll .res .bar { position: absolute; inset: 0 auto 0 0; background: var(--line); transition: width 420ms var(--ease); animation: cc-grow 520ms var(--ease); }
 .st-poll .res.mine .bar { background: var(--hl-mark); }
 .st-poll .res span, .st-poll .res b { position: relative; }
 .st-poll .res.mine span { font-weight: 700; }
@@ -264,6 +270,16 @@
   width: min(496px, calc(100vw - 24px)); background: var(--hl-polls); color: #20272e; border-radius: 4px;
   padding: 11px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 15px;
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
+  animation: cc-drop var(--t) var(--ease);
 }
 .st-banner a { color: inherit; text-decoration: none; flex: 1; min-width: 0; }
 .st-banner .link { color: #20272e; }
+
+/* Motion (#66): a tab switch redraws its title's highlighter and settles the page in; a fresh
+   Check-in mark is stamped onto the box. Off under prefers-reduced-motion (styles.css). */
+.tab-title .hl, .bd-check b.hl { animation: cc-swipe 480ms var(--ease) 60ms both; }
+.page-sheet > * { animation: cc-settle var(--t) var(--ease) both; }
+.bd-box { animation: cc-stamp 300ms var(--ease); }
+@keyframes cc-stamp { from { transform: rotate(-8deg) scale(1.3); opacity: 0; } }
+.trow { transition: background-color var(--t-fast) ease; }
+.reaction { transition: background-color var(--t-fast) ease, border-color var(--t-fast) ease; }

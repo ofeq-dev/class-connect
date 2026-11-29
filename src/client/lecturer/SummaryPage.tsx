@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { api, ok } from "../api";
+import { Time } from "../Time";
 import { SummaryView } from "../markdown/SummaryView";
 import { formatDate, SUMMARY_STATE_LABEL, useCourse, useCourseLive, useSummary } from "./queries";
 
@@ -82,7 +83,7 @@ export function SummaryPage() {
   const busy = data?.state === "summarising";
 
   return (
-    <div className="page">
+    <div className="page wide">
       <header className="top">
         <div className="top-stack">
           <Link className="crumb" to={`/lecturer/courses/${courseId}`}>← {course.data?.name ?? "Course"}</Link>
@@ -94,152 +95,156 @@ export function SummaryPage() {
       </header>
       {summary.error && <p className="error">{summary.error.message}</p>}
 
-      <div className="desk">
-        <section className="sec" data-s="sum">
-          <div className="sec-head"><h2><span className="hl">Transcript</span></h2></div>
-          <p className="notice">A Zoom <code>.vtt</code> or a <code>.txt</code> file, or paste the text. A new upload replaces the old one, and a different Transcript can be summarised again.</p>
-          <input
-            type="file"
-            accept=".vtt,.txt,text/vtt,text/plain"
-            aria-label="Transcript file"
-            disabled={upload.isPending}
-            onChange={(e) => {
-              void chooseFile(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-          />
-          <label className="field">
-            <span>Or paste it</span>
-            <textarea dir="auto" rows={4} value={pasted} onChange={(e) => setPasted(e.target.value)} />
-          </label>
-          <div className="row">
-            <button
-              className="btn-line"
-              disabled={!pasted.trim() || upload.isPending}
-              onClick={() => upload.mutate({ text: pasted, fileName: undefined })}
-            >
-              Use pasted text
-            </button>
-          </div>
-          {upload.error && <p className="error">{upload.error.message}</p>}
-          {warning && <p className="report has-problems" role="status">{warning}</p>}
-          {data?.transcript && (
-            <details>
-              <summary className="muted small">
-                {data.transcript.fileName ?? "Pasted text"} · {data.transcript.text.split("\n").length} lines
-                {!data.transcript.hasTimestamps && " · no timestamps"}
-              </summary>
-              <pre className="transcript" dir="auto">{data.transcript.text}</pre>
-            </details>
-          )}
-        </section>
-
-        <section className="sec" data-s="sum">
-          <div className="sec-head">
-            <h2><span className="hl">Draft</span></h2>
-            {/* Regenerating is offered only once a different Transcript is uploaded (canGenerate). */}
-            {data?.canGenerate && data.state !== "failed" && (
-              <button
-                className="btn"
-                disabled={generate.isPending}
-                onClick={() => {
-                  if (!latest || confirm("Generate a new draft from the new Transcript? It's added as a new version; nothing is lost.")) {
-                    generate.mutate();
-                  }
-                }}
-              >
-                {latest ? "Generate from the new Transcript" : "Generate"}
-              </button>
-            )}
-          </div>
-          {data && !data.transcript && <p className="empty">Upload a Transcript to generate a summary.</p>}
-          {busy && <p role="status"><b>Summarising…</b> <span className="muted">This can take a few minutes.</span></p>}
-          {data?.state === "failed" && (
-            <div className="report has-problems" role="alert">
-              <b>The summary couldn't be made.</b>
-              <span>{data.error}</span>
-              <div className="row">
-                <button className="btn-line" disabled={retry.isPending} onClick={() => retry.mutate()}>Retry</button>
-              </div>
-            </div>
-          )}
-          {generate.error && <p className="error">{generate.error.message}</p>}
-          {retry.error && <p className="error">{retry.error.message}</p>}
-          {(latest || data?.transcript) && !busy && (
-            <Editor
-              markdown={edited ?? latest?.markdown ?? ""}
-              onChange={setEdited}
-              saving={save.isPending}
-              dirty={edited !== null && edited !== (latest?.markdown ?? "")}
-              onSave={() => edited !== null && save.mutate(edited)}
-              onDiscard={() => setEdited(null)}
-            />
-          )}
-          {save.error && <p className="error">{save.error.message}</p>}
-        </section>
-
-        {data && data.versions.length > 0 && (
+      <div className="sum-layout">
+        <div className="sum-main">
           <section className="sec" data-s="sum">
-            <div className="sec-head"><h2><span className="hl">Versions</span></h2></div>
-            <p className="notice">
-              {data.publishedVersionId
-                ? "Students see the published version only, until you publish another."
-                : "Students see nothing until you publish a version."}
-            </p>
-            <ul className="list" aria-label="Versions">
-              {data.versions.map((v) => {
-                const isPublished = v.id === data.publishedVersionId;
-                return (
-                  <li key={v.id}>
-                    <span className="grow num">
-                      Version {v.number}
-                      {isPublished && <> <span className="chip c-mute">Published</span></>}
-                    </span>
-                    <span className="muted small">{v.author === "ai" ? "AI" : "Lecturer"}</span>
-                    <span className="muted small num">
-                      {new Date(v.createdAt).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" })}
-                    </span>
-                    {v.id !== latest?.id && (
-                      <button
-                        className="btn-line"
-                        disabled={restore.isPending}
-                        onClick={() => {
-                          if (edited === null || confirm("Discard your unsaved edit and restore this version?")) {
-                            restore.mutate(v.id);
-                          }
-                        }}
-                      >
-                        Restore
-                      </button>
-                    )}
-                    {!isPublished && (
-                      <button
-                        className="btn"
-                        disabled={publish.isPending}
-                        onClick={() => {
-                          const message = data.translations.length
-                            ? `Publish version ${v.number}? Students will see it on their phones, and every translation is made again from it. Edits to the translations will be overwritten.`
-                            : `Publish version ${v.number}? Students will see it on their phones.`;
-                          if (confirm(message)) {
-                            publish.mutate(v.id);
-                          }
-                        }}
-                      >
-                        Publish this version
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-            {restore.error && <p className="error">{restore.error.message}</p>}
-            {publish.error && <p className="error">{publish.error.message}</p>}
+            <div className="sec-head">
+              <h2><span className="hl">Draft</span></h2>
+              {/* Regenerating is offered only once a different Transcript is uploaded (canGenerate). */}
+              {data?.canGenerate && data.state !== "failed" && (
+                <button
+                  className="btn"
+                  disabled={generate.isPending}
+                  onClick={() => {
+                    if (!latest || confirm("Generate a new draft from the new Transcript? It's added as a new version; nothing is lost.")) {
+                      generate.mutate();
+                    }
+                  }}
+                >
+                  {latest ? "Generate from the new Transcript" : "Generate"}
+                </button>
+              )}
+            </div>
+            {data && !data.transcript && <p className="empty">Upload a Transcript to generate a summary.</p>}
+            {busy && <p role="status"><b>Summarising…</b> <span className="muted">This can take a few minutes.</span></p>}
+            {data?.state === "failed" && (
+              <div className="report has-problems" role="alert">
+                <b>The summary couldn't be made.</b>
+                <span>{data.error}</span>
+                <div className="row">
+                  <button className="btn-line" disabled={retry.isPending} onClick={() => retry.mutate()}>Retry</button>
+                </div>
+              </div>
+            )}
+            {generate.error && <p className="error">{generate.error.message}</p>}
+            {retry.error && <p className="error">{retry.error.message}</p>}
+            {(latest || data?.transcript) && !busy && (
+              <Editor
+                markdown={edited ?? latest?.markdown ?? ""}
+                onChange={setEdited}
+                saving={save.isPending}
+                dirty={edited !== null && edited !== (latest?.markdown ?? "")}
+                onSave={() => edited !== null && save.mutate(edited)}
+                onDiscard={() => setEdited(null)}
+              />
+            )}
+            {save.error && <p className="error">{save.error.message}</p>}
           </section>
-        )}
 
-        {data && data.translations.length > 0 && (
-          <Translations courseId={courseId} sessionId={sessionId} translations={data.translations} onChange={refresh} />
-        )}
+          {data && data.translations.length > 0 && (
+            <Translations courseId={courseId} sessionId={sessionId} translations={data.translations} onChange={refresh} />
+          )}
+        </div>
+        <aside className="sum-side">
+          <section className="sec" data-s="sum">
+            <div className="sec-head"><h2><span className="hl">Transcript</span></h2></div>
+            <p className="notice">A Zoom <code>.vtt</code> or a <code>.txt</code> file, or paste the text. A new upload replaces the old one, and a different Transcript can be summarised again.</p>
+            <input
+              type="file"
+              accept=".vtt,.txt,text/vtt,text/plain"
+              aria-label="Transcript file"
+              disabled={upload.isPending}
+              onChange={(e) => {
+                void chooseFile(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+            <label className="field">
+              <span>Or paste it</span>
+              <textarea dir="auto" rows={4} value={pasted} onChange={(e) => setPasted(e.target.value)} />
+            </label>
+            <div className="row">
+              <button
+                className="btn-line"
+                disabled={!pasted.trim() || upload.isPending}
+                onClick={() => upload.mutate({ text: pasted, fileName: undefined })}
+              >
+                Use pasted text
+              </button>
+            </div>
+            {upload.error && <p className="error">{upload.error.message}</p>}
+            {warning && <p className="report has-problems" role="status">{warning}</p>}
+            {data?.transcript && (
+              <details>
+                <summary className="muted small">
+                  {data.transcript.fileName ?? "Pasted text"} · {data.transcript.text.split("\n").length} lines
+                  {!data.transcript.hasTimestamps && " · no timestamps"}
+                </summary>
+                <pre className="transcript" dir="auto">{data.transcript.text}</pre>
+              </details>
+            )}
+          </section>
+
+          {data && data.versions.length > 0 && (
+            <section className="sec" data-s="sum">
+              <div className="sec-head"><h2><span className="hl">Versions</span></h2></div>
+              <p className="notice">
+                {data.publishedVersionId
+                  ? "Students see the published version only, until you publish another."
+                  : "Students see nothing until you publish a version."}
+              </p>
+              <ul className="list" aria-label="Versions">
+                {data.versions.map((v) => {
+                  const isPublished = v.id === data.publishedVersionId;
+                  return (
+                    <li key={v.id}>
+                      <span className="grow num">
+                        Version {v.number}
+                        {isPublished && <> <span className="chip c-mute">Published</span></>}
+                      </span>
+                      <span className="muted small">{v.author === "ai" ? "AI" : "Lecturer"}</span>
+                      <span className="muted small num">
+                        <Time at={v.createdAt} format="short" />
+                      </span>
+                      {v.id !== latest?.id && (
+                        <button
+                          className="btn-line"
+                          disabled={restore.isPending}
+                          onClick={() => {
+                            if (edited === null || confirm("Discard your unsaved edit and restore this version?")) {
+                              restore.mutate(v.id);
+                            }
+                          }}
+                        >
+                          Restore
+                        </button>
+                      )}
+                      {!isPublished && (
+                        <button
+                          className="btn"
+                          disabled={publish.isPending}
+                          onClick={() => {
+                            const message = data.translations.length
+                              ? `Publish version ${v.number}? Students will see it on their phones, and every translation is made again from it. Edits to the translations will be overwritten.`
+                              : `Publish version ${v.number}? Students will see it on their phones.`;
+                            if (confirm(message)) {
+                              publish.mutate(v.id);
+                            }
+                          }}
+                        >
+                          Publish this version
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              {restore.error && <p className="error">{restore.error.message}</p>}
+              {publish.error && <p className="error">{publish.error.message}</p>}
+            </section>
+          )}
+
+        </aside>
       </div>
     </div>
   );

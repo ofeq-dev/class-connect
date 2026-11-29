@@ -1,4 +1,4 @@
-import { clockTime } from "../time";
+import { Time } from "../Time";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import type { HeldStudent, LecturerAttendance, WhoRow } from "../../server/attendance";
@@ -159,7 +159,7 @@ export function AttendanceColumn({ courseId, sessionId }: { courseId: string; se
     <section className="sec" data-s="att" aria-busy={!a}>
       {head}
       <div className="glance" aria-live="polite">
-        <span className="big">
+        <span className="big" key={a?.present ?? "–"}>
           <span className="hl">{a?.present ?? "–"}</span>
         </span>
         <span className="of">of {a?.total ?? "–"} present</span>
@@ -202,7 +202,7 @@ export function AttendanceColumn({ courseId, sessionId }: { courseId: string; se
             {a.held.map((h) => (
               <li key={h.rosterEntryId}>
                 <span className="grow">
-                  <span className="who-name">{h.name}</span> <span className="muted small num">{clockTime(h.at)}</span>
+                  <span className="who-name">{h.name}</span> <span className="muted small num"><Time at={h.at} /></span>
                 </span>
                 {decideButtons(h)}
               </li>
@@ -301,7 +301,7 @@ function WhoLine({ row, busy, onTap }: { row: WhoRow; busy: boolean; onTap: (ico
     ) : row.status === "waiting" ? (
       <span className="chip c-warn">Waiting</span>
     ) : row.status === "present" && row.at ? (
-      <span className="muted small num">{clockTime(row.at)}</span>
+      <span className="muted small num"><Time at={row.at} /></span>
     ) : null;
   const d = row.diagnostics;
   return (

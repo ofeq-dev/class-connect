@@ -1,7 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { REACTIONS } from "../../shared/reactions";
 import { api, ok } from "../api";
+import { arriveClass, useArrivals } from "../motion";
+import { Time, useAgeStyle } from "../Time";
 import { useToast } from "../toast";
 import { useMyComments, useStudentTopics } from "./queries";
 
@@ -115,6 +117,7 @@ export function CommentTab({ myName }: { myName: string }) {
 export function MineTab() {
   const mine = useMyComments();
   const remove = useDelete();
+  const isNew = useArrivals(mine.data?.map((c) => c.id));
   return (
     <>
       <h1 className="tab-title">
@@ -124,14 +127,14 @@ export function MineTab() {
       {mine.data?.length === 0 && <p className="empty">Nothing sent yet.</p>}
       <ul className="cms">
         {mine.data?.map((c) => (
-          <li className="cm" key={c.id}>
+          <MineItem key={c.id} at={c.createdAt} fresh={isNew(c.id)}>
             <div className="cm-top">
               <span className={`st-chip st-${c.status}`}>{STATUS[c.status]}</span>
               <span className="cm-meta">
                 {c.topicName}
                 {c.timing && ` · ${c.timing} the Session`}
                 {" · "}
-                {new Date(c.createdAt).toLocaleString("en-GB", { weekday: "short", hour: "2-digit", minute: "2-digit" })}
+                <Time at={c.createdAt} format="dayClock" />
               </span>
             </div>
             <p dir="auto">{c.text}</p>
@@ -146,10 +149,19 @@ export function MineTab() {
                 </>
               )}
             </div>
-          </li>
+          </MineItem>
         ))}
       </ul>
       {remove.error && <p className="err">{remove.error.message}</p>}
     </>
+  );
+}
+
+/** One of this Student's Comments, greying out as it gets older. */
+function MineItem(props: { at: string; fresh: boolean; children: ReactNode }) {
+  return (
+    <li className={`cm aged${arriveClass(props.fresh)}`} style={useAgeStyle(props.at)}>
+      {props.children}
+    </li>
   );
 }

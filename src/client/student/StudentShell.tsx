@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Time, wallClock } from "../Time";
 import { Link, NavLink, Route, Routes, useLocation, useParams } from "react-router";
 import { checkInLine } from "../attendance";
 import { useLiveEvents } from "../live";
@@ -7,7 +8,6 @@ import { AssignmentPage } from "./AssignmentPage";
 import { CommentTab, MineTab } from "./CommentTabs";
 import { NewPollBanner, PollsTab, unvoted, useNewPollBanner } from "./PollsTab";
 import {
-  dueLabel,
   longDate,
   useStudentAssignments,
   useStudentMe,
@@ -50,7 +50,7 @@ export function StudentShell() {
   const tab = TABS.find((t) => t.path === pathname)?.key ?? "today";
   return (
     <div className="binder" data-tab={tab}>
-      <main className="page-sheet">
+      <main className="page-sheet" key={pathname}>
         <Routes>
           <Route index element={<Today me={me.data} />} />
           <Route path="polls" element={<PollsTab />} />
@@ -85,7 +85,8 @@ function Today({ me }: { me: Me }) {
         <>
           <h1 className="bd-title">Today’s Session</h1>
           <p className="bd-when">
-            {longDate(session.date)}, {session.start} to {session.end}
+            {longDate(session.date)}, <Time at={wallClock(session.date, session.start)} /> to{" "}
+            <Time at={wallClock(session.date, session.end)} />
           </p>
           {me.checkIn && <CheckInLine checkIn={me.checkIn} />}
         </>
@@ -132,7 +133,7 @@ function CheckInLine({ checkIn }: { checkIn: NonNullable<Me["checkIn"]> }) {
   const line = checkInLine(checkIn);
   return (
     <div className="bd-check" data-tone={line.tone} role="status">
-      <span className="bd-box" aria-hidden="true">
+      <span className="bd-box" aria-hidden="true" key={line.tone}>
         {MARK[line.tone]}
       </span>
       <div>
@@ -148,14 +149,14 @@ function Assignments() {
   if (!assignments.data?.length) return null;
   return (
     <section className="hw-list">
-      <h2 className="lbl">Assignments</h2>
+      <h2 className="st-h2">Assignments</h2>
       <ul aria-label="Assignments">
         {assignments.data.map((a) => (
           <li key={a.id}>
             <Link className="qa" to={`/assignments/${a.id}`}>
               <b dir="auto">{a.title}</b>
               <span>
-                Due {dueLabel(a.dueAt)}
+                Due <Time at={a.dueAt} format="instant" />
                 {" · "}
                 {a.submitted ? "Handed in" : a.state !== "open" ? "Not handed in" : "To do"}
                 {a.late && <span className="hw-late">Late</span>}
@@ -179,7 +180,7 @@ function Summaries() {
         {list.data.map((s) => (
           <Link key={s.sessionId} className="qa" to={`/summaries/${s.sessionId}`}>
             <b>{longDate(s.date)}</b>
-            <span>Session at {s.start}</span>
+            <span>Session at <Time at={wallClock(s.date, s.start)} /></span>
           </Link>
         ))}
       </div>
