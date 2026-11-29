@@ -118,8 +118,8 @@ describe("The Projector window link", () => {
           { id: poll.options[0]!.id, label: "Yes", votes: null },
           { id: poll.options[1]!.id, label: "No", votes: null },
         ],
+        wordLink: t.modules.wordLinks.forPoll(poll.id),
       },
-      wordLink: t.modules.wordLinks.forPoll(poll.id),
     });
     type Shown = { mode: string; poll: { options: { votes: number | null }[] } | null };
     const shown = async () => (await (await get(`/api/projector/${await secret()}`)).json()) as Shown;
@@ -132,7 +132,11 @@ describe("The Projector window link", () => {
 
     // QR + count keeps the Poll on top (the corner QR); taking the Poll off leaves the QR.
     await setMode("qr");
-    expect(await shown()).toMatchObject({ mode: "qr", poll: { id: poll.id } });
+    expect(await shown()).toMatchObject({
+      mode: "qr",
+      wordLink: t.modules.wordLinks.forSession(session.id),
+      poll: { id: poll.id, wordLink: t.modules.wordLinks.forPoll(poll.id) },
+    });
     await send("PATCH", sessionPath(), { projectedPollId: null }, lecturer);
     expect(await shown()).toMatchObject({ mode: "qr", poll: null });
   });
