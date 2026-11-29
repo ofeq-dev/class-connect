@@ -202,7 +202,7 @@ export function lecturerRoutes(deps: AppDeps) {
       return c.json(deps.course.resetClaim(course.id, idParam(c, "entryId")));
     })
 
-    // The Projector window: its link, and what the class sees (the console's thumbnail).
+    // The Projector window: its link, and what the class sees (the console's projector control).
     .get("/courses/:courseId/projector", requireLecturer, (c) => {
       const course = ownCourse(c);
       return c.json({ secret: deps.course.projectorSecret(course.id), view: projectorView(deps, course) });

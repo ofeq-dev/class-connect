@@ -19,7 +19,7 @@ export const noticeQueryKeys: { [T in NoticeType]: (id: number) => QueryKey[] } 
     ["student", "summary", sessionId],
   ],
   // The console's count, the Student's own Check-in line (window opened or closed), and the
-  // checked-in count on the Projector window and the console's thumbnail of it.
+  // checked-in count on the Projector window.
   "attendance.changed": (sessionId) => [
     ["attendance", sessionId],
     ["sessions"], // the Course desk's headcounts
@@ -36,7 +36,7 @@ export const noticeQueryKeys: { [T in NoticeType]: (id: number) => QueryKey[] } 
   "job.progress": (assignmentId) => [["assignment", assignmentId], ["assignments"], ["llm-usage"]],
   // A Poll opened, closed (Students and projector too), changed as a draft or got a Vote (Lecturer and projector).
   "poll.changed": () => [["polls"], ["student", "polls"], ["projector"]],
-  // What the Projector window shows, or its link, changed: the window and the console thumbnail.
+  // What the Projector window shows, or its link, changed: the window and the console's projector control.
   "projector.changed": () => [["projector"]],
 };
 

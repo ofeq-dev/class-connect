@@ -218,7 +218,7 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
     events.publish(courseId, "lecturer", { type: "roster.changed", id: courseId });
   const sessionChanged = (s: { id: number; courseId: number }) =>
     events.publish(s.courseId, "all", { type: "session.changed", id: s.id });
-  /** The Projector window hears only this (and the count); the Lecturer hears it for the console thumbnail. */
+  /** The Projector window hears only this (and the count); the Lecturer hears it for the console's projector control. */
   const projectorChanged = (courseId: number) => {
     events.publish(courseId, "projector", { type: "projector.changed", id: courseId });
     events.publish(courseId, "lecturer", { type: "projector.changed", id: courseId });
