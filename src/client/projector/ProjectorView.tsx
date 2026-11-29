@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import type { ProjectorView as View } from "../../server/http/projector";
 import { qrModules } from "./qr";
 import "./projector.css";
@@ -52,9 +52,22 @@ const SAY = {
 
 /**
  * What the class sees, at 16:9 and always light: the QR code, the Session and the live checked-in
- * count, a Poll, or Blank. Sized in container units, so it fills the window at any size.
+ * count, or Blank; a Poll sits on top of either, with its own QR and word link, and a small Check-in
+ * QR and count in the corner over QR. Sized in container units, so it fills the window at any size
+ * and the console thumbnail is the same picture, smaller.
  */
 export function ProjectorView({ view, origin }: { view: View; origin: string }) {
+  if (view.poll) {
+    const corner = view.mode === "qr" && (
+      <aside className="corner">
+        <QrWithLink url={`${origin}/s/${view.session.qrCode}`} wordLink={view.wordLink} origin={origin} label="QR code to check in" />
+        <div className="p-say">
+          <span className="p-hl">{view.checkedIn}</span> checked in
+        </div>
+      </aside>
+    );
+    return <PollScreen poll={view.poll} corner={corner} origin={origin} />;
+  }
   if (view.mode === "blank") {
     return (
       <div className="proj blank" aria-label="Blank">
@@ -62,7 +75,6 @@ export function ProjectorView({ view, origin }: { view: View; origin: string }) 
       </div>
     );
   }
-  if (view.mode === "poll") return <PollScreen poll={view.poll} wordLink={view.wordLink} origin={origin} />;
   const { session, checkedIn, window } = view;
   return (
     <div className="proj">
@@ -90,15 +102,23 @@ export function ProjectorView({ view, origin }: { view: View; origin: string }) 
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
+type Poll = NonNullable<View["poll"]>;
+
+function pollLine(poll: Poll) {
+  const votes = plural(poll.votes, "vote");
+  if (poll.status !== "closed") return `${votes} so far`;
+  return `Closed · ${votes}`;
+}
+
 /**
  * A Poll: its QR code and word link, the question and options with the vote count; each option's
- * share only once it closes.
+ * share only once its results are shared.
  */
-function PollScreen({ poll, wordLink, origin }: { poll: Extract<View, { mode: "poll" }>["poll"]; wordLink: string; origin: string }) {
-  const closed = poll.status === "closed";
+function PollScreen({ poll, corner, origin }: { poll: Poll; corner: ReactNode; origin: string }) {
+  const shared = poll.shared;
   return (
-    <div className="proj poll">
-      <QrWithLink url={`${origin}/${wordLink}`} wordLink={wordLink} origin={origin} label="QR code to open the Poll" />
+    <div className={`proj poll${corner ? " with-qr" : ""}`}>
+      <QrWithLink url={`${origin}/${poll.wordLink}`} wordLink={poll.wordLink} origin={origin} label="QR code to open the Poll" />
       <div className="col">
         <div className="p-course">Poll · scan or type the link to vote</div>
         <div className="pq" dir="auto">
@@ -106,20 +126,21 @@ function PollScreen({ poll, wordLink, origin }: { poll: Extract<View, { mode: "p
         </div>
         <div className="po">
           {poll.options.map((o) => {
-            const pct = closed && poll.votes ? Math.round(((o.votes ?? 0) * 100) / poll.votes) : 0;
+            const pct = shared && poll.votes ? Math.round(((o.votes ?? 0) * 100) / poll.votes) : 0;
             return (
               <div key={o.id}>
-                {closed && <i style={{ width: `${pct}%` }} />}
+                {shared && <i style={{ width: `${pct}%` }} />}
                 <span dir="auto">{o.label}</span>
-                {closed && <b>{pct}%</b>}
+                {shared && <b>{pct}%</b>}
               </div>
             );
           })}
         </div>
         <div className="p-say" aria-live="polite">
-          {closed ? `${plural(poll.votes, "vote")} · closed` : `${plural(poll.votes, "vote")} so far · results when it closes`}
+          {pollLine(poll)}
         </div>
       </div>
+      {corner}
     </div>
   );
 }

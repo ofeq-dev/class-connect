@@ -277,7 +277,7 @@ export async function seedDemo(deps: SeedDeps, options: SeedOptions): Promise<Se
     feedback.setStatus(courseId, [pinned], "pinned");
     commentAs(entry("1031"), assignmentTopic, { text: "Can we hand in Assignment 2 as a PDF?" });
 
-    // Last Session's Poll, run and closed in class.
+    // Last Session's Poll, run and closed in class, its results shared.
     during(s4, 60);
     const poll = feedback.createPoll(courseId, {
       topicId: topicOf(s4),
@@ -291,6 +291,7 @@ export async function seedDemo(deps: SeedDeps, options: SeedOptions): Promise<Se
     });
     during(s4, 63);
     feedback.closePoll(courseId, poll.id);
+    feedback.shareResults(courseId, poll.id);
 
     // Last Session's summary, generated from the 90-minute Transcript, published and translated.
     at(local(s4.date, s4.end, 120));

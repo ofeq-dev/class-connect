@@ -3,20 +3,16 @@ import { api, ok } from "../api";
 import { useProjectorLink, useProjectorWindow } from "./projectorWindow";
 import { formatDate, useSessions } from "./queries";
 
-const MODES = [
-  { mode: "qr", label: "QR + count" },
-  { mode: "poll", label: "Poll" },
-  { mode: "blank", label: "Blank" },
-] as const;
-type Mode = (typeof MODES)[number]["mode"];
+type Mode = "qr" | "blank";
 
 /**
- * The console header's projector control: QR + count / Poll (the Poll column's open or closed Poll) / Blank for this
- * Session, whether the window is open, and Open / Show window, Copy link and New link. The mode is server state, so
- * a classroom PC agrees too. (The live thumbnail was dropped after the 2026-11-28 rehearsal, #68.)
+ * The console header's projector control: a Show QR switch for this Session (the QR and checked-in
+ * count; a Poll the Poll column shows sits on top, with the QR in its corner while the switch is on),
+ * whether the window is open, and Open / Show window, Copy link and New link. The mode is server
+ * state, so a classroom PC agrees too. (The live thumbnail was dropped after the 2026-11-28 rehearsal, #68.)
  */
-export function ProjectorControl(props: { courseId: string; sessionId: string; pollId: number | null }) {
-  const { courseId, sessionId, pollId } = props;
+export function ProjectorControl(props: { courseId: string; sessionId: string }) {
+  const { courseId, sessionId } = props;
   const client = useQueryClient();
   const link = useProjectorLink(courseId);
   const projector = link.projector;
@@ -28,7 +24,7 @@ export function ProjectorControl(props: { courseId: string; sessionId: string; p
       ok(
         await api.api.lecturer.courses[":courseId"].sessions[":sessionId"].$patch({
           param: { courseId, sessionId },
-          json: projectorMode === "poll" ? { projectorMode, projectedPollId: pollId ?? 0 } : { projectorMode },
+          json: { projectorMode },
         }),
       ),
     onSuccess: () => client.invalidateQueries({ queryKey: ["projector"] }),
@@ -54,19 +50,20 @@ export function ProjectorControl(props: { courseId: string; sessionId: string; p
               ? "Projector window open"
               : "Projector window not open"}
         </span>
-        <span className="seg" role="group" aria-label="What the projector shows">
-          {MODES.map(({ mode, label }) => (
-            <button
-              key={mode}
-              type="button"
-              aria-pressed={current === mode}
-              disabled={!projector.data || setMode.isPending || (mode === "poll" && pollId === null)}
-              onClick={() => choose(mode)}
-            >
-              {label}
-            </button>
-          ))}
-        </span>
+        <label className="projctl-qr">
+          Show QR
+          <button
+            type="button"
+            className="switch switch-sm"
+            role="switch"
+            aria-checked={current === "qr"}
+            disabled={!projector.data || setMode.isPending}
+            onClick={() => choose(current === "qr" ? "blank" : "qr")}
+          />
+        </label>
+        {ours && view?.poll && (
+          <span className="small muted">{current === "qr" ? "Poll on top, QR in the corner" : "Poll on screen"}</span>
+        )}
         {other && (
           <span className="small muted">Showing the {formatDate(other.date)} Session</span>
         )}

@@ -101,6 +101,7 @@ describe("seed:demo on a fresh database", () => {
     const lastSession = t.modules.course.listSessions(seeded.courseId)[3]!;
     const past = t.modules.feedback.sessionPolls(lastSession.id).find((p) => p.status === "closed");
     expect(past?.votes).toBeGreaterThan(0);
+    expect(past?.shared).toBe(true);
   });
 
   it("publishes last Session's summary with its translations, and leaves the clip un-generated", () => {

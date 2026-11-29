@@ -1,0 +1,1 @@
+ALTER TABLE `poll` ADD `results_shared_at` integer;

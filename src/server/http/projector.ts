@@ -7,14 +7,16 @@ import { streamLiveEvents } from "../live-events";
 import type { AppDeps } from "./app";
 
 /**
- * What the Projector window shows, and everything it may know: the Course name, and in QR mode the
- * Session's times, its QR code and the checked-in count; in Poll mode the Poll's question, options
- * and vote count, with totals once it closes. Never a name, a Pending Check-in, a Comment or a voter.
- * `wordLink` is the Session's or the Poll's easy-to-type link (amber-otter-lamp), shown under its QR code.
+ * What the Projector window shows, and everything it may know: the Course name; in QR mode the
+ * Session's times, its QR code and the checked-in count; and any Poll on top of either mode, with its
+ * question, options and vote count, and its totals once shared. Never a name, a Pending Check-in, a
+ * Comment or a voter. `wordLink` is the Session's or the Poll's easy-to-type link (amber-otter-lamp),
+ * shown under its QR code.
  */
+export type ProjectedPoll = ProjectorPoll & { wordLink: string };
+
 export type ProjectorView =
-  | { courseName: string; mode: "blank"; sessionId: number | null }
-  | { courseName: string; mode: "poll"; sessionId: number; poll: ProjectorPoll; wordLink: string }
+  | { courseName: string; mode: "blank"; sessionId: number | null; poll: ProjectedPoll | null }
   | {
       courseName: string;
       mode: "qr";
@@ -23,17 +25,17 @@ export type ProjectorView =
       wordLink: string;
       window: WindowState;
       checkedIn: number;
+      poll: ProjectedPoll | null;
     };
 
 export function projectorView(deps: Pick<AppDeps, "course" | "attendance" | "feedback" | "wordLinks">, course: Course): ProjectorView {
   const projection = deps.course.projection(course.id);
-  if (projection.mode === "blank") {
-    return { courseName: course.name, mode: "blank", sessionId: projection.session?.id ?? null };
-  }
-  if (projection.mode === "poll") {
-    const poll = deps.feedback.results(course.id, projection.pollId, "projector");
-    const wordLink = deps.wordLinks.forPoll(poll.id);
-    return { courseName: course.name, mode: "poll", sessionId: projection.session.id, poll, wordLink };
+  const poll =
+    projection.pollId === null
+      ? null
+      : { ...deps.feedback.results(course.id, projection.pollId, "projector"), wordLink: deps.wordLinks.forPoll(projection.pollId) };
+  if (projection.mode === "blank" || projection.session === null) {
+    return { courseName: course.name, mode: "blank", sessionId: projection.session?.id ?? null, poll };
   }
   const { id, date, start, end, qrCode } = projection.session;
   const attendance = deps.attendance.forLecturer(id);
@@ -45,6 +47,7 @@ export function projectorView(deps: Pick<AppDeps, "course" | "attendance" | "fee
     wordLink: deps.wordLinks.forSession(id),
     window: attendance.window.state,
     checkedIn: attendance.present,
+    poll,
   };
 }
 

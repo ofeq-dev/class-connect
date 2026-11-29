@@ -120,6 +120,13 @@
       "when": 1795941515233,
       "tag": "0016_summary_generated_from_hash",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1795941790467,
+      "tag": "0017_poll_results_shared",
+      "breakpoints": true
     }
   ]
 }

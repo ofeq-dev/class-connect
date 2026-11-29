@@ -88,6 +88,10 @@ _Avoid_: Survey, quiz, vote
 A Student's one answer to a Poll, changeable while the Poll is open; the Lecturer sees only totals.
 _Avoid_: Response, answer, ballot
 
+**Share results**:
+What the Lecturer does to show a closed Poll's totals to the Students and on the projector. Closing a Poll only ends voting; until its results are shared, only the Lecturer sees the totals. Sharing can't be undone.
+_Avoid_: Publish, reveal, release
+
 ### Identity
 
 **Claim**:

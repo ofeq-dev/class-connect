@@ -249,13 +249,13 @@ export function lecturerRoutes(deps: AppDeps) {
         end: optStr(b.end),
         // The module refuses a mode it doesn't know.
         projectorMode: optStr(b.projectorMode) as ProjectorMode | undefined,
-        projectedPollId: typeof b.projectedPollId === "number" ? b.projectedPollId : undefined,
+        projectedPollId: b.projectedPollId === null ? null : typeof b.projectedPollId === "number" ? b.projectedPollId : undefined,
       })),
       (c) => {
         const session = ownSession(c);
         const changes = c.req.valid("json");
         // Only one of this Course's Polls can go on its projector.
-        if (changes.projectedPollId !== undefined) deps.feedback.results(session.courseId, changes.projectedPollId, "projector");
+        if (typeof changes.projectedPollId === "number") deps.feedback.results(session.courseId, changes.projectedPollId, "projector");
         return c.json(deps.course.updateSession(session.id, changes));
       },
     )
@@ -383,6 +383,9 @@ export function lecturerRoutes(deps: AppDeps) {
     )
     .post("/courses/:courseId/polls/:pollId/close", requireLecturer, (c) =>
       c.json(deps.feedback.closePoll(ownCourse(c).id, idParam(c, "pollId"))),
+    )
+    .post("/courses/:courseId/polls/:pollId/share", requireLecturer, (c) =>
+      c.json(deps.feedback.shareResults(ownCourse(c).id, idParam(c, "pollId"))),
     )
     .post("/courses/:courseId/polls/:pollId/copy", requireLecturer, (c) =>
       c.json(deps.feedback.copyPoll(ownCourse(c).id, idParam(c, "pollId")), 201),
