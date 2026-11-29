@@ -1,4 +1,3 @@
-import { clockTime } from "../time";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
@@ -6,6 +5,7 @@ import { isOpen, openByTopic } from "../../shared/feedback";
 import { api, ok } from "../api";
 import { EditIcon, TrashIcon } from "./icons";
 import { AttendanceSheetItem } from "./AttendanceSheetItem";
+import { CommentCard, useSetStatus } from "./CommentsColumn";
 import { DiagnosticsItem } from "./DiagnosticsItem";
 import { LlmUsage } from "./LlmUsage";
 import { Menu } from "./Menu";
@@ -134,12 +134,14 @@ function SessionsSection({ courseId }: { courseId: string }) {
   );
 }
 
-/** Open Comments at a glance: how many, the latest few, and the all-comments screen. */
+/** Open Comments at a glance, pinned first, with the same actions as the all-comments screen. */
 function CommentsSection({ courseId }: { courseId: string }) {
   const comments = useComments(courseId);
+  const setStatus = useSetStatus(courseId);
   const open = comments.data?.filter((c) => isOpen(c.status)) ?? [];
-  const pinned = open.filter((c) => c.status === "pinned").length;
+  const pinned = open.filter((c) => c.status === "pinned");
   const perTopic = openByTopic(open);
+  const shown = [...pinned, ...open.filter((c) => c.status !== "pinned")].slice(0, 5);
   return (
     <section className="sec" data-s="cm">
       <div className="sec-head">
@@ -151,7 +153,7 @@ function CommentsSection({ courseId }: { courseId: string }) {
       )}
       {comments.data && comments.data.length > 0 && (
         <p>
-          <b className="num">{open.length}</b> open{pinned > 0 && <>, <b className="num">{pinned}</b> pinned</>}, of{" "}
+          <b className="num">{open.length}</b> open{pinned.length > 0 && <>, <b className="num">{pinned.length}</b> pinned</>}, of{" "}
           <span className="num">{comments.data.length}</span> in all.
         </p>
       )}
@@ -164,15 +166,24 @@ function CommentsSection({ courseId }: { courseId: string }) {
           ))}
         </p>
       )}
-      <ul className="list" aria-label="Latest open Comments">
-        {open.slice(0, 3).map((c) => (
-          <li key={c.id}>
-            <span className="grow">{c.text}</span>
-            <span className="muted small">{c.author?.name ?? "Anonymous"} · {c.topicName} · {clockTime(c.createdAt)}</span>
-          </li>
+      <div className="cm-list" aria-label="Open Comments">
+        {shown.map((c) => (
+          <CommentCard
+            key={c.id}
+            c={c}
+            showDate
+            act={(status) => setStatus.mutate({ before: [{ id: c.id, status: c.status }], status })}
+          />
         ))}
-      </ul>
+      </div>
+      {open.length > shown.length && (
+        <Link className="more" to={`/lecturer/courses/${courseId}/comments`}>
+          {open.length - shown.length} more open
+        </Link>
+      )}
       {comments.error && <p className="error">{comments.error.message}</p>}
+      {setStatus.error && <p className="error">{setStatus.error.message}</p>}
+      {setStatus.toast}
     </section>
   );
 }

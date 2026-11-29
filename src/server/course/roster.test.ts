@@ -90,3 +90,47 @@ describe("Roster entries", () => {
     expect(() => t.modules.course.resetClaim(other, entry!.id)).toThrow(NotFoundError);
   });
 });
+
+describe("Editing and deleting a Roster entry", () => {
+  it("changes a Student's name and student ID, keeping their Claim", () => {
+    const [entry] = aRoster(t, courseId, 2);
+    t.modules.course.claim(courseId, "1001", "phone-1");
+    t.fakes.events.clear();
+
+    const edited = t.modules.course.updateRosterEntry(courseId, entry!.id, { studentId: " 2001 ", name: " Dana  Levi-Cohen " });
+
+    expect(edited).toMatchObject({ studentId: "2001", name: "Dana Levi-Cohen", claimed: true });
+    expect(t.modules.course.whoIs("phone-1")?.rosterEntry.studentId).toBe("2001");
+    expect(t.modules.course.findRosterEntry(courseId, "1001")).toBeNull();
+    expect(t.fakes.events.published).toEqual([
+      { courseId, audience: "lecturer", notice: { type: "roster.changed", id: courseId } },
+    ]);
+  });
+
+  it("refuses a blank name or ID, another Student's ID, and another Course's entry", () => {
+    const [dana] = aRoster(t, courseId, 2);
+    expect(() => t.modules.course.updateRosterEntry(courseId, dana!.id, { name: "  " })).toThrow(DomainError);
+    expect(() => t.modules.course.updateRosterEntry(courseId, dana!.id, { studentId: "" })).toThrow(DomainError);
+    expect(() => t.modules.course.updateRosterEntry(courseId, dana!.id, { studentId: "1002" })).toThrow(DomainError);
+    expect(t.modules.course.updateRosterEntry(courseId, dana!.id, { studentId: "1001" }).studentId).toBe("1001");
+    const other = aCourse(t, "Algorithms").id;
+    expect(() => t.modules.course.updateRosterEntry(other, dana!.id, { name: "X" })).toThrow(NotFoundError);
+  });
+
+  it("deletes a Student, so their phone no longer resolves and their ID can be claimed afresh", () => {
+    const [dana] = aRoster(t, courseId, 2);
+    t.modules.course.claim(courseId, "1001", "phone-1");
+    t.fakes.events.clear();
+
+    t.modules.course.deleteRosterEntry(courseId, dana!.id);
+
+    expect(roster()).toEqual([["1002", "Omar Haddad"]]);
+    expect(t.modules.course.whoIs("phone-1")).toBeNull();
+    expect(t.fakes.events.published).toEqual([
+      { courseId, audience: "lecturer", notice: { type: "roster.changed", id: courseId } },
+    ]);
+    const again = t.modules.course.addRosterEntry(courseId, "1001", "Dana Levi");
+    expect(t.modules.course.claim(courseId, "1001", "phone-1").id).toBe(again.id);
+    expect(() => t.modules.course.deleteRosterEntry(courseId, dana!.id)).toThrow(NotFoundError);
+  });
+});

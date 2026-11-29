@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { Clock } from "../clock";
 import type { CourseModule } from "../course";
@@ -49,6 +50,11 @@ export interface LecturerSummary {
   versions: SummaryVersion[];
   /** The version Students see, or null before publishing. */
   publishedVersionId: number | null;
+  /**
+   * Generate is offered: there is a Transcript, nothing is summarising, and the AI hasn't
+   * already made a version from this same Transcript text (regenerating needs a different one).
+   */
+  canGenerate: boolean;
   /** One per Course language set when it was last published, in the Course's order. */
   translations: SummaryTranslation[];
 }
@@ -96,7 +102,10 @@ export interface SummariesModule {
     sessionId: number,
     input: { text: string; fileName?: string | null },
   ): Promise<{ transcript: Transcript; warning: string | null }>;
-  /** Queues `summary.generate`. Regenerating adds a version; it never overwrites one. */
+  /**
+   * Queues `summary.generate`. Regenerating adds a version, never overwriting one, and is
+   * refused until a different Transcript is uploaded.
+   */
   generate(sessionId: number): LecturerSummary;
   /** Queues the failed generation again. */
   retry(sessionId: number): LecturerSummary;
@@ -159,6 +168,8 @@ export function createSummariesModule({ db, clock, course, llm, jobs, files, eve
     uploadedAt: row.uploadedAt.toISOString(),
   });
 
+  const textHash = (text: string) => createHash("sha256").update(text).digest("hex");
+
   const transcriptRow = (sessionId: number) =>
     db.select().from(transcriptTable).where(eq(transcriptTable.sessionId, sessionId)).get();
   const summaryRow = (sessionId: number) => db.select().from(summary).where(eq(summary.sessionId, sessionId)).get();
@@ -197,6 +208,18 @@ export function createSummariesModule({ db, clock, course, llm, jobs, files, eve
     return { ...base, state: "translating", error: null };
   }
 
+  /** The AI hasn't summarised this Transcript text yet. */
+  function transcriptIsNew(
+    t: typeof transcriptTable.$inferSelect,
+    row: typeof summary.$inferSelect | undefined,
+    versions: SummaryVersion[],
+  ): boolean {
+    if (row?.generatedFromHash) return row.generatedFromHash !== textHash(t.text);
+    // Made before the hash was recorded: new only if uploaded after the newest AI version.
+    const lastAi = versions.find((v) => v.author === "ai");
+    return !lastAi || t.uploadedAt.toISOString() > lastAi.createdAt;
+  }
+
   function forLecturer(sessionId: number): LecturerSummary {
     course.readSession(sessionId);
     const t = transcriptRow(sessionId);
@@ -216,10 +239,12 @@ export function createSummariesModule({ db, clock, course, llm, jobs, files, eve
             createdAt: v.createdAt.toISOString(),
           }))
       : [];
+    const current = state(!!t, row, versions.length);
     return {
       sessionId,
       transcript: t ? toTranscript(t) : null,
-      ...state(!!t, row, versions.length),
+      ...current,
+      canGenerate: !!t && current.state !== "summarising" && transcriptIsNew(t, row, versions),
       versions,
       publishedVersionId: row?.publishedVersionId ?? null,
       translations: row ? translationRows(row.id).map(toTranslation) : [],
@@ -302,7 +327,10 @@ export function createSummariesModule({ db, clock, course, llm, jobs, files, eve
       jobs.fail(job, result.error.message);
     } else {
       const markdown = draftMarkdown(result.value, t.hasTimestamps);
-      jobs.complete(job, (tx) => addVersion(tx, row.id, markdown, "ai"));
+      jobs.complete(job, (tx) => {
+        addVersion(tx, row.id, markdown, "ai");
+        tx.update(summary).set({ generatedFromHash: textHash(t.text) }).where(eq(summary.id, row.id)).run();
+      });
     }
     changed(sessionId);
   }
@@ -362,6 +390,12 @@ export function createSummariesModule({ db, clock, course, llm, jobs, files, eve
       const view = forLecturer(sessionId);
       if (!view.transcript) throw new DomainError("summary.no-transcript", "Upload a Transcript first.");
       if (view.state === "summarising") throw new DomainError("summary.busy", "Already summarising this Session.");
+      if (!view.canGenerate) {
+        throw new DomainError(
+          "summary.transcript-unchanged",
+          "This summary was already made from this Transcript. Upload a different Transcript to regenerate it.",
+        );
+      }
       const job = jobs.enqueue("summary.generate", { sessionId });
       db.insert(summary)
         .values({ sessionId, generationJobId: job.id })

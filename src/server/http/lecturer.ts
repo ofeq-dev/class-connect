@@ -197,6 +197,23 @@ export function lecturerRoutes(deps: AppDeps) {
     .post("/courses/:courseId/roster/import", requireLecturer, json((b) => ({ csv: str(b.csv) })), (c) =>
       c.json(deps.course.importRoster(ownCourse(c).id, c.req.valid("json").csv)),
     )
+    .patch(
+      "/courses/:courseId/roster/:entryId",
+      requireLecturer,
+      json((b) => ({ studentId: optStr(b.studentId), name: optStr(b.name) })),
+      (c) => c.json(deps.course.updateRosterEntry(ownCourse(c).id, idParam(c, "entryId"), c.req.valid("json"))),
+    )
+    // Deleting a Student deletes everything recorded against them, then the entry and its Claim.
+    .delete("/courses/:courseId/roster/:entryId", requireLecturer, async (c) => {
+      const course = ownCourse(c);
+      const entryId = idParam(c, "entryId");
+      if (!deps.course.listRoster(course.id).some((e) => e.id === entryId)) throw new NotFoundError("Roster entry");
+      deps.attendance.deleteStudentData(entryId);
+      deps.feedback.deleteStudentData(entryId);
+      await deps.homework.deleteStudentData(entryId);
+      deps.course.deleteRosterEntry(course.id, entryId);
+      return c.json({ ok: true });
+    })
     .post("/courses/:courseId/roster/:entryId/reset-claim", requireLecturer, (c) => {
       const course = ownCourse(c);
       return c.json(deps.course.resetClaim(course.id, idParam(c, "entryId")));

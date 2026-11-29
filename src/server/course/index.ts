@@ -120,6 +120,13 @@ export interface CourseModule {
   whoIs(deviceToken: string | undefined, courseId?: number): Viewer | null;
   /** Releases a Claim at once. Never touches attendance. */
   resetClaim(courseId: number, rosterEntryId: number): RosterEntry;
+  /** Corrects a Student's name and/or student ID; their Claim and everything recorded stay. */
+  updateRosterEntry(courseId: number, rosterEntryId: number, changes: { studentId?: string; name?: string }): RosterEntry;
+  /**
+   * Removes the Roster entry and its Claim. The other modules delete what they recorded
+   * against it first (`deleteStudentData`), as the Lecturer's delete route does.
+   */
+  deleteRosterEntry(courseId: number, rosterEntryId: number): void;
 
   createSession(courseId: number, input: SessionInput): Session;
   /** By id, or by the code in its QR link. */
@@ -168,6 +175,18 @@ function languages(raw: string[]): string[] {
   if (bad) throw new DomainError("course.bad-language", `"${bad}" isn't a language code like ar or ru.`);
   if (codes.length > 10) throw new DomainError("course.too-many-languages", "Choose at most 10 languages.");
   return codes;
+}
+
+function rosterStudentId(raw: string): string {
+  const studentId = raw.trim();
+  if (!studentId) throw new DomainError("roster.student-id-required", "Enter the student ID.");
+  return studentId;
+}
+
+function rosterName(raw: string): string {
+  const name = raw.trim().replace(/\s+/g, " ");
+  if (!name) throw new DomainError("roster.name-required", "Enter the Student's name.");
+  return name;
 }
 
 /** Only this hash of a device token is ever stored (ADR 0002). */
@@ -240,6 +259,15 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
       .from(rosterEntry)
       .where(and(eq(rosterEntry.courseId, courseId), eq(rosterEntry.studentId, studentId)))
       .get();
+  }
+  function ownEntryRow(courseId: number, rosterEntryId: number) {
+    const row = db
+      .select()
+      .from(rosterEntry)
+      .where(and(eq(rosterEntry.id, rosterEntryId), eq(rosterEntry.courseId, courseId)))
+      .get();
+    if (!row) throw new NotFoundError("Roster entry");
+    return row;
   }
   const newSecret = () => randomBytes(16).toString("base64url");
   function newQrCode(): string {
@@ -365,10 +393,8 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
 
     addRosterEntry(courseId, rawStudentId, rawName) {
       courseRow(courseId);
-      const studentId = rawStudentId.trim();
-      const name = rawName.trim().replace(/\s+/g, " ");
-      if (!studentId) throw new DomainError("roster.student-id-required", "Enter the student ID.");
-      if (!name) throw new DomainError("roster.name-required", "Enter the Student's name.");
+      const studentId = rosterStudentId(rawStudentId);
+      const name = rosterName(rawName);
       if (entryRow(courseId, studentId)) {
         throw new DomainError("roster.duplicate", `Student ID ${studentId} is already on the Roster.`);
       }
@@ -448,6 +474,30 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
       if (!row) throw new NotFoundError("Roster entry");
       rosterChanged(courseId);
       return toEntry(row);
+    },
+
+    updateRosterEntry(courseId, rosterEntryId, changes) {
+      const current = ownEntryRow(courseId, rosterEntryId);
+      const set: Partial<typeof rosterEntry.$inferInsert> = {};
+      if (changes.name !== undefined) set.name = rosterName(changes.name);
+      if (changes.studentId !== undefined) {
+        const studentId = rosterStudentId(changes.studentId);
+        const holder = entryRow(courseId, studentId);
+        if (holder && holder.id !== current.id) {
+          throw new DomainError("roster.duplicate", `Student ID ${studentId} is already on the Roster.`);
+        }
+        set.studentId = studentId;
+      }
+      if (!Object.keys(set).length) return toEntry(current);
+      const row = db.update(rosterEntry).set(set).where(eq(rosterEntry.id, current.id)).returning().get()!;
+      rosterChanged(courseId);
+      return toEntry(row);
+    },
+
+    deleteRosterEntry(courseId, rosterEntryId) {
+      const current = ownEntryRow(courseId, rosterEntryId);
+      db.delete(rosterEntry).where(eq(rosterEntry.id, current.id)).run();
+      rosterChanged(courseId);
     },
 
     createSession(courseId, input) {
