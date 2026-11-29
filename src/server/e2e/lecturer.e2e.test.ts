@@ -41,6 +41,24 @@ describe("Lecturer identity", () => {
     expect(cookie).toMatch(/SameSite=Lax/);
   });
 
+  it("asks for the Lecturer ID with the password once one is set", async () => {
+    t.modules.course.setLecturerIdNumber(t.lecturer.id, "123456789");
+    const signIn = (body: object) =>
+      fetch(`${server.url}/api/lecturer/session`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+    const password = "correct horse battery staple";
+    for (const refused of [{ password }, { idNumber: "987654321", password }, { idNumber: "123456789", password: "nope" }]) {
+      const res = await signIn(refused);
+      expect(res.status).toBe(401);
+      expect(await res.json()).toMatchObject({ message: "That Lecturer ID or password isn't right." });
+      expect(res.headers.getSetCookie()).toEqual([]);
+    }
+    expect((await signIn({ idNumber: " 123456789 ", password })).status).toBe(200);
+  });
+
   it("refuses Lecturer routes without the cookie or with a forged one", async () => {
     expect((await fetch(`${server.url}/api/lecturer/courses`)).status).toBe(401);
     const forged = await fetch(`${server.url}/api/lecturer/courses`, {
@@ -52,7 +70,7 @@ describe("Lecturer identity", () => {
 
   it("tells a signed-in Lecturer their name and Lecturer ID", async () => {
     t.modules.course.setLecturerIdNumber(t.lecturer.id, "123456789");
-    const cookie = await signInLecturer(server.url);
+    const cookie = await signInLecturer(server.url, undefined, "123456789");
     const me = await fetch(`${server.url}/api/lecturer/me`, { headers: { cookie } });
     expect(await me.json()).toEqual({ id: t.lecturer.id, name: t.lecturer.name, idNumber: "123456789" });
     expect((await fetch(`${server.url}/api/lecturer/me`)).status).toBe(401);

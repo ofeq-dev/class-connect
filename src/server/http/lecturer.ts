@@ -141,10 +141,13 @@ export function lecturerRoutes(deps: AppDeps) {
   };
 
   return new Hono<{ Variables: { lecturerId: number } }>()
-    .post("/session", json((b) => ({ password: str(b.password) })), async (c) => {
-      const { password } = c.req.valid("json");
-      if (!verifyPassword(password, deps.lecturer.passwordHash)) {
-        return c.json({ error: "wrong-password", message: "That password isn't right." }, 401);
+    // The Lecturer ID is asked for once one is set (LECTURER_ID_NUMBER or the demo seed).
+    .post("/session", json((b) => ({ idNumber: str(b.idNumber), password: str(b.password) })), async (c) => {
+      const { idNumber, password } = c.req.valid("json");
+      const expected = deps.course.readLecturer(deps.lecturer.id).idNumber;
+      const idOk = expected === null || idNumber.trim() === expected;
+      if (!verifyPassword(password, deps.lecturer.passwordHash) || !idOk) {
+        return c.json({ error: "wrong-password", message: "That Lecturer ID or password isn't right." }, 401);
       }
       await setSignedCookie(c, LECTURER_COOKIE, String(deps.lecturer.id), deps.cookieSecret, {
         httpOnly: true,

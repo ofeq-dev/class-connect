@@ -6,6 +6,8 @@ export interface Config {
   databasePath: string;
   migrationsDir: string;
   lecturerName: string;
+  /** Set on the Lecturer at start when given; sign-in then asks for it. Null leaves the stored one. */
+  lecturerIdNumber: string | null;
   lecturerPasswordHash: string;
   cookieSecret: string;
   sseHeartbeatMs: number;
@@ -52,6 +54,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     databasePath: env.DATABASE_PATH ?? "./class-connect.db",
     migrationsDir: env.MIGRATIONS_DIR ?? path.resolve(process.cwd(), "drizzle"),
     lecturerName: env.LECTURER_NAME ?? "Lecturer",
+    lecturerIdNumber: env.LECTURER_ID_NUMBER?.trim() || null,
     lecturerPasswordHash: required(env, "LECTURER_PASSWORD_HASH"),
     cookieSecret: required(env, "COOKIE_SECRET"),
     sseHeartbeatMs: Number(env.SSE_HEARTBEAT_MS ?? 25_000),

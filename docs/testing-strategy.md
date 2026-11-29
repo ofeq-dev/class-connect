@@ -165,7 +165,7 @@ These are tested through their own interfaces, against the real thing where it i
 
 A small suite starts the real Hono app from `makeTestApp` on an ephemeral port. It talks to the app with `fetch` and an SSE reader. These tests check the HTTP and SSE adaptation, not the module rules.
 
-- **Lecturer identity**: a wrong password is refused. The right one sets a signed session cookie. Lecturer routes refuse requests without that cookie, and Student routes don't accept it as a Student.
+- **Lecturer identity**: a wrong password is refused, and so is a wrong or missing Lecturer ID once one is set. The right one sets a signed session cookie. Lecturer routes refuse requests without that cookie, and Student routes don't accept it as a Student.
 - **Student identity**:
   - Claiming sets the device-token cookie with `httpOnly`, `Secure`, `SameSite=Lax` and a 400-day max age.
   - Each visit refreshes it.

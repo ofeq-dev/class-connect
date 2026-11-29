@@ -10,4 +10,9 @@ describe("Config", () => {
     expect(config.llm.models).not.toContain("nvidia/nemotron-3.5-super-vl:free");
     expect(loadConfig({ ...env, LLM_REVIEW_MODEL: "other/model:free" }).llm.reviewModel).toBe("other/model:free");
   });
+
+  it("takes the Lecturer ID from LECTURER_ID_NUMBER, if given", () => {
+    expect(loadConfig(env).lecturerIdNumber).toBeNull();
+    expect(loadConfig({ ...env, LECTURER_ID_NUMBER: "123456789" }).lecturerIdNumber).toBe("123456789");
+  });
 });

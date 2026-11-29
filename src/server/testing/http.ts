@@ -21,11 +21,12 @@ export async function listen(t: TestApp): Promise<{ url: string; close: () => Pr
 }
 
 /** Signs the Lecturer in and returns the Cookie header value to send. */
-export async function signInLecturer(url: string, password = TEST_PASSWORD): Promise<string> {
+/** Signs in; give the Lecturer ID when the test set one. */
+export async function signInLecturer(url: string, password = TEST_PASSWORD, idNumber = ""): Promise<string> {
   const res = await fetch(`${url}/api/lecturer/session`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ password }),
+    body: JSON.stringify({ idNumber, password }),
   });
   if (res.status !== 200) throw new Error(`sign-in failed: ${res.status}`);
   return cookieHeader(res);
