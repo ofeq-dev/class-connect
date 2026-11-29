@@ -1,0 +1,698 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Class Connect Reference</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Overpass:wght@400;600;700;800;900&family=Noto+Sans+Hebrew:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Class Connect, round 4: round 3 with the binder's edge put back.
+   The marked-up timetable: the printed signage of round 3 is the timetable, and the teacher's
+   hand is on top of it. Hand marks are rationed: a marker swipe (never a clean rectangle) for
+   what is live or today, a yellow swipe for what is waiting on you, ruled lines locked to a
+   24px baseline grid on Comments, a rubber stamp for things already shared, one hand-drawn
+   underline under the Course title, one circled leading Poll result. Things that are over
+   (a closed Poll) go back to flat print. Headings are Bricolage Grotesque; times and digits
+   stay Overpass. Motion only on live things, all of it off under prefers-reduced-motion.
+   UX from Console (C): rack layout, readout windows for live numbers, segmented meters (one
+   segment per Student, Vote or Review), the three-column live screen.
+   Feel from Platform (A): transit signage. Headings sit on sign plates, corners are square,
+   rules are 4px, times are Overpass 900, the live header is a departure board.
+   Palette from Printed (B): one deep blue ink and a fluorescent highlighter, on paper.
+
+   COLOUR SYSTEM (fixed meanings; nothing else carries colour)
+   --ink    #14246B  The ink. All text and rules, sign plates, the departure board, readout
+                     windows, AND action: primary buttons, links, the chosen option.
+                     Why ink is the action colour: pink already means "now" and is 2.6:1 on
+                     white, so it cannot carry a white label or be a link; red means destroy;
+                     a fourth hue would break the two-colour print. A solid ink block is the
+                     printed timetable's own way of saying "this one". To keep plates and
+                     buttons apart: a plate is full-bleed and carries a heading, a button is a
+                     bounded verb; a primary button never sits on an ink surface.
+   --mark   #FF6FA8  Highlighter: now and live only (today's Session, an open Check-in window,
+                     an open Poll, the clock, lit meter segments, the projector lamp).
+                     Only ever (a) a fill under ink text, 5.42:1, or (b) digits, lamps and
+                     segments on ink, 5.42:1. Never text on white.
+   --todo   #FFD84A  Marker yellow, added in round 4: "waiting on you" only (a Summary to
+                     review, Reviews ready to share). Only ever a fill under ink text, 10.15:1;
+                     the words carry the meaning, so it is never the sole cue. Never on ink.
+   --rule   #C7CEE6  Ruled lines on Comments. Decorative, sits under the line box, never under
+                     a glyph's x-height.
+   --stop   #B3121B  Destructive and errors only: Delete, the delete dialog's plate, field errors.
+   --paper  #FFFFFF  Every surface people read and type on.
+   --page   #DCE0EC  The case behind the rack. No meaning.
+   --tint   #E6E9F4  A screen of the ink: hover, tracks, the chosen-option wash. No meaning alone.
+   Focus     3px ink ring, offset 3px, on light surfaces; 3px white ring on ink surfaces.
+
+   Layout uses logical properties only, so dir="rtl" mirrors it without overrides.          */
+:root {
+  --ink: #14246B;
+  --ink-dk: #0B1650;
+  --soft: #4A5585;
+  --hair: #9AA2C4;
+  --tint: #E6E9F4;
+  --paper: #FFFFFF;
+  --page: #DCE0EC;
+  --mark: #FF6FA8;
+  --mark-wash: #FFE3EF;
+  --ro-soft: #C9CFEA;
+  --ro-off: #8C97C8;
+  --stop: #B3121B;
+  --stop-dk: #8A0E15;
+  --stop-wash: #FCE6E7;
+  --dis-bg: #E6E7EC;
+  --dis-ink: #5A5F73;
+  --font: "Overpass", "Noto Sans Hebrew", system-ui, sans-serif;
+  --display: "Bricolage Grotesque", "Overpass", "Noto Sans Hebrew", system-ui, sans-serif;
+  --todo: #FFD84A;
+  --rule: #C7CEE6;
+  --lh: 24px;
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  /* hand marks: a felt-tip swipe with frayed ends, an underline, a loose circle */
+  --swipe: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 40' preserveAspectRatio='none'%3E%3Cpath fill='%23FF6FA8' d='M7 6C44 3 118 2 195 5L192 11L198 17L193 24L197 30L194 35C128 38 62 38 4 35L8 29L2 23L7 17L3 11Z'/%3E%3C/svg%3E");
+  --swipe-todo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 40' preserveAspectRatio='none'%3E%3Cpath fill='%23FFD84A' d='M5 7C50 4 120 3 196 6L193 12L198 19L194 26L197 34C126 37 58 38 3 34L7 27L2 20L6 13Z'/%3E%3C/svg%3E");
+  --uline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 14' preserveAspectRatio='none'%3E%3Cpath fill='none' stroke='%2314246B' stroke-width='4' stroke-linecap='round' vector-effect='non-scaling-stroke' d='M3 9C70 4 150 3 215 6S280 10 297 5'/%3E%3C/svg%3E");
+  --circle: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 60' preserveAspectRatio='none'%3E%3Cpath fill='none' stroke='%2314246B' stroke-width='2.5' stroke-linecap='round' vector-effect='non-scaling-stroke' d='M72 7C34 1 5 13 6 31C7 51 58 58 86 46C100 39 98 14 70 8C58 5 46 6 38 10'/%3E%3C/svg%3E");
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--page); color: var(--ink); font: 400 16px/1.45 var(--font); }
+:lang(he) { font-family: "Noto Sans Hebrew", var(--font); }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+button, input { font: inherit; color: inherit; }
+.num { font-variant-numeric: tabular-nums; }
+.intro h1, .c-head h1, .plate h2, .plate h3, .q, .departures b, .p1 .sign, .p2 h3, .caption, .stamp { font-family: var(--display); font-optical-sizing: auto; }
+:lang(he) .q, :lang(he) .plate b { font-family: "Noto Sans Hebrew", var(--font); }
+
+/* ---------- hand marks ---------- */
+.swipe { background: var(--swipe) 0 50% / 100% 100% no-repeat; }
+:dir(rtl) .swipe, :dir(rtl).swipe { background-position: 100% 50%; }
+.swipe.draw { animation: cc-swipe 620ms var(--ease) 250ms both; }
+.uline { background: var(--uline) 0 100% / 100% .2em no-repeat; padding-block-end: .26em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.stamp { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 1px; border: 2px solid currentColor; font-weight: 800; font-size: 14px; letter-spacing: .01em; white-space: nowrap; transform: rotate(-3deg); }
+.stamp svg.i { width: 16px; height: 16px; }
+.stamp.live { color: var(--mark); font-size: 15px; padding: 2px 10px 0; transform: rotate(-4deg); margin-block-end: 8px; }
+/* ruled paper: one rule per 24px line box, at its foot, so a rule never crosses a glyph's body */
+.ruled { line-height: var(--lh); background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--lh) - 1px), var(--rule) calc(var(--lh) - 1px) var(--lh)); }
+.ruled * { line-height: var(--lh); }
+@keyframes cc-swipe { from { background-size: 0% 100%; } }
+@keyframes cc-seg { from { background: transparent; box-shadow: inset 0 0 0 2px var(--ro-off); } }
+@keyframes cc-pulse { 0% { box-shadow: 0 0 0 2px var(--paper), 0 0 0 2px rgba(255, 111, 168, .85); } 75%, 100% { box-shadow: 0 0 0 2px var(--paper), 0 0 0 13px rgba(255, 111, 168, 0); } }
+@keyframes cc-arrive { 0% { opacity: 0; transform: translateY(calc(var(--lh) * -1)); background-color: var(--mark-wash); } 25% { opacity: 1; transform: none; background-color: var(--mark-wash); } 100% { background-color: transparent; } }
+svg.i { width: 20px; height: 20px; flex: none; }
+:dir(rtl) .flip { transform: scaleX(-1); }
+.vh { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- focus ---------- */
+:focus-visible, .is-focus { outline: 3px solid var(--ink); outline-offset: 3px; }
+.on-ink :focus-visible, .on-ink .is-focus, .plate :focus-visible, .ro :focus-visible { outline-color: var(--paper); }
+
+/* ---------- buttons ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 44px; padding-inline: 18px; border: 2px solid var(--ink); border-radius: 0; background: var(--paper); color: var(--ink); font-weight: 700; cursor: pointer; white-space: nowrap; text-decoration: none; }
+.btn:hover, .btn.is-hover { background: var(--tint); box-shadow: inset 0 -4px 0 var(--ink); }
+.btn.primary { background: var(--ink); color: var(--paper); }
+.btn.primary:hover, .btn.primary.is-hover { background: var(--ink-dk); border-color: var(--ink-dk); box-shadow: none; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+.btn.danger { background: var(--stop); border-color: var(--stop); color: var(--paper); }
+.btn.danger:hover, .btn.danger.is-hover { background: var(--stop-dk); border-color: var(--stop-dk); box-shadow: none; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+.btn.inv { background: transparent; border-color: var(--paper); color: var(--paper); }
+.btn.inv:hover, .btn.inv.is-hover { background: var(--paper); color: var(--ink); box-shadow: none; }
+.btn:disabled, .btn.is-disabled { background: var(--dis-bg); border-color: var(--dis-bg); color: var(--dis-ink); box-shadow: none; text-decoration: none; cursor: not-allowed; }
+.btn.big { min-block-size: 56px; padding-inline: 26px; font-size: 19px; font-weight: 800; }
+.icon-btn { inline-size: 44px; block-size: 44px; display: inline-grid; place-items: center; border: 2px solid transparent; border-radius: 0; background: transparent; color: var(--ink); cursor: pointer; flex: none; }
+.icon-btn:hover, .icon-btn.is-hover { border-color: var(--ink); background: var(--tint); }
+.icon-btn.del:hover, .icon-btn.del.is-hover { border-color: var(--stop); background: var(--stop-wash); color: var(--stop); }
+.icon-btn:disabled { background: var(--dis-bg); color: var(--dis-ink); cursor: not-allowed; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; align-items: center; }
+.link { color: var(--ink); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+.link:hover { text-decoration-thickness: 4px; }
+.on-ink .link, .plate .link { color: var(--paper); }
+
+/* ---------- lamps, status bars, tags ---------- */
+.lamp { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; }
+.lamp::before { content: ""; inline-size: 14px; block-size: 14px; border-radius: 50%; background: var(--mark); box-shadow: 0 0 0 2px var(--ink); flex: none; }
+.lamp.pulse::before { animation: cc-pulse 2.4s ease-out infinite; }
+.on-ink .lamp::before, .ro .lamp::before { box-shadow: 0 0 0 2px var(--paper); }
+.status { display: inline-flex; align-self: flex-start; inline-size: fit-content; max-inline-size: 100%; align-items: center; gap: 10px; background: var(--swipe) 0 50% / 100% 100% no-repeat; color: var(--ink); font-weight: 800; padding: 9px 18px 8px 16px; }
+:dir(rtl).status, :dir(rtl) .status { background-position: 100% 50%; }
+.status:not(.off) { animation: cc-swipe 620ms var(--ease) 250ms both; }
+.status::before { content: ""; inline-size: 12px; block-size: 12px; background: var(--ink); flex: none; }
+.status.off { display: flex; inline-size: auto; align-self: stretch; background: var(--tint); font-weight: 700; padding: 8px 12px; }
+.status.off::before { background: transparent; box-shadow: inset 0 0 0 2px var(--ink); }
+.tag { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 800; padding: 3px 9px 1px; border: 2px solid var(--ink); white-space: nowrap; align-self: start; }
+.tag.todo { border-color: transparent; background: var(--swipe-todo) 0 50% / 100% 100% no-repeat; color: var(--ink); padding: 4px 14px 2px; }
+:dir(rtl) .tag.todo { background-position: 100% 50%; }
+.stamp.done { color: var(--ink); align-self: center; }
+
+/* ---------- readouts: ink windows, pink digits ---------- */
+.ro { background: var(--ink); color: var(--mark); font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.ro small { color: var(--ro-soft); font-weight: 600; letter-spacing: 0; }
+.meter { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 3px; }
+.meter i { block-size: 18px; background: var(--mark); }
+.meter.fill i:not(.o) { animation: cc-seg 1ms steps(1) both; animation-delay: calc(400ms + var(--i) * 45ms); }
+.meter i.o { background: transparent; box-shadow: inset 0 0 0 2px var(--ro-off); }
+.meter.paper i { background: var(--ink); block-size: 12px; }
+.meter.paper i.o { background: var(--paper); box-shadow: inset 0 0 0 2px var(--ink); }
+
+/* ---------- presentation chrome ---------- */
+.board { max-inline-size: 1340px; margin-inline: auto; padding: 40px 16px 96px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 64px; }
+.intro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 40px; align-items: end; border-block-end: 4px solid var(--ink); padding-block-end: 28px; }
+.intro h1 { font-size: 92px; font-weight: 800; font-stretch: 80%; line-height: .88; letter-spacing: -.035em; }
+.intro p { max-inline-size: 58ch; margin-block-start: 16px; font-size: 18px; }
+.key { border-block-start: 4px solid var(--ink); }
+.key li { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 14px; align-items: center; padding-block: 9px; border-block-end: 1px solid var(--hair); }
+.key .sw { block-size: 32px; border: 2px solid var(--ink); }
+.key b { font-weight: 800; }
+.caption { display: flex; flex-wrap: wrap; gap: 0 14px; align-items: baseline; margin-block-end: 12px; font-weight: 800; font-size: 19px; }
+.caption span { font-family: var(--font); font-size: 15px; font-weight: 400; color: var(--soft); }
+.caption .replay { margin-inline-start: auto; min-block-size: 44px; font-size: 15px; }
+
+/* ---------- the rack: an ink frame whose 4px gaps are the rules ---------- */
+.rack { background: var(--ink); border: 4px solid var(--ink); display: grid; gap: 4px; }
+.rack > *, .split > * { background: var(--paper); min-inline-size: 0; }
+.split { display: grid; gap: 4px; background: var(--ink); }
+.plate { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--ink); color: var(--paper); padding: 8px 20px; min-block-size: 56px; }
+.plate h2, .plate h3 { font-size: 25px; font-weight: 700; font-stretch: 88%; letter-spacing: -.01em; line-height: 1.1; }
+.plate .meta { color: var(--ro-soft); }
+.plate.stop { background: var(--stop); }
+.pad { padding: 18px 20px 22px; }
+.meta { color: var(--soft); font-size: 15px; }
+
+.topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; padding: 10px 20px; }
+.topbar .crumb { color: var(--ink); font-weight: 600; text-underline-offset: 4px; margin-inline-end: auto; }
+.menu-btn { display: inline-flex; align-items: center; gap: 6px; min-block-size: 44px; padding-inline: 14px 10px; border: 2px solid var(--ink); background: var(--paper); font-weight: 700; cursor: pointer; white-space: nowrap; }
+.menu-btn:hover { background: var(--tint); box-shadow: inset 0 -4px 0 var(--ink); }
+.c-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 12px 24px; padding: 22px 20px 20px; }
+.c-head h1 { font-size: 56px; font-weight: 800; font-stretch: 84%; line-height: 1.3; letter-spacing: -.025em; }
+.c-head p { font-size: 18px; font-weight: 600; }
+
+/* ---------- Course page ---------- */
+.course { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); align-items: stretch; }
+.col-stack { display: grid; gap: 4px; background: var(--ink); grid-template-rows: auto 1fr; }
+.col-stack > * { background: var(--paper); }
+.today { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px 24px; align-items: center; padding: 18px 20px; background: var(--mark-wash); border-block-end: 4px solid var(--ink); }
+.today .ro { padding: 14px 16px 8px; font-size: 72px; line-height: .85; }
+.today .ro small { display: block; font-size: 15px; margin-block-start: 6px; padding-block-end: 2px; }
+.today .what .status { padding-block: 6px 5px; font-size: 15px; transform: rotate(-1.5deg); transform-origin: 0 50%; }
+.today .what strong { display: block; font-size: 28px; font-weight: 800; line-height: 1.05; margin-block-start: 8px; }
+.today .what span { display: block; margin-block-start: 4px; color: var(--ink); }
+.today .go { display: grid; gap: 10px; justify-items: end; }
+.list-h { font-weight: 800; font-size: 15px; padding: 14px 20px 6px; }
+.dep li { display: grid; grid-template-columns: 112px 88px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 6px 20px; border-block-start: 1px solid var(--hair); }
+.dep .d { font-weight: 700; }
+.dep .tm { font-size: 30px; font-weight: 900; line-height: 1; letter-spacing: -.02em; padding-block-start: 4px; }
+.dep .e { color: var(--soft); }
+.dep .tools { display: flex; gap: 4px; }
+details.past { border-block-start: 4px solid var(--ink); }
+details.past summary { display: flex; align-items: center; gap: 10px; min-block-size: 52px; padding-inline: 20px; font-weight: 800; cursor: pointer; list-style: none; }
+details.past summary::-webkit-details-marker { display: none; }
+details.past summary span { font-weight: 400; color: var(--soft); }
+.rowlist li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding-block: 12px; border-block-start: 1px solid var(--hair); align-items: center; }
+.rowlist li:first-child { border-block-start: 0; padding-block-start: 0; }
+.rowlist .prog { grid-column: 1 / -1; display: grid; grid-template-columns: 120px auto; gap: 10px; align-items: center; font-size: 15px; font-weight: 700; justify-content: start; }
+.cm li { padding-block: 12px; border-block-start: 1px solid var(--hair); }
+.cm li:first-child { border-block-start: 0; padding-block-start: 0; }
+.cm.ruled li { padding: 0; border: 0; }
+.cm.ruled li + li { margin-block-start: var(--lh); }
+.cm.ruled .topic { font-size: 14px; }
+.cm.ruled .say { margin: 0; }
+.cm .new { animation: cc-arrive 2.2s var(--ease) 900ms both; }
+.cm .who { display: flex; justify-content: space-between; gap: 12px; font-weight: 800; }
+.cm .who span { font-weight: 400; color: var(--soft); }
+.cm .topic { font-size: 14px; color: var(--soft); }
+.cm .say { margin-block-start: 2px; }
+
+/* ---------- live Session ---------- */
+.departures { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px 28px; align-items: center; padding: 16px 20px; background: var(--ink); color: var(--paper); }
+.departures .clock { font-size: 72px; line-height: .8; padding-block-start: 10px; }
+.departures b { display: block; font-size: 28px; font-weight: 700; font-stretch: 88%; line-height: 1.1; }
+.departures .when { color: var(--ro-soft); font-weight: 600; }
+.projector { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; border-inline-start: 4px solid var(--mark); padding-inline-start: 16px; }
+.projector p { display: grid; font-size: 15px; color: var(--ro-soft); }
+.projector p .lamp { color: var(--paper); font-size: 16px; }
+.live { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr); }
+.live > section { display: flex; flex-direction: column; }
+.live .body { display: flex; flex-direction: column; gap: 16px; flex: 1; padding: 18px 20px 22px; }
+.count { padding: 14px 16px 16px; }
+.count .n { font-size: 128px; line-height: .8; padding-block-start: 14px; }
+.count .n small { font-size: 26px; font-weight: 700; margin-inline-start: 10px; }
+.count .meter { margin-block-start: 14px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { display: inline-flex; align-items: stretch; min-block-size: 44px; border: 2px solid var(--ink); background: var(--paper); color: var(--ink); padding: 0; cursor: pointer; font-weight: 700; }
+.chip .l { display: flex; align-items: center; padding-inline: 12px; padding-block-start: 2px; }
+.chip .c { display: flex; align-items: center; padding-inline: 10px; padding-block-start: 2px; border-inline-start: 2px solid var(--ink); font-weight: 900; font-variant-numeric: tabular-nums; min-inline-size: 36px; justify-content: center; }
+.chip:hover, .chip.is-hover { background: var(--tint); }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.chip[aria-pressed="true"] .c { border-color: var(--paper); }
+.q { font-size: 27px; font-weight: 700; font-stretch: 92%; line-height: 1.12; letter-spacing: -.01em; }
+.bars li { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 4px 12px; padding-block: 8px; border-block-start: 1px solid var(--hair); }
+.bars li:first-child { border-block-start: 0; }
+.bars .l { font-weight: 600; }
+.bars .v.circ { position: relative; }
+.bars .v.circ::before { content: ""; position: absolute; inset: -12px -10px -10px -14px; background: var(--circle) center / 100% 100% no-repeat; pointer-events: none; }
+.bars .v { grid-row: span 2; font-size: 32px; font-weight: 900; text-align: end; line-height: .9; align-self: center; padding-block-start: 4px; }
+.bars .tr { block-size: 16px; background: var(--tint); }
+.bars .tr i { display: block; block-size: 100%; background: repeating-linear-gradient(90deg, var(--ink) 0 calc(100% / var(--n) - 2px), var(--tint) calc(100% / var(--n) - 2px) calc(100% / var(--n))); }
+
+/* ---------- dialogs ---------- */
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 24px; align-items: start; }
+.scrim { background: rgba(11, 22, 80, .62); padding: 48px 24px; display: grid; place-items: start center; }
+.dialog { inline-size: 100%; max-inline-size: 480px; background: var(--paper); border: 4px solid var(--ink); box-shadow: 10px 10px 0 rgba(11, 22, 80, .35); }
+.dialog.wide { max-inline-size: 580px; }
+.dialog.danger-d { border-color: var(--stop); }
+.dialog .pad > p { margin-block-end: 24px; }
+.field { display: grid; gap: 6px; font-weight: 800; align-content: start; }
+.field small { font-weight: 400; color: var(--soft); font-size: 14px; }
+.input { inline-size: 100%; min-inline-size: 0; min-block-size: 52px; border: 2px solid var(--ink); border-radius: 0; background: var(--paper); padding-inline: 12px; padding-block-start: 4px; font-size: 26px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.input:hover { box-shadow: inset 0 -4px 0 var(--ink); }
+.input:focus-visible, .input.is-focus { outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: inset 0 -4px 0 var(--ink); }
+.input.err { border-color: var(--stop); background: var(--stop-wash); box-shadow: inset 0 -4px 0 var(--stop); }
+.datebtn { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: start; cursor: pointer; white-space: nowrap; font-size: 22px; font-weight: 800; }
+.datebtn[aria-expanded="true"] { background: var(--tint); }
+.errmsg { display: flex; gap: 6px; align-items: flex-start; color: var(--stop); font-weight: 700; font-size: 15px; }
+.newform { display: grid; gap: 16px; }
+.times { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+/* The calendar opens in the flow of the dialog, pushing the times and buttons down,
+   so it can never cover Cancel (the round-2 flaw) at any width. */
+.pop { border: 4px solid var(--ink); background: var(--paper); max-inline-size: 330px; }
+.pop .ph { display: flex; align-items: center; justify-content: space-between; background: var(--ink); color: var(--paper); padding: 4px; }
+.pop .ph b { font-size: 18px; font-weight: 800; padding-block-start: 3px; }
+.pop .ph .icon-btn { color: var(--paper); }
+.pop .ph .icon-btn:hover { background: var(--ink-dk); border-color: var(--paper); }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(32px, 40px)); gap: 2px; padding: 10px; justify-content: center; }
+.cal .wd { font-size: 13px; font-weight: 700; color: var(--soft); text-align: center; }
+.cal button { block-size: 40px; border: 0; background: transparent; font-weight: 700; cursor: pointer; font-variant-numeric: tabular-nums; padding-block-start: 3px; }
+.cal button:hover { background: var(--tint); box-shadow: inset 0 0 0 2px var(--ink); }
+.cal button.out { color: var(--soft); font-weight: 400; }
+.cal button.is-today { background: var(--swipe) center / 100% 78% no-repeat; color: var(--ink); box-shadow: inset 0 -4px 0 var(--ink); }
+.cal button.sel { background: var(--ink); color: var(--paper); }
+.pop .legend { display: flex; gap: 16px; font-size: 13px; padding: 0 12px 10px; }
+.pop .legend i { display: inline-block; inline-size: 14px; block-size: 14px; margin-inline-end: 6px; vertical-align: -2px; border: 2px solid var(--ink); }
+
+/* ---------- phones ---------- */
+.phones { display: flex; flex-wrap: wrap; gap: 32px; }
+.phone { inline-size: 390px; max-inline-size: 100%; min-block-size: 720px; background: var(--paper); border: 4px solid var(--ink); display: flex; flex-direction: column; }
+.phone .plate { padding-inline: 16px; font-weight: 800; }
+.phone > .status { margin: 16px 16px 0; }
+.phone .plate span { font-weight: 400; }
+.okro { padding: 20px 16px 18px; }
+.okro .lamp { color: var(--paper); font-size: 18px; }
+.okro .tm { font-size: 112px; line-height: .85; margin-block-start: 14px; padding-block-start: 10px; }
+.okro dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; color: var(--paper); margin-block-start: 10px; font-size: 16px; font-weight: 400; letter-spacing: 0; }
+.okro dt { color: var(--ro-soft); font-weight: 600; }
+.okro dd { font-weight: 700; }
+.phone .pad { display: grid; gap: 16px; align-content: start; }
+.choice { display: flex; align-items: center; gap: 14px; min-block-size: 60px; padding-inline: 16px; border: 2px solid var(--ink); font-size: 18px; font-weight: 700; cursor: pointer; background: var(--paper); }
+.choice + .choice { margin-block-start: 10px; }
+.choice:hover { box-shadow: inset 0 -4px 0 var(--ink); }
+.choice input { inline-size: 24px; block-size: 24px; margin: 0; accent-color: var(--ink); flex: none; }
+.choice:has(input:checked) { background: var(--tint); box-shadow: inset 8px 0 0 var(--ink); }
+.choice:has(input:checked):dir(rtl) { box-shadow: inset -8px 0 0 var(--ink); }
+.choice:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; }
+.choice input:focus-visible { outline: none; }
+.phone .btn.big { inline-size: 100%; }
+.hint { color: var(--soft); font-size: 15px; }
+
+/* ---------- projector: ink on white, readout digits white for washed-out projectors ---------- */
+.proj-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; }
+.proj { aspect-ratio: 16 / 9; background: #fff; color: var(--ink); border: 6px solid var(--ink); container-type: inline-size; overflow: hidden; }
+.p1 { display: grid; grid-template-columns: 48cqw minmax(0, 1fr); block-size: 100%; }
+.p1 .qrbox { display: grid; place-items: center; padding: 3cqw; border-inline-end: 1cqw solid var(--ink); }
+.p1 .qrbox svg, .p2 .corner svg { inline-size: 100%; block-size: auto; display: block; }
+.p1 .side { display: flex; flex-direction: column; }
+.p1 .sign { background: var(--ink); color: #fff; font-size: 4.6cqw; font-weight: 700; font-stretch: 88%; padding: 2.2cqw 3cqw 1.6cqw; line-height: 1.05; }
+.p1 .wl { padding: 3cqw; font-size: 3.4cqw; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.p1 .wl small { display: block; font-size: 2.2cqw; font-weight: 600; margin-block-end: .6cqw; }
+.p1 .cnt { margin-block-start: auto; padding: 2.4cqw 3cqw 2cqw; }
+.p1 .cnt b { display: block; font-size: 13cqw; line-height: .8; color: #fff; padding-block-start: 1.6cqw; }
+.p1 .cnt span { display: block; font-size: 3.4cqw; color: #fff; font-weight: 700; letter-spacing: 0; margin-block-start: .8cqw; }
+.p1 .cnt .meter { margin-block-start: 1.4cqw; gap: .3cqw; }
+.p1 .cnt .meter i { block-size: 1.6cqw; }
+.p2 { display: grid; grid-template-columns: minmax(0, 1fr) 24cqw; block-size: 100%; }
+.p2 .main { padding: 3.4cqw 4cqw; display: flex; flex-direction: column; gap: 2cqw; }
+.p2 .st { align-self: flex-start; background: var(--swipe) 0 50% / 100% 100% no-repeat; transform: rotate(-1deg); transform-origin: 0 50%; color: var(--ink); font-size: 2.3cqw; font-weight: 800; padding: .7cqw 1.4cqw .4cqw; }
+.p2 h3 { font-size: 5cqw; font-weight: 800; font-stretch: 88%; line-height: 1.04; letter-spacing: -.02em; }
+.p2 .opts { margin-block-start: auto; display: grid; gap: 1cqw; }
+.p2 .opts li { font-size: 3cqw; font-weight: 800; border-block-start: .4cqw solid var(--ink); padding-block-start: 1cqw; }
+.p2 .corner { border-inline-start: 1cqw solid var(--ink); display: flex; flex-direction: column; }
+.p2 .corner .qrw { padding: 1.6cqw; }
+.p2 .corner .wl { font-size: 1.9cqw; font-weight: 800; padding-inline: 1.6cqw; line-height: 1.2; overflow-wrap: anywhere; }
+.p2 .corner .cnt { margin-block-start: auto; padding: 1.4cqw 1.6cqw; }
+.p2 .corner .cnt b { display: block; font-size: 6.4cqw; line-height: .9; color: #fff; padding-block-start: .8cqw; }
+.p2 .corner .cnt span { font-size: 2.2cqw; color: #fff; font-weight: 700; letter-spacing: 0; }
+
+/* ---------- states ---------- */
+.states { background: var(--paper); border: 4px solid var(--ink); }
+.states .scroll { overflow-x: auto; }
+.states table { border-collapse: collapse; inline-size: 100%; min-inline-size: 760px; }
+.states th, .states td { padding: 14px 16px; text-align: start; border-block-end: 1px solid var(--hair); }
+.states thead th { font-size: 14px; font-weight: 700; color: var(--soft); }
+.states tbody th { font-weight: 800; }
+.states tr.ink-row td, .states tr.ink-row th { background: var(--ink); }
+.states tr.ink-row td, .states tr.ink-row th { border-block-end-color: var(--ink); }
+.fieldstates { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; padding: 20px 16px 24px; }
+
+.contrast-wrap { overflow-x: auto; border: 4px solid var(--ink); background: var(--paper); }
+.contrast { min-inline-size: 640px; inline-size: 100%; border-collapse: collapse; font-size: 15px; }
+.contrast th, .contrast td { text-align: start; padding: 8px 12px; border-block-end: 1px solid var(--hair); }
+.contrast td:nth-child(-n+2), .contrast td:nth-child(4) { white-space: nowrap; }
+.contrast thead th { color: var(--soft); font-weight: 700; }
+.contrast .sw { display: inline-block; inline-size: 16px; block-size: 16px; border: 1px solid var(--ink); margin-inline-end: 8px; vertical-align: -3px; }
+
+@media (max-width: 1100px) {
+  .course, .live, .pair, .proj-row, .intro { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .intro h1 { font-size: 64px; }
+  .topbar { padding: 8px 12px; }
+  .topbar .crumb { flex-basis: 100%; }
+  .c-head { padding: 16px 14px; }
+  .c-head h1 { font-size: 38px; }
+  .plate, .pad, .list-h, .dep li, details.past summary, .live .body { padding-inline: 14px; }
+  .today { grid-template-columns: minmax(0, 1fr); padding: 14px; }
+  .today .ro { justify-self: start; }
+  .today .go { grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: start; }
+  .today .go .btn { grid-column: 1; grid-row: 1; }
+  .dep li { grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; }
+  .dep .d { grid-row: 1; }
+  .dep .tm { grid-row: 2; }
+  .dep .e { display: none; }
+  .dep .tools { grid-column: 2; grid-row: 1 / span 2; }
+  .departures { grid-template-columns: auto minmax(0, 1fr); padding: 14px; gap: 12px 16px; }
+  .departures .clock { font-size: 52px; }
+  .departures b { font-size: 21px; }
+  .projector { grid-column: 1 / -1; }
+  .count .n { font-size: 104px; }
+  .count .n small { display: block; margin-inline-start: 0; margin-block-start: 10px; }
+  .live .actions .btn { padding-inline: 12px; }
+  .scrim { padding: 24px 10px; }
+  .fieldstates { grid-template-columns: minmax(0, 1fr); }
+  .rowlist .prog { grid-template-columns: 96px auto; }
+}
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/></symbol>
+  <symbol id="i-del" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="square"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4"/></symbol>
+  <symbol id="i-err" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"><path d="M12 3L2 21h20L12 3zM12 10v5M12 18v.5"/></symbol>
+  <symbol id="i-tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><path d="M5 12l5 5 9-10"/></symbol>
+</svg>
+
+<main class="board">
+  <header class="intro">
+    <div>
+      <h1>Class Connect</h1>
+      <p>The final reference, with the binder’s edge back. The printed timetable is round 3: sign plates, ink windows for live numbers, square corners. On top of it is the teacher’s hand: a pink swipe on what is happening now, a yellow one on what is waiting for you, a stamp on what is already shared.</p>
+    </div>
+    <ul class="key" aria-label="Colour system">
+      <li><span class="sw" style="background:#14246B"></span><span><b>Ink #14246B</b> is all text, rules, sign plates and readouts, and also action: primary buttons, links, the chosen option. Pink can’t carry a white label and red means destroy, so the solid ink block is the action.</span></li>
+      <li><span class="sw" style="background:#FF6FA8"></span><span><b>Highlighter #FF6FA8</b> means now and live only. It appears as a hand-swiped stroke under ink type, or as digits and segments inside an ink window. Never as text on white.</span></li>
+      <li><span class="sw" style="background:var(--todo)"></span><span><b>Marker yellow #FFD84A</b> means waiting on you: a summary to review, Reviews ready to share. Only a swipe under ink type, and the words always say it too.</span></li>
+      <li><span class="sw" style="background:#B3121B"></span><span><b>Stop #B3121B</b> is for delete and errors only.</span></li>
+      <li><span class="sw" style="background:#FFFFFF"></span><span><b>Paper #FFFFFF</b> for surfaces, with <b>#E6E9F4</b>, a tint of the ink, for hover and tracks. The focus ring is 3px ink, or white on ink.</span></li>
+    </ul>
+  </header>
+
+  <!-- 1 Course page -->
+  <section aria-labelledby="cap1">
+    <p class="caption" id="cap1">1. Course page <span>Lecturer, 1440px</span></p>
+    <div class="rack">
+      <header class="topbar">
+        <a class="crumb" href="#">Your Courses</a>
+        <button class="menu-btn" aria-haspopup="menu">Course <svg class="i"><use href="#i-down"/></svg></button>
+        <button class="menu-btn" aria-haspopup="menu">Dr Maya Feld <svg class="i"><use href="#i-down"/></svg></button>
+      </header>
+      <div class="c-head">
+        <h1><span class="uline">Statistics for Psychology</span></h1>
+        <p class="num">31 Students, 29 phones claimed</p>
+      </div>
+      <div class="split course">
+        <div class="col-stack">
+          <section>
+            <div class="plate"><h2>Sessions</h2><button class="btn inv">New Session</button></div>
+            <div class="today">
+              <p class="ro num">16:00<small>until 17:30</small></p>
+              <div class="what"><p class="status">Next Session, today</p><strong class="num">Today 16:00</strong><span>Thu 26 Nov. Check-in opens when you start.</span></div>
+              <div class="go"><button class="btn primary big">Start Session</button><a class="link" href="#">Prepare</a></div>
+            </div>
+            <p class="list-h">Upcoming</p>
+            <ul class="dep">
+              <li><span class="d">Tue 1 Dec</span><span class="tm num">09:00</span><span class="e num">until 10:30</span><span class="tools"><button class="icon-btn" aria-label="Edit Tue 1 Dec 09:00"><svg class="i"><use href="#i-edit"/></svg></button><button class="icon-btn del" aria-label="Delete Tue 1 Dec 09:00"><svg class="i"><use href="#i-del"/></svg></button></span></li>
+              <li><span class="d">Thu 3 Dec</span><span class="tm num">16:00</span><span class="e num">until 17:30</span><span class="tools"><button class="icon-btn" aria-label="Edit Thu 3 Dec 16:00"><svg class="i"><use href="#i-edit"/></svg></button><button class="icon-btn del" aria-label="Delete Thu 3 Dec 16:00"><svg class="i"><use href="#i-del"/></svg></button></span></li>
+              <li><span class="d">Tue 8 Dec</span><span class="tm num">09:00</span><span class="e num">until 10:30</span><span class="tools"><button class="icon-btn" aria-label="Edit Tue 8 Dec 09:00"><svg class="i"><use href="#i-edit"/></svg></button><button class="icon-btn del" aria-label="Delete Tue 8 Dec 09:00"><svg class="i"><use href="#i-del"/></svg></button></span></li>
+            </ul>
+            <details class="past"><summary><svg class="i"><use href="#i-down"/></svg>Past Sessions <span class="num">16, last Tue 24 Nov 16:00</span></summary></details>
+          </section>
+          <section>
+            <div class="plate"><h2>Session summaries</h2><a class="link" href="#">All</a></div>
+            <div class="pad"><ul class="rowlist">
+              <li><span><b>Sampling distributions</b><br><span class="meta num">Tue 24 Nov 16:00. Transcript uploaded 18:42</span></span><span class="tag todo">Review before sharing</span></li>
+              <li><span><b>The t distribution</b><br><span class="meta num">Thu 19 Nov 16:00</span></span><span class="stamp done"><svg class="i"><use href="#i-tick"/></svg>Shared</span></li>
+            </ul></div>
+          </section>
+        </div>
+        <div class="col-stack">
+          <section>
+            <div class="plate"><h2>Comments</h2><a class="link" href="#">All 18</a></div>
+            <div class="pad"><ul class="cm ruled">
+              <li><p class="who">Lena Ortiz <span class="num">Yesterday 21:14</span></p><p class="topic">Problem set 4</p><p class="say">Could you post the slide with the effect size table?</p></li>
+              <li><p class="who">Anonymous <span class="num">Tue 24 Nov 17:02</span></p><p class="topic num">Tue 24 Nov 16:00</p><p class="say">The pace in the second half was a bit fast for me.</p></li>
+            </ul></div>
+          </section>
+          <section>
+            <div class="plate"><h2>Assignments</h2><a class="link" href="#">Manage</a></div>
+            <div class="pad"><ul class="rowlist">
+              <li><span><b>Problem set 5</b><br><span class="meta num">Due Fri 4 Dec 23:59</span></span><span class="tag">Open</span></li>
+              <li><span><b>Problem set 4</b><br><span class="meta num">Was due Wed 25 Nov 23:59. Drafting Reviews</span></span><span class="tag">Past due</span></li>
+              <li><span><b>Lab report draft</b><br><span class="meta num">Was due Mon 16 Nov 23:59</span></span><span class="tag todo">Ready to share</span>
+                <span class="prog num"><div class="meter paper" style="--n:8" aria-hidden="true"><i></i><i></i><i></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i></div><span>3 of 8 checked</span></span></li>
+              <li><span><b>Problem set 3</b><br><span class="meta num">Shared Thu 12 Nov</span></span><span class="stamp done"><svg class="i"><use href="#i-tick"/></svg>Reviews shared</span></li>
+            </ul></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 Live Session -->
+  <section aria-labelledby="cap2">
+    <p class="caption" id="cap2">2. Live Session <span>Lecturer’s laptop; the header is the departure board</span><button class="btn replay" type="button" id="replay">Replay the live motion</button></p>
+    <div class="rack" id="liverack">
+      <header class="departures on-ink">
+        <p class="ro clock num" aria-label="Time now 16:14">16:14</p>
+        <div><span class="stamp live">Live</span><b>Statistics for Psychology</b><span class="when num">Today 16:00, until 17:30</span></div>
+        <div class="projector">
+          <p><span class="lamp pulse">Projector connected</span><span>On screen: QR code and count</span></p>
+          <button class="btn inv">Take off screen</button>
+        </div>
+      </header>
+      <div class="split live">
+        <section>
+          <div class="plate"><h2>Attendance</h2></div>
+          <div class="body">
+            <p class="status">Check-in open, QR on the projector</p>
+            <div class="ro count">
+              <p class="n num">24<small>of 31 present</small></p>
+              <div class="meter fill" style="--n:31" aria-hidden="true"><i style="--i:0"></i><i style="--i:1"></i><i style="--i:2"></i><i style="--i:3"></i><i style="--i:4"></i><i style="--i:5"></i><i style="--i:6"></i><i style="--i:7"></i><i style="--i:8"></i><i style="--i:9"></i><i style="--i:10"></i><i style="--i:11"></i><i style="--i:12"></i><i style="--i:13"></i><i style="--i:14"></i><i style="--i:15"></i><i style="--i:16"></i><i style="--i:17"></i><i style="--i:18"></i><i style="--i:19"></i><i style="--i:20"></i><i style="--i:21"></i><i style="--i:22"></i><i style="--i:23"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i></div>
+            </div>
+            <div class="actions" style="justify-content:flex-start; margin-block-start:auto"><button class="btn primary big">Close check-in</button></div>
+          </div>
+        </section>
+        <section>
+          <div class="plate"><h2>Comments</h2></div>
+          <div class="body">
+            <div class="chips" role="group" aria-label="Show Comments from">
+              <button class="chip" aria-pressed="true"><span class="l">This Session</span><span class="c" aria-label="3 Comments">3</span></button>
+              <button class="chip" aria-pressed="false"><span class="l">All Topics</span><span class="c" aria-label="18 Comments">18</span></button>
+            </div>
+            <ul class="cm ruled">
+              <li class="new"><p class="who">Anonymous <span class="num">16:12</span></p><p class="say">Is a paired test still right if a few people missed the second measure?</p></li>
+              <li><p class="who">Sami Haddad <span class="num">16:08</span></p><p class="say">Can’t see the bottom of the slide from the back row.</p></li>
+              <li><p class="who">Ava Lindqvist <span class="num">16:03</span></p><p class="say">Will today’s worked example be in the summary?</p></li>
+            </ul>
+          </div>
+        </section>
+        <section>
+          <div class="plate"><h2>Poll</h2><span class="meta num">24 votes</span></div>
+          <div class="body">
+            <p class="status off">Closed at 16:13. Only you see the totals.</p>
+            <p class="q">Which test fits a before-and-after design?</p>
+            <ul class="bars">
+              <li><span class="l">Paired t-test</span><b class="v num circ">14</b><span class="tr"><i style="width:58.3%;--n:14"></i></span></li>
+              <li><span class="l">Independent t-test</span><b class="v num">5</b><span class="tr"><i style="width:20.8%;--n:5"></i></span></li>
+              <li><span class="l">Chi-square</span><b class="v num">2</b><span class="tr"><i style="width:8.3%;--n:2"></i></span></li>
+              <li><span class="l">Not sure</span><b class="v num">3</b><span class="tr"><i style="width:12.5%;--n:3"></i></span></li>
+            </ul>
+            <div class="actions" style="margin-block-start:auto"><button class="btn">Reopen</button><button class="btn">Restart</button><button class="btn primary">Share results</button></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 Dialogs -->
+  <section aria-labelledby="cap3">
+    <p class="caption" id="cap3">3. Dialogs <span>confirm delete; New Session with the date picker open inside the dialog</span></p>
+    <div class="pair">
+      <div class="scrim">
+        <div class="dialog danger-d" role="alertdialog" aria-labelledby="d1" aria-describedby="d1b">
+          <div class="plate stop"><h3 id="d1">Delete Tue 1 Dec 09:00?</h3></div>
+          <div class="pad">
+            <p id="d1b">Students won’t see this Session in their timetable any more. This can’t be undone.</p>
+            <div class="actions"><button class="btn">Cancel</button><button class="btn danger">Delete Session</button></div>
+          </div>
+        </div>
+      </div>
+      <div class="scrim">
+        <div class="dialog wide" role="dialog" aria-labelledby="d2">
+          <div class="plate"><h3 id="d2">New Session</h3></div>
+          <div class="pad newform">
+            <div class="field"><span id="dl">Date</span><button class="input datebtn" aria-labelledby="dl dv" aria-expanded="true" aria-controls="cal1" aria-haspopup="dialog"><span class="num" id="dv">Mon 30 Nov 2026</span><svg class="i"><use href="#i-cal"/></svg></button></div>
+            <div class="pop" id="cal1" role="dialog" aria-label="Choose a date">
+              <div class="ph"><button class="icon-btn" aria-label="October 2026"><svg class="i flip"><use href="#i-prev"/></svg></button><b>November 2026</b><button class="icon-btn" aria-label="December 2026"><svg class="i flip"><use href="#i-next"/></svg></button></div>
+              <div class="cal" role="grid">
+                <span class="wd">Mo</span><span class="wd">Tu</span><span class="wd">We</span><span class="wd">Th</span><span class="wd">Fr</span><span class="wd">Sa</span><span class="wd">Su</span>
+                <button class="out">26</button><button class="out">27</button><button class="out">28</button><button class="out">29</button><button class="out">30</button><button class="out">31</button><button>1</button>
+                <button>2</button><button>3</button><button>4</button><button>5</button><button>6</button><button>7</button><button>8</button>
+                <button>9</button><button>10</button><button>11</button><button>12</button><button>13</button><button>14</button><button>15</button>
+                <button>16</button><button>17</button><button>18</button><button>19</button><button>20</button><button>21</button><button>22</button>
+                <button>23</button><button>24</button><button>25</button><button class="is-today" aria-label="26 November, today">26</button><button>27</button><button>28</button><button>29</button>
+                <button class="sel" aria-pressed="true" aria-label="30 November, chosen">30</button><button class="out">1</button><button class="out">2</button><button class="out">3</button><button class="out">4</button><button class="out">5</button><button class="out">6</button>
+              </div>
+              <p class="legend"><span><i style="background:var(--mark)"></i>Today</span><span><i style="background:var(--ink)"></i>Chosen</span></p>
+            </div>
+            <div class="times">
+              <label class="field">Starts<input class="input" inputmode="numeric" value="16:00" aria-describedby="h24"></label>
+              <label class="field">Ends<input class="input" inputmode="numeric" value="17:30" aria-describedby="h24"></label>
+            </div>
+            <p class="hint" id="h24">Times are 24-hour.</p>
+            <div class="actions"><button class="btn">Cancel</button><button class="btn primary">Create Session</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4 Phones -->
+  <section aria-labelledby="cap4">
+    <p class="caption" id="cap4">4. Student phone <span>390px, English (left to right) and Hebrew (right to left, same markup and CSS)</span></p>
+    <div class="phones">
+      <div class="phone">
+        <div class="plate"><b>Statistics for Psychology</b><span>Lena</span></div>
+        <div class="ro okro">
+          <p class="lamp">You’re checked in</p>
+          <p class="tm num">16:04</p>
+          <dl><dt>Session</dt><dd class="num">Today 16:00</dd><dt>Name</dt><dd>Lena Ortiz</dd></dl>
+        </div>
+        <div class="pad"><p>You can close this page. Your attendance is saved to your name on the Roster.</p><a class="link" href="#">Send the Lecturer a Comment</a></div>
+      </div>
+      <div class="phone">
+        <div class="plate"><b>Statistics for Psychology</b><span>Lena</span></div>
+        <p class="status num">Poll open until 16:20</p>
+        <form class="pad" onsubmit="return false">
+          <p class="q">Which test fits a before-and-after design?</p>
+          <div><label class="choice"><input type="radio" name="vote-en" checked> Paired t-test</label><label class="choice"><input type="radio" name="vote-en"> Independent t-test</label><label class="choice"><input type="radio" name="vote-en"> Chi-square</label><label class="choice"><input type="radio" name="vote-en"> Not sure</label></div>
+          <button class="btn primary big">Send vote</button>
+          <p class="hint">You can change your Vote until the Poll closes.</p>
+        </form>
+      </div>
+    </div>
+    <div class="phones" dir="rtl" lang="he" style="margin-block-start:32px">
+      <div class="phone">
+        <div class="plate"><b>סטטיסטיקה לפסיכולוגיה</b><span>לנה</span></div>
+        <div class="ro okro">
+          <p class="lamp">הנוכחות שלך נרשמה</p>
+          <p class="tm num">16:04</p>
+          <dl><dt>מפגש</dt><dd class="num">היום 16:00</dd><dt>שם</dt><dd>לנה אורטיס</dd></dl>
+        </div>
+        <div class="pad"><p>אפשר לסגור את הדף. הנוכחות נשמרה על שמך ברשימת הסטודנטים.</p><a class="link" href="#">שליחת הערה למרצה</a></div>
+      </div>
+      <div class="phone">
+        <div class="plate"><b>סטטיסטיקה לפסיכולוגיה</b><span>לנה</span></div>
+        <p class="status num">הסקר פתוח עד 16:20</p>
+        <form class="pad" onsubmit="return false">
+          <p class="q">איזה מבחן מתאים למערך של לפני ואחרי?</p>
+          <div><label class="choice"><input type="radio" name="vote-he" checked> מבחן t למדגמים מזווגים</label><label class="choice"><input type="radio" name="vote-he"> מבחן t למדגמים בלתי תלויים</label><label class="choice"><input type="radio" name="vote-he"> חי בריבוע</label><label class="choice"><input type="radio" name="vote-he"> לא בטוח/ה</label></div>
+          <button class="btn primary big">שליחת ההצבעה</button>
+          <p class="hint">אפשר לשנות את ההצבעה עד שהסקר ייסגר.</p>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 Projector -->
+  <section aria-labelledby="cap5">
+    <p class="caption" id="cap5">5. Projector <span>16:9; ink on white; readout digits white, which survive a washed-out projector better than pink</span></p>
+    <div class="proj-row">
+      <div class="proj"><div class="p1">
+        <div class="qrbox"><svg class="qr" viewBox="-2 -2 33 33" role="img" aria-label="QR code for Check-in" shape-rendering="crispEdges"><rect x="-2" y="-2" width="33" height="33" fill="#fff"/><g fill="#14246B"><rect x="0" y="0" width="7" height="7"/><rect x="1" y="1" width="5" height="5" fill="#fff"/><rect x="2" y="2" width="3" height="3"/><rect x="22" y="0" width="7" height="7"/><rect x="23" y="1" width="5" height="5" fill="#fff"/><rect x="24" y="2" width="3" height="3"/><rect x="0" y="22" width="7" height="7"/><rect x="1" y="23" width="5" height="5" fill="#fff"/><rect x="2" y="24" width="3" height="3"/><rect x="8" y="0" width="1.02" height="1.02"/><rect x="10" y="0" width="1.02" height="1.02"/><rect x="11" y="0" width="1.02" height="1.02"/><rect x="14" y="0" width="1.02" height="1.02"/><rect x="8" y="1" width="1.02" height="1.02"/><rect x="9" y="1" width="1.02" height="1.02"/><rect x="12" y="1" width="1.02" height="1.02"/><rect x="14" y="1" width="1.02" height="1.02"/><rect x="17" y="1" width="1.02" height="1.02"/><rect x="12" y="2" width="1.02" height="1.02"/><rect x="13" y="2" width="1.02" height="1.02"/><rect x="15" y="2" width="1.02" height="1.02"/><rect x="16" y="2" width="1.02" height="1.02"/><rect x="17" y="2" width="1.02" height="1.02"/><rect x="18" y="2" width="1.02" height="1.02"/><rect x="19" y="2" width="1.02" height="1.02"/><rect x="11" y="3" width="1.02" height="1.02"/><rect x="12" y="3" width="1.02" height="1.02"/><rect x="15" y="3" width="1.02" height="1.02"/><rect x="16" y="3" width="1.02" height="1.02"/><rect x="18" y="3" width="1.02" height="1.02"/><rect x="19" y="3" width="1.02" height="1.02"/><rect x="20" y="3" width="1.02" height="1.02"/><rect x="11" y="4" width="1.02" height="1.02"/><rect x="12" y="4" width="1.02" height="1.02"/><rect x="13" y="4" width="1.02" height="1.02"/><rect x="14" y="4" width="1.02" height="1.02"/><rect x="15" y="4" width="1.02" height="1.02"/><rect x="16" y="4" width="1.02" height="1.02"/><rect x="19" y="4" width="1.02" height="1.02"/><rect x="8" y="5" width="1.02" height="1.02"/><rect x="16" y="5" width="1.02" height="1.02"/><rect x="18" y="5" width="1.02" height="1.02"/><rect x="20" y="5" width="1.02" height="1.02"/><rect x="8" y="6" width="1.02" height="1.02"/><rect x="9" y="6" width="1.02" height="1.02"/><rect x="12" y="6" width="1.02" height="1.02"/><rect x="14" y="6" width="1.02" height="1.02"/><rect x="15" y="6" width="1.02" height="1.02"/><rect x="16" y="6" width="1.02" height="1.02"/><rect x="17" y="6" width="1.02" height="1.02"/><rect x="19" y="6" width="1.02" height="1.02"/><rect x="8" y="7" width="1.02" height="1.02"/><rect x="9" y="7" width="1.02" height="1.02"/><rect x="11" y="7" width="1.02" height="1.02"/><rect x="18" y="7" width="1.02" height="1.02"/><rect x="19" y="7" width="1.02" height="1.02"/><rect x="20" y="7" width="1.02" height="1.02"/><rect x="0" y="8" width="1.02" height="1.02"/><rect x="1" y="8" width="1.02" height="1.02"/><rect x="3" y="8" width="1.02" height="1.02"/><rect x="7" y="8" width="1.02" height="1.02"/><rect x="9" y="8" width="1.02" height="1.02"/><rect x="10" y="8" width="1.02" height="1.02"/><rect x="12" y="8" width="1.02" height="1.02"/><rect x="14" y="8" width="1.02" height="1.02"/><rect x="18" y="8" width="1.02" height="1.02"/><rect x="20" y="8" width="1.02" height="1.02"/><rect x="24" y="8" width="1.02" height="1.02"/><rect x="25" y="8" width="1.02" height="1.02"/><rect x="26" y="8" width="1.02" height="1.02"/><rect x="28" y="8" width="1.02" height="1.02"/><rect x="4" y="9" width="1.02" height="1.02"/><rect x="5" y="9" width="1.02" height="1.02"/><rect x="7" y="9" width="1.02" height="1.02"/><rect x="10" y="9" width="1.02" height="1.02"/><rect x="16" y="9" width="1.02" height="1.02"/><rect x="17" y="9" width="1.02" height="1.02"/><rect x="20" y="9" width="1.02" height="1.02"/><rect x="21" y="9" width="1.02" height="1.02"/><rect x="22" y="9" width="1.02" height="1.02"/><rect x="25" y="9" width="1.02" height="1.02"/><rect x="28" y="9" width="1.02" height="1.02"/><rect x="1" y="10" width="1.02" height="1.02"/><rect x="2" y="10" width="1.02" height="1.02"/><rect x="3" y="10" width="1.02" height="1.02"/><rect x="9" y="10" width="1.02" height="1.02"/><rect x="11" y="10" width="1.02" height="1.02"/><rect x="17" y="10" width="1.02" height="1.02"/><rect x="18" y="10" width="1.02" height="1.02"/><rect x="19" y="10" width="1.02" height="1.02"/><rect x="25" y="10" width="1.02" height="1.02"/><rect x="27" y="10" width="1.02" height="1.02"/><rect x="28" y="10" width="1.02" height="1.02"/><rect x="1" y="11" width="1.02" height="1.02"/><rect x="3" y="11" width="1.02" height="1.02"/><rect x="4" y="11" width="1.02" height="1.02"/><rect x="6" y="11" width="1.02" height="1.02"/><rect x="7" y="11" width="1.02" height="1.02"/><rect x="14" y="11" width="1.02" height="1.02"/><rect x="19" y="11" width="1.02" height="1.02"/><rect x="20" y="11" width="1.02" height="1.02"/><rect x="21" y="11" width="1.02" height="1.02"/><rect x="22" y="11" width="1.02" height="1.02"/><rect x="23" y="11" width="1.02" height="1.02"/><rect x="24" y="11" width="1.02" height="1.02"/><rect x="27" y="11" width="1.02" height="1.02"/><rect x="28" y="11" width="1.02" height="1.02"/><rect x="0" y="12" width="1.02" height="1.02"/><rect x="2" y="12" width="1.02" height="1.02"/><rect x="3" y="12" width="1.02" height="1.02"/><rect x="5" y="12" width="1.02" height="1.02"/><rect x="8" y="12" width="1.02" height="1.02"/><rect x="9" y="12" width="1.02" height="1.02"/><rect x="10" y="12" width="1.02" height="1.02"/><rect x="11" y="12" width="1.02" height="1.02"/><rect x="14" y="12" width="1.02" height="1.02"/><rect x="17" y="12" width="1.02" height="1.02"/><rect x="18" y="12" width="1.02" height="1.02"/><rect x="20" y="12" width="1.02" height="1.02"/><rect x="21" y="12" width="1.02" height="1.02"/><rect x="22" y="12" width="1.02" height="1.02"/><rect x="27" y="12" width="1.02" height="1.02"/><rect x="28" y="12" width="1.02" height="1.02"/><rect x="0" y="13" width="1.02" height="1.02"/><rect x="1" y="13" width="1.02" height="1.02"/><rect x="2" y="13" width="1.02" height="1.02"/><rect x="3" y="13" width="1.02" height="1.02"/><rect x="4" y="13" width="1.02" height="1.02"/><rect x="5" y="13" width="1.02" height="1.02"/><rect x="9" y="13" width="1.02" height="1.02"/><rect x="15" y="13" width="1.02" height="1.02"/><rect x="16" y="13" width="1.02" height="1.02"/><rect x="27" y="13" width="1.02" height="1.02"/><rect x="2" y="14" width="1.02" height="1.02"/><rect x="3" y="14" width="1.02" height="1.02"/><rect x="4" y="14" width="1.02" height="1.02"/><rect x="10" y="14" width="1.02" height="1.02"/><rect x="11" y="14" width="1.02" height="1.02"/><rect x="13" y="14" width="1.02" height="1.02"/><rect x="19" y="14" width="1.02" height="1.02"/><rect x="23" y="14" width="1.02" height="1.02"/><rect x="25" y="14" width="1.02" height="1.02"/><rect x="26" y="14" width="1.02" height="1.02"/><rect x="27" y="14" width="1.02" height="1.02"/><rect x="0" y="15" width="1.02" height="1.02"/><rect x="3" y="15" width="1.02" height="1.02"/><rect x="6" y="15" width="1.02" height="1.02"/><rect x="7" y="15" width="1.02" height="1.02"/><rect x="9" y="15" width="1.02" height="1.02"/><rect x="10" y="15" width="1.02" height="1.02"/><rect x="11" y="15" width="1.02" height="1.02"/><rect x="12" y="15" width="1.02" height="1.02"/><rect x="15" y="15" width="1.02" height="1.02"/><rect x="16" y="15" width="1.02" height="1.02"/><rect x="19" y="15" width="1.02" height="1.02"/><rect x="20" y="15" width="1.02" height="1.02"/><rect x="22" y="15" width="1.02" height="1.02"/><rect x="26" y="15" width="1.02" height="1.02"/><rect x="27" y="15" width="1.02" height="1.02"/><rect x="7" y="16" width="1.02" height="1.02"/><rect x="8" y="16" width="1.02" height="1.02"/><rect x="10" y="16" width="1.02" height="1.02"/><rect x="12" y="16" width="1.02" height="1.02"/><rect x="13" y="16" width="1.02" height="1.02"/><rect x="17" y="16" width="1.02" height="1.02"/><rect x="19" y="16" width="1.02" height="1.02"/><rect x="21" y="16" width="1.02" height="1.02"/><rect x="25" y="16" width="1.02" height="1.02"/><rect x="0" y="17" width="1.02" height="1.02"/><rect x="6" y="17" width="1.02" height="1.02"/><rect x="8" y="17" width="1.02" height="1.02"/><rect x="9" y="17" width="1.02" height="1.02"/><rect x="12" y="17" width="1.02" height="1.02"/><rect x="13" y="17" width="1.02" height="1.02"/><rect x="14" y="17" width="1.02" height="1.02"/><rect x="18" y="17" width="1.02" height="1.02"/><rect x="19" y="17" width="1.02" height="1.02"/><rect x="20" y="17" width="1.02" height="1.02"/><rect x="21" y="17" width="1.02" height="1.02"/><rect x="23" y="17" width="1.02" height="1.02"/><rect x="24" y="17" width="1.02" height="1.02"/><rect x="26" y="17" width="1.02" height="1.02"/><rect x="27" y="17" width="1.02" height="1.02"/><rect x="28" y="17" width="1.02" height="1.02"/><rect x="0" y="18" width="1.02" height="1.02"/><rect x="2" y="18" width="1.02" height="1.02"/><rect x="7" y="18" width="1.02" height="1.02"/><rect x="15" y="18" width="1.02" height="1.02"/><rect x="16" y="18" width="1.02" height="1.02"/><rect x="19" y="18" width="1.02" height="1.02"/><rect x="21" y="18" width="1.02" height="1.02"/><rect x="23" y="18" width="1.02" height="1.02"/><rect x="24" y="18" width="1.02" height="1.02"/><rect x="25" y="18" width="1.02" height="1.02"/><rect x="26" y="18" width="1.02" height="1.02"/><rect x="27" y="18" width="1.02" height="1.02"/><rect x="28" y="18" width="1.02" height="1.02"/><rect x="1" y="19" width="1.02" height="1.02"/><rect x="2" y="19" width="1.02" height="1.02"/><rect x="3" y="19" width="1.02" height="1.02"/><rect x="6" y="19" width="1.02" height="1.02"/><rect x="8" y="19" width="1.02" height="1.02"/><rect x="9" y="19" width="1.02" height="1.02"/><rect x="12" y="19" width="1.02" height="1.02"/><rect x="14" y="19" width="1.02" height="1.02"/><rect x="16" y="19" width="1.02" height="1.02"/><rect x="17" y="19" width="1.02" height="1.02"/><rect x="18" y="19" width="1.02" height="1.02"/><rect x="21" y="19" width="1.02" height="1.02"/><rect x="24" y="19" width="1.02" height="1.02"/><rect x="25" y="19" width="1.02" height="1.02"/><rect x="26" y="19" width="1.02" height="1.02"/><rect x="27" y="19" width="1.02" height="1.02"/><rect x="9" y="20" width="1.02" height="1.02"/><rect x="11" y="20" width="1.02" height="1.02"/><rect x="13" y="20" width="1.02" height="1.02"/><rect x="17" y="20" width="1.02" height="1.02"/><rect x="20" y="20" width="1.02" height="1.02"/><rect x="21" y="20" width="1.02" height="1.02"/><rect x="22" y="20" width="1.02" height="1.02"/><rect x="23" y="20" width="1.02" height="1.02"/><rect x="9" y="21" width="1.02" height="1.02"/><rect x="11" y="21" width="1.02" height="1.02"/><rect x="12" y="21" width="1.02" height="1.02"/><rect x="16" y="21" width="1.02" height="1.02"/><rect x="18" y="21" width="1.02" height="1.02"/><rect x="21" y="21" width="1.02" height="1.02"/><rect x="22" y="21" width="1.02" height="1.02"/><rect x="27" y="21" width="1.02" height="1.02"/><rect x="11" y="22" width="1.02" height="1.02"/><rect x="12" y="22" width="1.02" height="1.02"/><rect x="13" y="22" width="1.02" height="1.02"/><rect x="14" y="22" width="1.02" height="1.02"/><rect x="18" y="22" width="1.02" height="1.02"/><rect x="19" y="22" width="1.02" height="1.02"/><rect x="20" y="22" width="1.02" height="1.02"/><rect x="21" y="22" width="1.02" height="1.02"/><rect x="22" y="22" width="1.02" height="1.02"/><rect x="23" y="22" width="1.02" height="1.02"/><rect x="25" y="22" width="1.02" height="1.02"/><rect x="26" y="22" width="1.02" height="1.02"/><rect x="28" y="22" width="1.02" height="1.02"/><rect x="8" y="23" width="1.02" height="1.02"/><rect x="9" y="23" width="1.02" height="1.02"/><rect x="11" y="23" width="1.02" height="1.02"/><rect x="12" y="23" width="1.02" height="1.02"/><rect x="13" y="23" width="1.02" height="1.02"/><rect x="14" y="23" width="1.02" height="1.02"/><rect x="15" y="23" width="1.02" height="1.02"/><rect x="16" y="23" width="1.02" height="1.02"/><rect x="24" y="23" width="1.02" height="1.02"/><rect x="9" y="24" width="1.02" height="1.02"/><rect x="11" y="24" width="1.02" height="1.02"/><rect x="12" y="24" width="1.02" height="1.02"/><rect x="13" y="24" width="1.02" height="1.02"/><rect x="18" y="24" width="1.02" height="1.02"/><rect x="21" y="24" width="1.02" height="1.02"/><rect x="26" y="24" width="1.02" height="1.02"/><rect x="27" y="24" width="1.02" height="1.02"/><rect x="12" y="25" width="1.02" height="1.02"/><rect x="18" y="25" width="1.02" height="1.02"/><rect x="21" y="25" width="1.02" height="1.02"/><rect x="22" y="25" width="1.02" height="1.02"/><rect x="26" y="25" width="1.02" height="1.02"/><rect x="10" y="26" width="1.02" height="1.02"/><rect x="11" y="26" width="1.02" height="1.02"/><rect x="12" y="26" width="1.02" height="1.02"/><rect x="13" y="26" width="1.02" height="1.02"/><rect x="14" y="26" width="1.02" height="1.02"/><rect x="18" y="26" width="1.02" height="1.02"/><rect x="19" y="26" width="1.02" height="1.02"/><rect x="21" y="26" width="1.02" height="1.02"/><rect x="22" y="26" width="1.02" height="1.02"/><rect x="23" y="26" width="1.02" height="1.02"/><rect x="24" y="26" width="1.02" height="1.02"/><rect x="25" y="26" width="1.02" height="1.02"/><rect x="26" y="26" width="1.02" height="1.02"/><rect x="9" y="27" width="1.02" height="1.02"/><rect x="13" y="27" width="1.02" height="1.02"/><rect x="17" y="27" width="1.02" height="1.02"/><rect x="19" y="27" width="1.02" height="1.02"/><rect x="20" y="27" width="1.02" height="1.02"/><rect x="21" y="27" width="1.02" height="1.02"/><rect x="23" y="27" width="1.02" height="1.02"/><rect x="24" y="27" width="1.02" height="1.02"/><rect x="26" y="27" width="1.02" height="1.02"/><rect x="27" y="27" width="1.02" height="1.02"/><rect x="28" y="27" width="1.02" height="1.02"/><rect x="9" y="28" width="1.02" height="1.02"/><rect x="12" y="28" width="1.02" height="1.02"/><rect x="17" y="28" width="1.02" height="1.02"/><rect x="18" y="28" width="1.02" height="1.02"/><rect x="19" y="28" width="1.02" height="1.02"/><rect x="22" y="28" width="1.02" height="1.02"/><rect x="27" y="28" width="1.02" height="1.02"/><rect x="28" y="28" width="1.02" height="1.02"/></g></svg></div>
+        <div class="side">
+          <h3 class="sign">Scan to check in</h3>
+          <p class="wl"><small>No camera? Type</small>cc.ofeq.dev/<br>amber-otter-lamp</p>
+          <div class="ro cnt"><b class="num">24</b><span>checked in</span><div class="meter" style="--n:31" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i><i class="o"></i></div></div>
+        </div>
+      </div></div>
+      <div class="proj"><div class="p2">
+        <div class="main">
+          <p class="st">Poll open, vote on your phone</p>
+          <h3>Which test fits a before-and-after design?</h3>
+          <ol class="opts"><li>Paired t-test</li><li>Independent t-test</li><li>Chi-square</li><li>Not sure</li></ol>
+        </div>
+        <div class="corner">
+          <div class="qrw"><svg class="qr" viewBox="-2 -2 33 33" role="img" aria-label="QR code for this Poll" shape-rendering="crispEdges"><rect x="-2" y="-2" width="33" height="33" fill="#fff"/><g fill="#14246B"><rect x="0" y="0" width="7" height="7"/><rect x="1" y="1" width="5" height="5" fill="#fff"/><rect x="2" y="2" width="3" height="3"/><rect x="22" y="0" width="7" height="7"/><rect x="23" y="1" width="5" height="5" fill="#fff"/><rect x="24" y="2" width="3" height="3"/><rect x="0" y="22" width="7" height="7"/><rect x="1" y="23" width="5" height="5" fill="#fff"/><rect x="2" y="24" width="3" height="3"/><rect x="8" y="0" width="1.02" height="1.02"/><rect x="10" y="0" width="1.02" height="1.02"/><rect x="11" y="0" width="1.02" height="1.02"/><rect x="14" y="0" width="1.02" height="1.02"/><rect x="8" y="1" width="1.02" height="1.02"/><rect x="9" y="1" width="1.02" height="1.02"/><rect x="12" y="1" width="1.02" height="1.02"/><rect x="14" y="1" width="1.02" height="1.02"/><rect x="17" y="1" width="1.02" height="1.02"/><rect x="12" y="2" width="1.02" height="1.02"/><rect x="13" y="2" width="1.02" height="1.02"/><rect x="15" y="2" width="1.02" height="1.02"/><rect x="16" y="2" width="1.02" height="1.02"/><rect x="17" y="2" width="1.02" height="1.02"/><rect x="18" y="2" width="1.02" height="1.02"/><rect x="19" y="2" width="1.02" height="1.02"/><rect x="11" y="3" width="1.02" height="1.02"/><rect x="12" y="3" width="1.02" height="1.02"/><rect x="15" y="3" width="1.02" height="1.02"/><rect x="16" y="3" width="1.02" height="1.02"/><rect x="18" y="3" width="1.02" height="1.02"/><rect x="19" y="3" width="1.02" height="1.02"/><rect x="20" y="3" width="1.02" height="1.02"/><rect x="11" y="4" width="1.02" height="1.02"/><rect x="12" y="4" width="1.02" height="1.02"/><rect x="13" y="4" width="1.02" height="1.02"/><rect x="14" y="4" width="1.02" height="1.02"/><rect x="15" y="4" width="1.02" height="1.02"/><rect x="16" y="4" width="1.02" height="1.02"/><rect x="19" y="4" width="1.02" height="1.02"/><rect x="8" y="5" width="1.02" height="1.02"/><rect x="16" y="5" width="1.02" height="1.02"/><rect x="18" y="5" width="1.02" height="1.02"/><rect x="20" y="5" width="1.02" height="1.02"/><rect x="8" y="6" width="1.02" height="1.02"/><rect x="9" y="6" width="1.02" height="1.02"/><rect x="12" y="6" width="1.02" height="1.02"/><rect x="14" y="6" width="1.02" height="1.02"/><rect x="15" y="6" width="1.02" height="1.02"/><rect x="16" y="6" width="1.02" height="1.02"/><rect x="17" y="6" width="1.02" height="1.02"/><rect x="19" y="6" width="1.02" height="1.02"/><rect x="8" y="7" width="1.02" height="1.02"/><rect x="9" y="7" width="1.02" height="1.02"/><rect x="11" y="7" width="1.02" height="1.02"/><rect x="18" y="7" width="1.02" height="1.02"/><rect x="19" y="7" width="1.02" height="1.02"/><rect x="20" y="7" width="1.02" height="1.02"/><rect x="0" y="8" width="1.02" height="1.02"/><rect x="1" y="8" width="1.02" height="1.02"/><rect x="3" y="8" width="1.02" height="1.02"/><rect x="7" y="8" width="1.02" height="1.02"/><rect x="9" y="8" width="1.02" height="1.02"/><rect x="10" y="8" width="1.02" height="1.02"/><rect x="12" y="8" width="1.02" height="1.02"/><rect x="14" y="8" width="1.02" height="1.02"/><rect x="18" y="8" width="1.02" height="1.02"/><rect x="20" y="8" width="1.02" height="1.02"/><rect x="24" y="8" width="1.02" height="1.02"/><rect x="25" y="8" width="1.02" height="1.02"/><rect x="26" y="8" width="1.02" height="1.02"/><rect x="28" y="8" width="1.02" height="1.02"/><rect x="4" y="9" width="1.02" height="1.02"/><rect x="5" y="9" width="1.02" height="1.02"/><rect x="7" y="9" width="1.02" height="1.02"/><rect x="10" y="9" width="1.02" height="1.02"/><rect x="16" y="9" width="1.02" height="1.02"/><rect x="17" y="9" width="1.02" height="1.02"/><rect x="20" y="9" width="1.02" height="1.02"/><rect x="21" y="9" width="1.02" height="1.02"/><rect x="22" y="9" width="1.02" height="1.02"/><rect x="25" y="9" width="1.02" height="1.02"/><rect x="28" y="9" width="1.02" height="1.02"/><rect x="1" y="10" width="1.02" height="1.02"/><rect x="2" y="10" width="1.02" height="1.02"/><rect x="3" y="10" width="1.02" height="1.02"/><rect x="9" y="10" width="1.02" height="1.02"/><rect x="11" y="10" width="1.02" height="1.02"/><rect x="17" y="10" width="1.02" height="1.02"/><rect x="18" y="10" width="1.02" height="1.02"/><rect x="19" y="10" width="1.02" height="1.02"/><rect x="25" y="10" width="1.02" height="1.02"/><rect x="27" y="10" width="1.02" height="1.02"/><rect x="28" y="10" width="1.02" height="1.02"/><rect x="1" y="11" width="1.02" height="1.02"/><rect x="3" y="11" width="1.02" height="1.02"/><rect x="4" y="11" width="1.02" height="1.02"/><rect x="6" y="11" width="1.02" height="1.02"/><rect x="7" y="11" width="1.02" height="1.02"/><rect x="14" y="11" width="1.02" height="1.02"/><rect x="19" y="11" width="1.02" height="1.02"/><rect x="20" y="11" width="1.02" height="1.02"/><rect x="21" y="11" width="1.02" height="1.02"/><rect x="22" y="11" width="1.02" height="1.02"/><rect x="23" y="11" width="1.02" height="1.02"/><rect x="24" y="11" width="1.02" height="1.02"/><rect x="27" y="11" width="1.02" height="1.02"/><rect x="28" y="11" width="1.02" height="1.02"/><rect x="0" y="12" width="1.02" height="1.02"/><rect x="2" y="12" width="1.02" height="1.02"/><rect x="3" y="12" width="1.02" height="1.02"/><rect x="5" y="12" width="1.02" height="1.02"/><rect x="8" y="12" width="1.02" height="1.02"/><rect x="9" y="12" width="1.02" height="1.02"/><rect x="10" y="12" width="1.02" height="1.02"/><rect x="11" y="12" width="1.02" height="1.02"/><rect x="14" y="12" width="1.02" height="1.02"/><rect x="17" y="12" width="1.02" height="1.02"/><rect x="18" y="12" width="1.02" height="1.02"/><rect x="20" y="12" width="1.02" height="1.02"/><rect x="21" y="12" width="1.02" height="1.02"/><rect x="22" y="12" width="1.02" height="1.02"/><rect x="27" y="12" width="1.02" height="1.02"/><rect x="28" y="12" width="1.02" height="1.02"/><rect x="0" y="13" width="1.02" height="1.02"/><rect x="1" y="13" width="1.02" height="1.02"/><rect x="2" y="13" width="1.02" height="1.02"/><rect x="3" y="13" width="1.02" height="1.02"/><rect x="4" y="13" width="1.02" height="1.02"/><rect x="5" y="13" width="1.02" height="1.02"/><rect x="9" y="13" width="1.02" height="1.02"/><rect x="15" y="13" width="1.02" height="1.02"/><rect x="16" y="13" width="1.02" height="1.02"/><rect x="27" y="13" width="1.02" height="1.02"/><rect x="2" y="14" width="1.02" height="1.02"/><rect x="3" y="14" width="1.02" height="1.02"/><rect x="4" y="14" width="1.02" height="1.02"/><rect x="10" y="14" width="1.02" height="1.02"/><rect x="11" y="14" width="1.02" height="1.02"/><rect x="13" y="14" width="1.02" height="1.02"/><rect x="19" y="14" width="1.02" height="1.02"/><rect x="23" y="14" width="1.02" height="1.02"/><rect x="25" y="14" width="1.02" height="1.02"/><rect x="26" y="14" width="1.02" height="1.02"/><rect x="27" y="14" width="1.02" height="1.02"/><rect x="0" y="15" width="1.02" height="1.02"/><rect x="3" y="15" width="1.02" height="1.02"/><rect x="6" y="15" width="1.02" height="1.02"/><rect x="7" y="15" width="1.02" height="1.02"/><rect x="9" y="15" width="1.02" height="1.02"/><rect x="10" y="15" width="1.02" height="1.02"/><rect x="11" y="15" width="1.02" height="1.02"/><rect x="12" y="15" width="1.02" height="1.02"/><rect x="15" y="15" width="1.02" height="1.02"/><rect x="16" y="15" width="1.02" height="1.02"/><rect x="19" y="15" width="1.02" height="1.02"/><rect x="20" y="15" width="1.02" height="1.02"/><rect x="22" y="15" width="1.02" height="1.02"/><rect x="26" y="15" width="1.02" height="1.02"/><rect x="27" y="15" width="1.02" height="1.02"/><rect x="7" y="16" width="1.02" height="1.02"/><rect x="8" y="16" width="1.02" height="1.02"/><rect x="10" y="16" width="1.02" height="1.02"/><rect x="12" y="16" width="1.02" height="1.02"/><rect x="13" y="16" width="1.02" height="1.02"/><rect x="17" y="16" width="1.02" height="1.02"/><rect x="19" y="16" width="1.02" height="1.02"/><rect x="21" y="16" width="1.02" height="1.02"/><rect x="25" y="16" width="1.02" height="1.02"/><rect x="0" y="17" width="1.02" height="1.02"/><rect x="6" y="17" width="1.02" height="1.02"/><rect x="8" y="17" width="1.02" height="1.02"/><rect x="9" y="17" width="1.02" height="1.02"/><rect x="12" y="17" width="1.02" height="1.02"/><rect x="13" y="17" width="1.02" height="1.02"/><rect x="14" y="17" width="1.02" height="1.02"/><rect x="18" y="17" width="1.02" height="1.02"/><rect x="19" y="17" width="1.02" height="1.02"/><rect x="20" y="17" width="1.02" height="1.02"/><rect x="21" y="17" width="1.02" height="1.02"/><rect x="23" y="17" width="1.02" height="1.02"/><rect x="24" y="17" width="1.02" height="1.02"/><rect x="26" y="17" width="1.02" height="1.02"/><rect x="27" y="17" width="1.02" height="1.02"/><rect x="28" y="17" width="1.02" height="1.02"/><rect x="0" y="18" width="1.02" height="1.02"/><rect x="2" y="18" width="1.02" height="1.02"/><rect x="7" y="18" width="1.02" height="1.02"/><rect x="15" y="18" width="1.02" height="1.02"/><rect x="16" y="18" width="1.02" height="1.02"/><rect x="19" y="18" width="1.02" height="1.02"/><rect x="21" y="18" width="1.02" height="1.02"/><rect x="23" y="18" width="1.02" height="1.02"/><rect x="24" y="18" width="1.02" height="1.02"/><rect x="25" y="18" width="1.02" height="1.02"/><rect x="26" y="18" width="1.02" height="1.02"/><rect x="27" y="18" width="1.02" height="1.02"/><rect x="28" y="18" width="1.02" height="1.02"/><rect x="1" y="19" width="1.02" height="1.02"/><rect x="2" y="19" width="1.02" height="1.02"/><rect x="3" y="19" width="1.02" height="1.02"/><rect x="6" y="19" width="1.02" height="1.02"/><rect x="8" y="19" width="1.02" height="1.02"/><rect x="9" y="19" width="1.02" height="1.02"/><rect x="12" y="19" width="1.02" height="1.02"/><rect x="14" y="19" width="1.02" height="1.02"/><rect x="16" y="19" width="1.02" height="1.02"/><rect x="17" y="19" width="1.02" height="1.02"/><rect x="18" y="19" width="1.02" height="1.02"/><rect x="21" y="19" width="1.02" height="1.02"/><rect x="24" y="19" width="1.02" height="1.02"/><rect x="25" y="19" width="1.02" height="1.02"/><rect x="26" y="19" width="1.02" height="1.02"/><rect x="27" y="19" width="1.02" height="1.02"/><rect x="9" y="20" width="1.02" height="1.02"/><rect x="11" y="20" width="1.02" height="1.02"/><rect x="13" y="20" width="1.02" height="1.02"/><rect x="17" y="20" width="1.02" height="1.02"/><rect x="20" y="20" width="1.02" height="1.02"/><rect x="21" y="20" width="1.02" height="1.02"/><rect x="22" y="20" width="1.02" height="1.02"/><rect x="23" y="20" width="1.02" height="1.02"/><rect x="9" y="21" width="1.02" height="1.02"/><rect x="11" y="21" width="1.02" height="1.02"/><rect x="12" y="21" width="1.02" height="1.02"/><rect x="16" y="21" width="1.02" height="1.02"/><rect x="18" y="21" width="1.02" height="1.02"/><rect x="21" y="21" width="1.02" height="1.02"/><rect x="22" y="21" width="1.02" height="1.02"/><rect x="27" y="21" width="1.02" height="1.02"/><rect x="11" y="22" width="1.02" height="1.02"/><rect x="12" y="22" width="1.02" height="1.02"/><rect x="13" y="22" width="1.02" height="1.02"/><rect x="14" y="22" width="1.02" height="1.02"/><rect x="18" y="22" width="1.02" height="1.02"/><rect x="19" y="22" width="1.02" height="1.02"/><rect x="20" y="22" width="1.02" height="1.02"/><rect x="21" y="22" width="1.02" height="1.02"/><rect x="22" y="22" width="1.02" height="1.02"/><rect x="23" y="22" width="1.02" height="1.02"/><rect x="25" y="22" width="1.02" height="1.02"/><rect x="26" y="22" width="1.02" height="1.02"/><rect x="28" y="22" width="1.02" height="1.02"/><rect x="8" y="23" width="1.02" height="1.02"/><rect x="9" y="23" width="1.02" height="1.02"/><rect x="11" y="23" width="1.02" height="1.02"/><rect x="12" y="23" width="1.02" height="1.02"/><rect x="13" y="23" width="1.02" height="1.02"/><rect x="14" y="23" width="1.02" height="1.02"/><rect x="15" y="23" width="1.02" height="1.02"/><rect x="16" y="23" width="1.02" height="1.02"/><rect x="24" y="23" width="1.02" height="1.02"/><rect x="9" y="24" width="1.02" height="1.02"/><rect x="11" y="24" width="1.02" height="1.02"/><rect x="12" y="24" width="1.02" height="1.02"/><rect x="13" y="24" width="1.02" height="1.02"/><rect x="18" y="24" width="1.02" height="1.02"/><rect x="21" y="24" width="1.02" height="1.02"/><rect x="26" y="24" width="1.02" height="1.02"/><rect x="27" y="24" width="1.02" height="1.02"/><rect x="12" y="25" width="1.02" height="1.02"/><rect x="18" y="25" width="1.02" height="1.02"/><rect x="21" y="25" width="1.02" height="1.02"/><rect x="22" y="25" width="1.02" height="1.02"/><rect x="26" y="25" width="1.02" height="1.02"/><rect x="10" y="26" width="1.02" height="1.02"/><rect x="11" y="26" width="1.02" height="1.02"/><rect x="12" y="26" width="1.02" height="1.02"/><rect x="13" y="26" width="1.02" height="1.02"/><rect x="14" y="26" width="1.02" height="1.02"/><rect x="18" y="26" width="1.02" height="1.02"/><rect x="19" y="26" width="1.02" height="1.02"/><rect x="21" y="26" width="1.02" height="1.02"/><rect x="22" y="26" width="1.02" height="1.02"/><rect x="23" y="26" width="1.02" height="1.02"/><rect x="24" y="26" width="1.02" height="1.02"/><rect x="25" y="26" width="1.02" height="1.02"/><rect x="26" y="26" width="1.02" height="1.02"/><rect x="9" y="27" width="1.02" height="1.02"/><rect x="13" y="27" width="1.02" height="1.02"/><rect x="17" y="27" width="1.02" height="1.02"/><rect x="19" y="27" width="1.02" height="1.02"/><rect x="20" y="27" width="1.02" height="1.02"/><rect x="21" y="27" width="1.02" height="1.02"/><rect x="23" y="27" width="1.02" height="1.02"/><rect x="24" y="27" width="1.02" height="1.02"/><rect x="26" y="27" width="1.02" height="1.02"/><rect x="27" y="27" width="1.02" height="1.02"/><rect x="28" y="27" width="1.02" height="1.02"/><rect x="9" y="28" width="1.02" height="1.02"/><rect x="12" y="28" width="1.02" height="1.02"/><rect x="17" y="28" width="1.02" height="1.02"/><rect x="18" y="28" width="1.02" height="1.02"/><rect x="19" y="28" width="1.02" height="1.02"/><rect x="22" y="28" width="1.02" height="1.02"/><rect x="27" y="28" width="1.02" height="1.02"/><rect x="28" y="28" width="1.02" height="1.02"/></g></svg></div>
+          <p class="wl">cc.ofeq.dev/<br>cedar-kite-plum</p>
+          <div class="ro cnt"><b class="num">18</b><span>voted</span></div>
+        </div>
+      </div></div>
+    </div>
+  </section>
+
+  <!-- 6 States -->
+  <section aria-labelledby="cap6">
+    <p class="caption" id="cap6">6. States <span>every state passes AA; focus is a 3px ring offset 3px; targets at least 44px</span></p>
+    <div class="states">
+      <div class="scroll"><table>
+        <thead><tr><th scope="col">Control</th><th scope="col">Default</th><th scope="col">Hover</th><th scope="col">Focus</th><th scope="col">Disabled</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Primary</th><td><button class="btn primary">Start Session</button></td><td><button class="btn primary is-hover">Start Session</button></td><td><button class="btn primary is-focus">Start Session</button></td><td><button class="btn primary" disabled>Start Session</button></td></tr>
+          <tr><th scope="row">Secondary</th><td><button class="btn">Cancel</button></td><td><button class="btn is-hover">Cancel</button></td><td><button class="btn is-focus">Cancel</button></td><td><button class="btn" disabled>Cancel</button></td></tr>
+          <tr><th scope="row">Destructive</th><td><button class="btn danger">Delete Session</button></td><td><button class="btn danger is-hover">Delete Session</button></td><td><button class="btn danger is-focus">Delete Session</button></td><td><button class="btn danger" disabled>Delete Session</button></td></tr>
+          <tr class="ink-row on-ink"><th scope="row" style="color:#fff">On ink</th><td><button class="btn inv">Take off screen</button></td><td><button class="btn inv is-hover">Take off screen</button></td><td><button class="btn inv is-focus">Take off screen</button></td><td><button class="btn inv" disabled>Take off screen</button></td></tr>
+          <tr><th scope="row">Icon</th><td><button class="icon-btn" aria-label="Edit"><svg class="i"><use href="#i-edit"/></svg></button> <button class="icon-btn del" aria-label="Delete"><svg class="i"><use href="#i-del"/></svg></button></td><td><button class="icon-btn is-hover" aria-label="Edit"><svg class="i"><use href="#i-edit"/></svg></button> <button class="icon-btn del is-hover" aria-label="Delete"><svg class="i"><use href="#i-del"/></svg></button></td><td><button class="icon-btn is-focus" aria-label="Edit"><svg class="i"><use href="#i-edit"/></svg></button></td><td><button class="icon-btn" disabled aria-label="Edit"><svg class="i"><use href="#i-edit"/></svg></button></td></tr>
+          <tr><th scope="row">Filter chip</th><td><button class="chip" aria-pressed="false"><span class="l">All Topics</span><span class="c">18</span></button></td><td><button class="chip is-hover" aria-pressed="false"><span class="l">All Topics</span><span class="c">18</span></button></td><td><button class="chip is-focus" aria-pressed="true"><span class="l">This Session</span><span class="c">3</span></button></td><td><span class="meta">Selected: ink fill</span></td></tr>
+          <tr><th scope="row">Hand marks</th><td><p class="status">Check-in open</p></td><td><span class="tag todo">Ready to share</span></td><td><span class="stamp done"><svg class="i"><use href="#i-tick"/></svg>Shared</span></td><td><p class="status off">Closed at 16:13</p></td></tr>
+        </tbody>
+      </table></div>
+      <div class="fieldstates">
+        <label class="field">Starts <small>Default</small><input class="input" value="16:00"></label>
+        <label class="field">Starts <small>Focus</small><input class="input is-focus" value="16:00"></label>
+        <label class="field">Starts <small>Error</small><input class="input err" value="25:00" aria-invalid="true" aria-describedby="e1"><span class="errmsg" id="e1"><svg class="i"><use href="#i-err"/></svg>Enter a time from 00:00 to 23:59, like 16:00.</span></label>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="cap7">
+    <p class="caption" id="cap7">Contrast <span>computed with the WCAG 2.2 relative-luminance formula by the build script; every colour pair on this page</span></p>
+    <div class="contrast-wrap"><table class="contrast"><thead><tr><th scope="col">Foreground</th><th scope="col">Background</th><th scope="col">Where</th><th scope="col">Ratio</th><th scope="col">Needs</th><th scope="col">Result</th></tr></thead><tbody><tr><td><span class="sw" style="background:#14246B"></span>#14246B</td><td><span class="sw" style="background:#FFFFFF"></span>#FFFFFF</td><td>Body text, headings, links, secondary buttons, input values</td><td class="num">14.05:1</td><td>4.5:1 text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#14246B"></span>#14246B</td><td><span class="sw" style="background:#DCE0EC"></span>#DCE0EC</td><td>Captions and the intro on the page background</td><td class="num">10.65:1</td><td>4.5:1 text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#4A5585"></span>#4A5585</td><td><span class="sw" style="background:#FFFFFF"></span>#FFFFFF</td><td>Soft text: meta, hints, times in Comments, days outside the month</td><td class="num">7.17:1</td><td>4.5:1 text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#4A5585"></span>#4A5585</td><td><span class="sw" style="background:#DCE0EC"></span>#DCE0EC</td><td>Soft caption text on the page background</td><td class="num">5.43:1</td><td>4.5:1 text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#14246B"></span>#14246B</td><td><span class="sw" style="background:#E6E9F4"></span>#E6E9F4</td><td>Hover fill, chosen Poll option, closed-Poll status, chip hover, open date field</td><td class="num">11.59:1</td><td>4.5:1 text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#14246B"></span>#14246B</td><td><span class="sw" style="background:#FF6FA8"></span>#FF6FA8</td><td>Highlighter swipe: Check-in open, Poll open, Next Session today, today in the calendar (text sits only on the solid core of the swipe)</td><td class="num">5.41:1</td><td>4.5:1 text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#14246B"></span>#14246B</td><td><span class="sw" style="background:#FFD84A"></span>#FFD84A</td><td>Marker-yellow swipe: Review before sharing, Ready to share (waiting on you)</td><td class="num">10.15:1</td><td>4.5:1 text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#14246B"></span>#14246B</td><td><span class="sw" style="background:#C7CEE6"></span>#C7CEE6</td><td>Where a descender meets a ruled line on Comments</td><td class="num">8.97:1</td><td>4.5:1 text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#14246B"></span>#14246B</td><td><span class="sw" style="background:#FFFFFF"></span>#FFFFFF</td><td>Shared stamps; the hand-drawn underline and the circle around the leading Poll result</td><td class="num">14.05:1</td><td>4.5:1 text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#FF6FA8"></span>#FF6FA8</td><td><span class="sw" style="background:#14246B"></span>#14246B</td><td>The Live stamp on the departure board</td><td class="num">5.41:1</td><td>4.5:1 text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#14246B"></span>#14246B</td><td><span class="sw" style="background:#FFE3EF"></span>#FFE3EF</td><td>Text in today’s Session row</td><td class="num">11.70:1</td><td>4.5:1 text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#FFFFFF"></span>#FFFFFF</td><td><span class="sw" style="background:#14246B"></span>#14246B</td><td>Sign plates, primary buttons, selected chip, departure board, white readout text</td><td class="num">14.05:1</td><td>4.5:1 text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#C9CFEA"></span>#C9CFEA</td><td><span class="sw" style="background:#14246B"></span>#14246B</td><td>Labels in readouts, meta on plates, the date on the departure board</td><td class="num">9.10:1</td><td>4.5:1 text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#FF6FA8"></span>#FF6FA8</td><td><span class="sw" style="background:#14246B"></span>#14246B</td><td>Readout digits: the clock, the count, the check-in time</td><td class="num">5.41:1</td><td>4.5:1 text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#FFFFFF"></span>#FFFFFF</td><td><span class="sw" style="background:#0B1650"></span>#0B1650</td><td>Primary button on hover</td><td class="num">16.87:1</td><td>4.5:1 text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#FFFFFF"></span>#FFFFFF</td><td><span class="sw" style="background:#B3121B"></span>#B3121B</td><td>Destructive button, the delete dialog’s plate</td><td class="num">6.96:1</td><td>4.5:1 text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#FFFFFF"></span>#FFFFFF</td><td><span class="sw" style="background:#8A0E15"></span>#8A0E15</td><td>Destructive button on hover</td><td class="num">9.75:1</td><td>4.5:1 text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#B3121B"></span>#B3121B</td><td><span class="sw" style="background:#FFFFFF"></span>#FFFFFF</td><td>Error message</td><td class="num">6.96:1</td><td>4.5:1 text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#B3121B"></span>#B3121B</td><td><span class="sw" style="background:#FCE6E7"></span>#FCE6E7</td><td>Delete icon on hover</td><td class="num">5.83:1</td><td>4.5:1 text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#14246B"></span>#14246B</td><td><span class="sw" style="background:#FCE6E7"></span>#FCE6E7</td><td>Input value in the error state</td><td class="num">11.79:1</td><td>4.5:1 text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#5A5F73"></span>#5A5F73</td><td><span class="sw" style="background:#E6E7EC"></span>#E6E7EC</td><td>Disabled button text (exempt, still passes)</td><td class="num">5.12:1</td><td>4.5:1 text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#14246B"></span>#14246B</td><td><span class="sw" style="background:#FFFFFF"></span>#FFFFFF</td><td>Button, input and chip borders; focus ring on paper</td><td class="num">14.05:1</td><td>3:1 non-text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#14246B"></span>#14246B</td><td><span class="sw" style="background:#DCE0EC"></span>#DCE0EC</td><td>Focus ring on the page background</td><td class="num">10.65:1</td><td>3:1 non-text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#14246B"></span>#14246B</td><td><span class="sw" style="background:#FFE3EF"></span>#FFE3EF</td><td>Focus ring and button edge in today’s row</td><td class="num">11.70:1</td><td>3:1 non-text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#14246B"></span>#14246B</td><td><span class="sw" style="background:#E6E9F4"></span>#E6E9F4</td><td>Chosen-option bar and radio on the tint</td><td class="num">11.59:1</td><td>3:1 non-text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#14246B"></span>#14246B</td><td><span class="sw" style="background:#FF6FA8"></span>#FF6FA8</td><td>Ink square in a status bar; ink edge under today in the calendar</td><td class="num">5.41:1</td><td>3:1 non-text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#FFFFFF"></span>#FFFFFF</td><td><span class="sw" style="background:#14246B"></span>#14246B</td><td>Focus ring and button border on ink; chip count divider</td><td class="num">14.05:1</td><td>3:1 non-text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#FF6FA8"></span>#FF6FA8</td><td><span class="sw" style="background:#14246B"></span>#14246B</td><td>Lit meter segment, projector lamp on ink, Live stamp border</td><td class="num">5.41:1</td><td>3:1 non-text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#14246B"></span>#14246B</td><td><span class="sw" style="background:#FFFFFF"></span>#FFFFFF</td><td>Shared stamp border, underline and circle strokes</td><td class="num">14.05:1</td><td>3:1 non-text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#8C97C8"></span>#8C97C8</td><td><span class="sw" style="background:#14246B"></span>#14246B</td><td>Unlit meter segment outline</td><td class="num">4.94:1</td><td>3:1 non-text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#B3121B"></span>#B3121B</td><td><span class="sw" style="background:#FCE6E7"></span>#FCE6E7</td><td>Error input border</td><td class="num">5.83:1</td><td>3:1 non-text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#B3121B"></span>#B3121B</td><td><span class="sw" style="background:#FFFFFF"></span>#FFFFFF</td><td>Delete dialog frame, delete icon border on hover</td><td class="num">6.96:1</td><td>3:1 non-text</td><td>Pass</td></tr><tr><td><span class="sw" style="background:#FF6FA8"></span>#FF6FA8</td><td><span class="sw" style="background:#FFFFFF"></span>#FFFFFF</td><td>Not used: why pink is never text, or the only edge of anything, on white</td><td class="num">2.60:1</td><td>4.5:1 / 3:1</td><td>Not used</td></tr><tr><td><span class="sw" style="background:#FFD84A"></span>#FFD84A</td><td><span class="sw" style="background:#FFFFFF"></span>#FFFFFF</td><td>Not used: why yellow is never text, a border or the only cue; the words always say it</td><td class="num">1.38:1</td><td>None</td><td>Not used</td></tr><tr><td><span class="sw" style="background:#C7CEE6"></span>#C7CEE6</td><td><span class="sw" style="background:#FFFFFF"></span>#FFFFFF</td><td>Ruled lines: decorative, exempt; never under a glyph’s body</td><td class="num">1.57:1</td><td>None</td><td>Not used</td></tr></tbody></table></div>
+  </section>
+</main>
+<script>
+/* Presentation only: restart the live animations (swipes, meter, arriving Comment, lamp). */
+document.getElementById('replay').addEventListener('click', () => {
+  const r = document.getElementById('liverack');
+  r.querySelectorAll('*').forEach(el => { el.style.animation = 'none'; });
+  void r.offsetWidth;
+  r.querySelectorAll('*').forEach(el => { el.style.animation = ''; });
+});
+</script>
+</body>
+</html>
