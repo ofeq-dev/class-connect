@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { api, ok } from "../api";
 import { useLiveEvents } from "../live";
+import { SignedInAs } from "./SignedInAs";
 
 export function CoursesPage() {
   useLiveEvents("/api/lecturer/events");
@@ -36,6 +37,7 @@ export function CoursesPage() {
     <div className="page">
       <header className="top">
         <span className="title">Class Connect</span>
+        <SignedInAs />
         <button className="link" onClick={() => signOut.mutate()}>
           Sign out
         </button>

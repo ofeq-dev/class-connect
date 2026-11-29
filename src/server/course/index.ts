@@ -10,6 +10,8 @@ import { course, lecturer, rosterEntry, session } from "./schema";
 export interface Lecturer {
   id: number;
   name: string;
+  /** The Lecturer ID: shown beside their name and asked for at sign-in. Null only before the first start sets it. */
+  idNumber: string | null;
 }
 
 export interface Course {
@@ -82,6 +84,9 @@ export type Projection =
 export interface CourseModule {
   /** The one Lecturer (real accounts are v2). Creates the row on first start. */
   ensureLecturer(name: string): Lecturer;
+  readLecturer(lecturerId: number): Lecturer;
+  /** Sets the Lecturer ID: shown beside the Lecturer's name, and asked for at sign-in. */
+  setLecturerIdNumber(lecturerId: number, idNumber: string): Lecturer;
 
   createCourse(lecturerId: number, name: string): Course;
   listCourses(lecturerId: number): Course[];
@@ -143,6 +148,7 @@ export interface CourseDeps {
 }
 
 const MAX_NAME = 100;
+const MAX_ID_NUMBER = 30;
 const LANGUAGE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -250,9 +256,26 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
         if (existing.name !== name) {
           db.update(lecturer).set({ name }).where(eq(lecturer.id, existing.id)).run();
         }
-        return { id: existing.id, name };
+        return { ...existing, name };
       }
       return db.insert(lecturer).values({ name }).returning().get();
+    },
+
+    readLecturer(lecturerId) {
+      const row = db.select().from(lecturer).where(eq(lecturer.id, lecturerId)).get();
+      if (!row) throw new NotFoundError("Lecturer");
+      return row;
+    },
+
+    setLecturerIdNumber(lecturerId, raw) {
+      const idNumber = raw.trim();
+      if (!idNumber) throw new DomainError("lecturer.id-number-required", "The Lecturer needs a Lecturer ID.");
+      if (idNumber.length > MAX_ID_NUMBER) {
+        throw new DomainError("lecturer.id-number-too-long", `Keep the Lecturer ID under ${MAX_ID_NUMBER} characters.`);
+      }
+      const row = db.update(lecturer).set({ idNumber }).where(eq(lecturer.id, lecturerId)).returning().get();
+      if (!row) throw new NotFoundError("Lecturer");
+      return row;
     },
 
     createCourse(lecturerId, rawName) {

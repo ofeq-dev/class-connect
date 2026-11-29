@@ -40,6 +40,7 @@ const course = createCourseModule({
   timeZone: config.timeZone,
 });
 const lecturer = course.ensureLecturer(config.lecturerName);
+course.setLecturerIdNumber(lecturer.id, config.lecturerIdNumber);
 const attendance = createAttendanceModule({
   db: database.db,
   clock: systemClock,
