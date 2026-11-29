@@ -83,6 +83,7 @@
 .flow p { color: var(--muted); }
 .flow form { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
 .flow .grow { flex: 1; }
+.flow .lecturer-link { align-self: flex-start; color: var(--muted); font-size: 15px; font-weight: 700; }
 .st .lbl { font-size: 14px; font-weight: 700; }
 .st .id-input {
   width: 100%;
@@ -220,10 +221,6 @@
 .switch-row { display: flex; gap: 12px; align-items: center; justify-content: space-between; }
 .switch-row span { display: flex; flex-direction: column; }
 .switch-row small { color: var(--muted); font-size: 14px; }
-.switch { flex: none; width: 50px; height: 30px; border-radius: 999px; border: 0; background: var(--line); position: relative; }
-.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--card); box-shadow: 0 1px 3px rgb(0 0 0 / 0.3); transition: left 0.15s ease; }
-.switch[aria-checked="true"] { background: var(--ink); }
-.switch[aria-checked="true"]::after { left: 23px; }
 .st .link { border: 0; background: none; padding: 0; color: var(--ink); font-weight: 700; text-decoration: underline; font: inherit; }
 .cms { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .cms .cm { background: var(--card); border: 1.5px solid var(--line); border-radius: 4px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
@@ -239,7 +236,6 @@
 .st-chip.st-addressed { background: var(--hl-comment); color: #20272e; }
 .st .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 84px; animation: cc-toast var(--t) var(--ease); z-index: 30; width: min(496px, calc(100vw - 24px)); background: var(--ink); color: var(--surface); border-radius: 8px; padding: 11px 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 15px; }
 .st .toast .link { color: var(--surface); }
-@media (prefers-reduced-motion: reduce) { .switch::after { transition: none; } }
 
 /* Polls */
 .st-poll { background: var(--card); border: 1.5px solid var(--line); border-radius: 4px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }

@@ -72,7 +72,7 @@ export function ReleasePanel({ courseId, data }: { courseId: string; data: Assig
         <h2><span className="hl">Help</span></h2>
         <span className="muted small num">
           Released <Time at={data.releasedAt} format="instant" /> ·{" "}
-          {data.matchedAt ? `matched $<Time at={data.matchedAt} format="instant" />` : `matching $<Time at={data.matchDeadline!} format="instant" />`}
+          {data.matchedAt ? <>matched <Time at={data.matchedAt} format="instant" /></> : <>matching <Time at={data.matchDeadline!} format="instant" /></>}
         </span>
       </div>
       {!data.matchedAt && (

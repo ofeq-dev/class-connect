@@ -9,6 +9,7 @@ import { createJobs, createNextEventTimer, type NextEventTimer } from "../jobs";
 import { createScriptedGateway } from "../llm";
 import { createHomeworkModule } from "../homework";
 import { createSummariesModule } from "../summaries";
+import { createWordLinksModule } from "../word-links";
 import { hashPassword } from "../lecturer-auth";
 import { FakeClock } from "./fake-clock";
 import { FakeTimers } from "./fake-timers";
@@ -16,6 +17,7 @@ import { MemoryFileStore } from "./memory-file-store";
 import { RecordingEvents } from "./recording-events";
 
 export const TEST_PASSWORD = "correct horse battery staple";
+export const TEST_ID_NUMBER = "100000001";
 export const TEST_COOKIE_SECRET = "test-cookie-secret-test-cookie-secret";
 const passwordHash = hashPassword(TEST_PASSWORD);
 
@@ -36,7 +38,7 @@ export function makeTestApp(options: TestAppOptions = {}) {
   let timer: NextEventTimer | null = null;
   const scheduleChanged = () => timer?.recompute();
   const course = createCourseModule({ db: database.db, clock, events, timeZone: DEFAULT_TIME_ZONE });
-  const lecturer = course.ensureLecturer("Test Lecturer");
+  const lecturer = course.setLecturerIdNumber(course.ensureLecturer("Test Lecturer").id, TEST_ID_NUMBER);
   const attendance = createAttendanceModule({
     db: database.db,
     clock,
@@ -62,6 +64,7 @@ export function makeTestApp(options: TestAppOptions = {}) {
   const files = new MemoryFileStore();
   const summaries = createSummariesModule({ db: database.db, clock, course, llm, jobs, files, events });
   const homework = createHomeworkModule({ db: database.db, clock, course, llm, files, events, jobs });
+  const wordLinks = createWordLinksModule({ db: database.db, course });
 
   const app = createApp({
     course,
@@ -69,6 +72,7 @@ export function makeTestApp(options: TestAppOptions = {}) {
     feedback,
     summaries,
     homework,
+    wordLinks,
     llm,
     events,
     lecturer: { id: lecturer.id, passwordHash },
@@ -79,7 +83,7 @@ export function makeTestApp(options: TestAppOptions = {}) {
 
   return {
     app,
-    modules: { course, attendance, feedback, summaries, homework },
+    modules: { course, attendance, feedback, summaries, homework, wordLinks },
     fakes: { clock, events, llm, files, timers },
     jobs,
     timer,

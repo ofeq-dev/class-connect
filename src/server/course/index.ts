@@ -10,6 +10,8 @@ import { course, lecturer, rosterEntry, session } from "./schema";
 export interface Lecturer {
   id: number;
   name: string;
+  /** The Lecturer ID: shown beside their name and asked for at sign-in. Null only before the first start sets it. */
+  idNumber: string | null;
 }
 
 export interface Course {
@@ -48,9 +50,9 @@ export interface Session {
   start: string;
   end: string;
   qrCode: string;
-  /** What the Projector window shows while this is the Course's projected Session; null until set. */
+  /** What the Projector window shows under any Poll while this is the Course's projected Session; null until set. */
   projectorMode: ProjectorMode | null;
-  /** The Poll on screen in Poll mode, else null. */
+  /** The Poll shown on top of projectorMode, else null. */
   projectedPollId: number | null;
 }
 
@@ -60,14 +62,20 @@ export interface SessionInput {
   end: string;
 }
 
-/** "qr" shows the QR code, Session and checked-in count; "poll" one Poll (projectedPollId); "blank" nothing. */
-export const PROJECTOR_MODES = ["qr", "poll", "blank"] as const;
+/**
+ * "qr" shows the QR code, Session and checked-in count; "blank" nothing. A projected Poll sits on top:
+ * full screen over Blank, with a small QR and count in the corner over QR.
+ */
+export const PROJECTOR_MODES = ["qr", "blank"] as const;
 export type ProjectorMode = (typeof PROJECTOR_MODES)[number];
 
 export interface SessionChanges extends Partial<SessionInput> {
   projectorMode?: ProjectorMode;
-  /** Required with Poll mode. Course stores it; checking the Poll is the caller's (Feedback owns Polls). */
-  projectedPollId?: number;
+  /**
+   * A Poll to show on top (null takes it off). Showing one switches the mode to Blank unless a mode
+   * is given too. Course stores the id; checking the Poll is the caller's (Feedback owns Polls).
+   */
+  projectedPollId?: number | null;
 }
 
 /**
@@ -75,13 +83,15 @@ export interface SessionChanges extends Partial<SessionInput> {
  * in that mode; Blank (with no Session) when none has been set.
  */
 export type Projection =
-  | { mode: "qr"; session: Session }
-  | { mode: "poll"; session: Session; pollId: number }
-  | { mode: "blank"; session: Session | null };
+  | { mode: ProjectorMode; session: Session; pollId: number | null }
+  | { mode: "blank"; session: null; pollId: null };
 
 export interface CourseModule {
   /** The one Lecturer (real accounts are v2). Creates the row on first start. */
   ensureLecturer(name: string): Lecturer;
+  readLecturer(lecturerId: number): Lecturer;
+  /** Sets the Lecturer ID: shown beside the Lecturer's name, and asked for at sign-in. */
+  setLecturerIdNumber(lecturerId: number, idNumber: string): Lecturer;
 
   createCourse(lecturerId: number, name: string): Course;
   listCourses(lecturerId: number): Course[];
@@ -115,6 +125,13 @@ export interface CourseModule {
   whoIs(deviceToken: string | undefined, courseId?: number): Viewer | null;
   /** Releases a Claim at once. Never touches attendance. */
   resetClaim(courseId: number, rosterEntryId: number): RosterEntry;
+  /** Corrects a Student's name and/or student ID; their Claim and everything recorded stay. */
+  updateRosterEntry(courseId: number, rosterEntryId: number, changes: { studentId?: string; name?: string }): RosterEntry;
+  /**
+   * Removes the Roster entry and its Claim. The other modules delete what they recorded
+   * against it first (`deleteStudentData`), as the Lecturer's delete route does.
+   */
+  deleteRosterEntry(courseId: number, rosterEntryId: number): void;
 
   createSession(courseId: number, input: SessionInput): Session;
   /** By id, or by the code in its QR link. */
@@ -143,6 +160,7 @@ export interface CourseDeps {
 }
 
 const MAX_NAME = 100;
+const MAX_ID_NUMBER = 30;
 const LANGUAGE = /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -162,6 +180,18 @@ function languages(raw: string[]): string[] {
   if (bad) throw new DomainError("course.bad-language", `"${bad}" isn't a language code like ar or ru.`);
   if (codes.length > 10) throw new DomainError("course.too-many-languages", "Choose at most 10 languages.");
   return codes;
+}
+
+function rosterStudentId(raw: string): string {
+  const studentId = raw.trim();
+  if (!studentId) throw new DomainError("roster.student-id-required", "Enter the student ID.");
+  return studentId;
+}
+
+function rosterName(raw: string): string {
+  const name = raw.trim().replace(/\s+/g, " ");
+  if (!name) throw new DomainError("roster.name-required", "Enter the Student's name.");
+  return name;
 }
 
 /** Only this hash of a device token is ever stored (ADR 0002). */
@@ -203,7 +233,8 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
     start: row.start,
     end: row.end,
     qrCode: row.qrCode,
-    projectorMode: row.projectorMode,
+    // "poll" is the old Poll mode, which only ever showed the Poll over nothing.
+    projectorMode: row.projectorMode === "poll" ? "blank" : row.projectorMode,
     projectedPollId: row.projectedPollId,
   });
 
@@ -212,7 +243,7 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
     events.publish(courseId, "lecturer", { type: "roster.changed", id: courseId });
   const sessionChanged = (s: { id: number; courseId: number }) =>
     events.publish(s.courseId, "all", { type: "session.changed", id: s.id });
-  /** The Projector window hears only this (and the count); the Lecturer hears it for the console thumbnail. */
+  /** The Projector window hears only this (and the count); the Lecturer hears it for the console's projector control. */
   const projectorChanged = (courseId: number) => {
     events.publish(courseId, "projector", { type: "projector.changed", id: courseId });
     events.publish(courseId, "lecturer", { type: "projector.changed", id: courseId });
@@ -235,6 +266,15 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
       .where(and(eq(rosterEntry.courseId, courseId), eq(rosterEntry.studentId, studentId)))
       .get();
   }
+  function ownEntryRow(courseId: number, rosterEntryId: number) {
+    const row = db
+      .select()
+      .from(rosterEntry)
+      .where(and(eq(rosterEntry.id, rosterEntryId), eq(rosterEntry.courseId, courseId)))
+      .get();
+    if (!row) throw new NotFoundError("Roster entry");
+    return row;
+  }
   const newSecret = () => randomBytes(16).toString("base64url");
   function newQrCode(): string {
     for (;;) {
@@ -250,9 +290,26 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
         if (existing.name !== name) {
           db.update(lecturer).set({ name }).where(eq(lecturer.id, existing.id)).run();
         }
-        return { id: existing.id, name };
+        return { ...existing, name };
       }
       return db.insert(lecturer).values({ name }).returning().get();
+    },
+
+    readLecturer(lecturerId) {
+      const row = db.select().from(lecturer).where(eq(lecturer.id, lecturerId)).get();
+      if (!row) throw new NotFoundError("Lecturer");
+      return row;
+    },
+
+    setLecturerIdNumber(lecturerId, raw) {
+      const idNumber = raw.trim();
+      if (!idNumber) throw new DomainError("lecturer.id-number-required", "The Lecturer needs a Lecturer ID.");
+      if (idNumber.length > MAX_ID_NUMBER) {
+        throw new DomainError("lecturer.id-number-too-long", `Keep the Lecturer ID under ${MAX_ID_NUMBER} characters.`);
+      }
+      const row = db.update(lecturer).set({ idNumber }).where(eq(lecturer.id, lecturerId)).returning().get();
+      if (!row) throw new NotFoundError("Lecturer");
+      return row;
     },
 
     createCourse(lecturerId, rawName) {
@@ -342,10 +399,8 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
 
     addRosterEntry(courseId, rawStudentId, rawName) {
       courseRow(courseId);
-      const studentId = rawStudentId.trim();
-      const name = rawName.trim().replace(/\s+/g, " ");
-      if (!studentId) throw new DomainError("roster.student-id-required", "Enter the student ID.");
-      if (!name) throw new DomainError("roster.name-required", "Enter the Student's name.");
+      const studentId = rosterStudentId(rawStudentId);
+      const name = rosterName(rawName);
       if (entryRow(courseId, studentId)) {
         throw new DomainError("roster.duplicate", `Student ID ${studentId} is already on the Roster.`);
       }
@@ -427,6 +482,30 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
       return toEntry(row);
     },
 
+    updateRosterEntry(courseId, rosterEntryId, changes) {
+      const current = ownEntryRow(courseId, rosterEntryId);
+      const set: Partial<typeof rosterEntry.$inferInsert> = {};
+      if (changes.name !== undefined) set.name = rosterName(changes.name);
+      if (changes.studentId !== undefined) {
+        const studentId = rosterStudentId(changes.studentId);
+        const holder = entryRow(courseId, studentId);
+        if (holder && holder.id !== current.id) {
+          throw new DomainError("roster.duplicate", `Student ID ${studentId} is already on the Roster.`);
+        }
+        set.studentId = studentId;
+      }
+      if (!Object.keys(set).length) return toEntry(current);
+      const row = db.update(rosterEntry).set(set).where(eq(rosterEntry.id, current.id)).returning().get()!;
+      rosterChanged(courseId);
+      return toEntry(row);
+    },
+
+    deleteRosterEntry(courseId, rosterEntryId) {
+      const current = ownEntryRow(courseId, rosterEntryId);
+      db.delete(rosterEntry).where(eq(rosterEntry.id, current.id)).run();
+      rosterChanged(courseId);
+    },
+
     createSession(courseId, input) {
       courseRow(courseId);
       const row = db
@@ -451,24 +530,25 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
       const current = sessionRow(sessionId);
       const { projectorMode } = changes;
       if (projectorMode !== undefined && !(PROJECTOR_MODES as readonly string[]).includes(projectorMode)) {
-        throw new DomainError("session.bad-projector-mode", "Choose QR + count, Poll or Blank.");
+        throw new DomainError("session.bad-projector-mode", "Choose QR + count or Blank.");
       }
-      if (projectorMode === "poll" && changes.projectedPollId === undefined) {
-        throw new DomainError("session.poll-required", "Choose the Poll to show.");
-      }
+      const { projectedPollId } = changes;
+      const projectorTouched = projectorMode !== undefined || projectedPollId !== undefined;
       const retimed = changes.date !== undefined || changes.start !== undefined || changes.end !== undefined;
       const set: Partial<typeof session.$inferInsert> = sessionTimes({
         date: changes.date ?? current.date,
         start: changes.start ?? current.start,
         end: changes.end ?? current.end,
       });
-      if (projectorMode !== undefined) {
-        const projectedPollId = projectorMode === "poll" ? changes.projectedPollId : null;
-        Object.assign(set, { projectorMode, projectedPollId, projectorSetAt: clock.now() });
+      if (projectorTouched) {
+        const showing = typeof projectedPollId === "number";
+        const mode = projectorMode ?? (showing ? "blank" : (toSession(current).projectorMode ?? "blank"));
+        Object.assign(set, { projectorMode: mode, projectorSetAt: clock.now() });
+        if (projectedPollId !== undefined) set.projectedPollId = projectedPollId;
       }
       const row = db.update(session).set(set).where(eq(session.id, sessionId)).returning().get()!;
-      if (retimed || projectorMode === undefined) sessionChanged(row);
-      if (projectorMode !== undefined) projectorChanged(row.courseId);
+      if (retimed || !projectorTouched) sessionChanged(row);
+      if (projectorTouched) projectorChanged(row.courseId);
       return toSession(row);
     },
 
@@ -520,13 +600,9 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
         .orderBy(desc(session.projectorSetAt), desc(session.id))
         .limit(1)
         .get();
-      if (!row) return { mode: "blank", session: null };
+      if (!row) return { mode: "blank", session: null, pollId: null };
       const projected = toSession(row);
-      if (row.projectorMode === "qr") return { mode: "qr", session: projected };
-      if (row.projectorMode === "poll" && row.projectedPollId !== null) {
-        return { mode: "poll", session: projected, pollId: row.projectedPollId };
-      }
-      return { mode: "blank", session: projected };
+      return { mode: projected.projectorMode ?? "blank", session: projected, pollId: projected.projectedPollId };
     },
 
     today() {

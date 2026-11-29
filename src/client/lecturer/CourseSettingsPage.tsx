@@ -4,19 +4,27 @@ import { Link, useParams } from "react-router";
 import { api, ok } from "../api";
 import { useCourse, useCourseLive } from "./queries";
 
+/** The translation languages offered for Session summaries. */
+const LANGUAGES = [
+  { code: "en", name: "English" },
+  { code: "he", name: "Hebrew · עברית" },
+  { code: "ar", name: "Arabic · العربية" },
+  { code: "ru", name: "Russian · Русский" },
+] as const;
+
 export function CourseSettingsPage() {
   const { courseId = "" } = useParams();
   useCourseLive(courseId);
   const course = useCourse(courseId);
   const client = useQueryClient();
   const [name, setName] = useState("");
-  const [languages, setLanguages] = useState("");
+  const [languages, setLanguages] = useState<string[]>([]);
   const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     if (!course.data) return;
     setName(course.data.name);
-    setLanguages(course.data.translationLanguages.join(", "));
+    setLanguages(course.data.translationLanguages);
   }, [course.data]);
 
   const save = useMutation({
@@ -24,7 +32,7 @@ export function CourseSettingsPage() {
       ok(
         await api.api.lecturer.courses[":courseId"].$patch({
           param: { courseId },
-          json: { name, translationLanguages: languages.split(/[\s,]+/).filter(Boolean) },
+          json: { name, translationLanguages: languages },
         }),
       ),
     onSuccess: () => {
@@ -52,11 +60,25 @@ export function CourseSettingsPage() {
           <span>Course name</span>
           <input type="text" required value={name} onChange={(e) => setName(e.target.value)} />
         </label>
-        <label className="field">
-          <span>Translation languages for Session summaries</span>
-          <input type="text" placeholder="e.g. ar, ru" value={languages} onChange={(e) => setLanguages(e.target.value)} />
-        </label>
-        <p className="notice">Language codes, separated by commas. Each published Session summary is translated into these.</p>
+        <fieldset className="field">
+          <legend>Translation languages for Session summaries</legend>
+          {/* Any other code set earlier stays listed, so it can be unticked. */}
+          {[...LANGUAGES, ...languages.filter((c) => !LANGUAGES.some((l) => l.code === c)).map((code) => ({ code, name: code }))].map(
+            (l) => (
+              <label key={l.code} className="row">
+                <input
+                  type="checkbox"
+                  checked={languages.includes(l.code)}
+                  onChange={(e) =>
+                    setLanguages(e.target.checked ? [...languages, l.code] : languages.filter((c) => c !== l.code))
+                  }
+                />
+                <span dir="auto">{l.name}</span>
+              </label>
+            ),
+          )}
+        </fieldset>
+        <p className="notice">Each published Session summary is translated into the languages ticked here.</p>
         {save.error && <p className="error">{save.error.message}</p>}
         <div className="row">
           <button className="btn" type="submit" disabled={save.isPending}>Save</button>

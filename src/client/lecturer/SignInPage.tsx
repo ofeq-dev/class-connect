@@ -4,9 +4,10 @@ import { api, ok } from "../api";
 
 export function SignInPage() {
   const client = useQueryClient();
+  const [idNumber, setIdNumber] = useState("");
   const [password, setPassword] = useState("");
   const signIn = useMutation({
-    mutationFn: async () => ok(await api.api.lecturer.session.$post({ json: { password } })),
+    mutationFn: async () => ok(await api.api.lecturer.session.$post({ json: { idNumber, password } })),
     onSuccess: () => client.invalidateQueries({ queryKey: ["lecturer", "me"] }),
   });
 
@@ -24,11 +25,21 @@ export function SignInPage() {
           </h2>
         </div>
         <label className="field">
-          <span>Lecturer password</span>
+          <span>Lecturer ID</span>
+          <input
+            type="text"
+            inputMode="numeric"
+            autoComplete="username"
+            autoFocus
+            value={idNumber}
+            onChange={(e) => setIdNumber(e.target.value)}
+          />
+        </label>
+        <label className="field">
+          <span>Password</span>
           <input
             type="password"
             autoComplete="current-password"
-            autoFocus
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
@@ -38,6 +49,7 @@ export function SignInPage() {
           <button className="btn" type="submit" disabled={!password || signIn.isPending}>
             Sign in
           </button>
+          <a className="link" href="/">Back</a>
         </div>
       </form>
     </main>

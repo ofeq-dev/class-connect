@@ -1,10 +1,11 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { contentHash } from "../files";
 import { aCourse, anAssignmentWithCriteria, aRoster, aSession, makeTestApp, type TestApp } from "../testing";
 import {
   DEMO_COURSE_NAME,
+  DEMO_COURSE_NAMES,
   deleteDemoCourses,
   FIXTURES_DIR,
   loadRehearsalFixtures,
@@ -15,6 +16,9 @@ import {
 
 let t: TestApp;
 let seeded: SeedResult;
+
+// Each test seeds three Courses at least once, some twice; under a full parallel run that can pass 5 s.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 // The demo is on Thursday 2026-12-03, 10:00–11:30; the seed runs early that morning.
 const OPTIONS = { date: "2026-12-03", start: "10:00", end: "11:30" };
@@ -43,12 +47,32 @@ describe("seed:demo on a fresh database", () => {
     expect(roster.every((e) => !e.claimed)).toBe(true);
   });
 
-  it("makes four past weekly Sessions with attendance, and the demo Session", () => {
+  it("seeds the main demo Course and two more, all translating into en, he, ar and ru", () => {
+    const courses = t.modules.course.listCourses(t.lecturer.id);
+    expect(courses.map((c) => c.name).sort()).toEqual([...DEMO_COURSE_NAMES].sort());
+    expect(courses.find((c) => c.id === seeded.courseId)?.name).toBe(DEMO_COURSE_NAME);
+    for (const c of courses) expect(c.translationLanguages).toEqual(["en", "he", "ar", "ru"]);
+  });
+
+  it("gives every demo Course a Roster and a Session today", () => {
+    for (const c of t.modules.course.listCourses(t.lecturer.id)) {
+      expect(t.modules.course.listRoster(c.id).length).toBeGreaterThan(0);
+      expect(t.modules.course.listSessions(c.id).some((s) => s.date === OPTIONS.date)).toBe(true);
+    }
+  });
+
+  it("makes four past weekly Sessions with attendance, two Sessions today, and two upcoming", () => {
     const sessions = t.modules.course.listSessions(seeded.courseId);
-    expect(sessions.map((s) => s.date)).toEqual(["2026-11-05", "2026-11-12", "2026-11-19", "2026-11-26", "2026-12-03"]);
+    expect(sessions.map((s) => s.date)).toEqual([
+      "2026-11-05", "2026-11-12", "2026-11-19", "2026-11-26", "2026-12-03", "2026-12-03", "2026-12-10", "2026-12-17",
+    ]);
+    // Today's tiles, by start time: the demo Session, then the lab after it.
+    const today = sessions.filter((s) => s.date === OPTIONS.date);
+    expect(today.map((s) => [s.start, s.end])).toEqual([["10:00", "11:30"], ["12:00", "13:30"]]);
+    expect(today[0]!.id).toBe(seeded.demoSessionId);
     const sheet = t.modules.attendance.sheet(seeded.courseId);
-    // Sessions held so far: the four past ones and today's.
-    expect(sheet.sessions).toHaveLength(5);
+    // Sessions held so far: the four past ones and today's two.
+    expect(sheet.sessions).toHaveLength(6);
     expect(new Set(sheet.students.flatMap((s) => s.marks))).toEqual(new Set(["present", "manual", "absent"]));
     const recorded = sessions.slice(0, 4).flatMap((s) => t.modules.attendance.checkIns(s.id).map((r) => r.state));
     // Pending check-ins never approved read as Absent once the window closed.
@@ -77,6 +101,7 @@ describe("seed:demo on a fresh database", () => {
     const lastSession = t.modules.course.listSessions(seeded.courseId)[3]!;
     const past = t.modules.feedback.sessionPolls(lastSession.id).find((p) => p.status === "closed");
     expect(past?.votes).toBeGreaterThan(0);
+    expect(past?.shared).toBe(true);
   });
 
   it("publishes last Session's summary with its translations, and leaves the clip un-generated", () => {
@@ -85,6 +110,8 @@ describe("seed:demo on a fresh database", () => {
     expect(last.state).toBe("published");
     expect(last.versions[0]!.markdown).toContain("`01:15:00` Worked example: Borrow a book");
     expect(last.translations.map((x) => [x.language, x.state])).toEqual([
+      ["en", "done"],
+      ["he", "done"],
       ["ar", "done"],
       ["ru", "done"],
     ]);
@@ -132,25 +159,51 @@ describe("seed:demo on a fresh database", () => {
   });
 });
 
+describe("The Lecturer ID", () => {
+  it("is left as configured, and printed to sign in with", async () => {
+    t.modules.course.setLecturerIdNumber(t.lecturer.id, "987654321");
+    const again = await seed({ replace: true });
+    expect(t.modules.course.readLecturer(t.lecturer.id).idNumber).toBe("987654321");
+    expect(again.report).toContain("Lecturer ID 987654321");
+  });
+});
+
 describe("Seeding again", () => {
-  const demoCourses = () => t.modules.course.listCourses(t.lecturer.id).filter((c) => c.name.startsWith(DEMO_COURSE_NAME));
+  const demoCourses = () =>
+    t.modules.course.listCourses(t.lecturer.id).filter((c) => DEMO_COURSE_NAMES.some((name) => c.name.startsWith(name)));
+  const names = () => demoCourses().map((c) => c.name).sort();
   const fixtureHash = (...parts: string[]) => contentHash(readFileSync(path.join(FIXTURES_DIR, ...parts)));
 
   it("is refused while a demo Course exists, unless --replace is given", async () => {
     await expect(seed()).rejects.toThrow(/--replace/);
-    expect(demoCourses()).toHaveLength(1);
+    expect(demoCourses()).toHaveLength(DEMO_COURSE_NAMES.length);
   });
 
-  it("with --replace twice leaves exactly one demo Course", async () => {
+  it("is refused while any one of the demo Courses exists", async () => {
+    const main = demoCourses().find((c) => c.name === DEMO_COURSE_NAME)!;
+    await deleteDemoCourses({ modules: t.modules, lecturerId: t.lecturer.id });
+    t.modules.course.createCourse(t.lecturer.id, DEMO_COURSE_NAMES.find((n) => n !== main.name)!);
+    await expect(seed()).rejects.toThrow(/--replace/);
+  });
+
+  it("with --replace twice leaves exactly the seeded Courses, once each", async () => {
     await seed({ replace: true });
     const last = await seed({ replace: true });
-    expect(demoCourses().map((c) => c.id)).toEqual([last.courseId]);
+    expect(names()).toEqual([...DEMO_COURSE_NAMES].sort());
+    expect(demoCourses().map((c) => c.id)).toContain(last.courseId);
   });
 
   it("with --replace also deletes a demo Course an earlier seed set aside", async () => {
     t.modules.course.createCourse(t.lecturer.id, `${DEMO_COURSE_NAME} (replaced 2026-11-20T08:00)`);
-    const again = await seed({ replace: true });
-    expect(demoCourses().map((c) => c.id)).toEqual([again.courseId]);
+    t.modules.course.createCourse(t.lecturer.id, `${DEMO_COURSE_NAMES[1]} (replaced 2026-11-20T08:00)`);
+    await seed({ replace: true });
+    expect(names()).toEqual([...DEMO_COURSE_NAMES].sort());
+  });
+
+  it("puts today's lab before an evening demo Session that leaves no room after it", async () => {
+    const evening = await seed({ replace: true, start: "21:00", end: "23:00" });
+    const today = t.modules.course.listSessions(evening.courseId).filter((s) => s.date === OPTIONS.date);
+    expect(today.map((s) => [s.start, s.end])).toEqual([["19:00", "20:30"], ["21:00", "23:00"]]);
   });
 
   it("with --replace frees the rehearsal phone to claim on the new demo Course", async () => {

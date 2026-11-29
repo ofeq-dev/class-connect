@@ -49,7 +49,7 @@ describe("The projector link", () => {
 describe("Projector mode", () => {
   it("is Blank for a Course none of whose Sessions has been projected", () => {
     aSession(t, courseId);
-    expect(course().projection(courseId)).toEqual({ mode: "blank", session: null });
+    expect(course().projection(courseId)).toEqual({ mode: "blank", session: null, pollId: null });
   });
 
   it("shows the Session whose mode was set most recently", () => {
@@ -58,7 +58,7 @@ describe("Projector mode", () => {
     course().updateSession(tuesday.id, { projectorMode: "qr" });
     t.fakes.clock.advance(1000);
     course().updateSession(monday.id, { projectorMode: "qr" });
-    expect(course().projection(courseId)).toEqual({ mode: "qr", session: { ...monday, projectorMode: "qr" } });
+    expect(course().projection(courseId)).toEqual({ mode: "qr", session: { ...monday, projectorMode: "qr" }, pollId: null });
 
     t.fakes.clock.advance(1000);
     course().updateSession(tuesday.id, { projectorMode: "blank" });
@@ -68,7 +68,7 @@ describe("Projector mode", () => {
   it("ignores another Course's Sessions", () => {
     const other = aSession(t, aCourse(t, "Algorithms").id);
     course().updateSession(other.id, { projectorMode: "qr" });
-    expect(course().projection(courseId)).toEqual({ mode: "blank", session: null });
+    expect(course().projection(courseId)).toEqual({ mode: "blank", session: null, pollId: null });
   });
 
   it("is stored on the Session and keeps its times", () => {
@@ -84,13 +84,21 @@ describe("Projector mode", () => {
     expect(() => course().updateSession(s.id, { projectorMode: "spotlight" as "qr" })).toThrow(DomainError);
   });
 
-  it("shows a Poll in Poll mode, which needs the Poll's id; another mode forgets it", () => {
+  it("shows a Poll on top of the mode: showing one switches to Blank, QR keeps it, null takes it off", () => {
     const s = aSession(t, courseId);
-    expect(() => course().updateSession(s.id, { projectorMode: "poll" })).toThrow(DomainError);
-    const projected = course().updateSession(s.id, { projectorMode: "poll", projectedPollId: 7 });
-    expect(projected).toMatchObject({ projectorMode: "poll", projectedPollId: 7 });
-    expect(course().projection(courseId)).toEqual({ mode: "poll", session: projected, pollId: 7 });
-    expect(course().updateSession(s.id, { projectorMode: "qr" }).projectedPollId).toBeNull();
+    course().updateSession(s.id, { projectorMode: "qr" });
+    const shown = course().updateSession(s.id, { projectedPollId: 7 });
+    expect(shown).toMatchObject({ projectorMode: "blank", projectedPollId: 7 });
+    expect(course().projection(courseId)).toEqual({ mode: "blank", session: shown, pollId: 7 });
+    expect(course().updateSession(s.id, { projectorMode: "qr" })).toMatchObject({ projectorMode: "qr", projectedPollId: 7 });
+    expect(course().projection(courseId)).toMatchObject({ mode: "qr", pollId: 7 });
+    expect(course().updateSession(s.id, { projectedPollId: null })).toMatchObject({ projectorMode: "qr", projectedPollId: null });
+    expect(course().projection(courseId)).toMatchObject({ mode: "qr", pollId: null });
+  });
+
+  it("refuses the old Poll mode", () => {
+    const s = aSession(t, courseId);
+    expect(() => course().updateSession(s.id, { projectorMode: "poll" as "qr" })).toThrow(DomainError);
   });
 
   it("publishes projector.changed to the Projector scope and the Lecturer, and nothing to Students", () => {
@@ -123,7 +131,7 @@ describe("Projector mode", () => {
       "projector",
       "projector.changed",
     ]);
-    expect(course().projection(courseId)).toEqual({ mode: "blank", session: null });
+    expect(course().projection(courseId)).toEqual({ mode: "blank", session: null, pollId: null });
   });
 });
 

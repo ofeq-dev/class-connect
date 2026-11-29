@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { DEFAULT_TIME_ZONE, localInstant } from "../clock";
 import type { RosterEntry, Session } from "../course";
 import { DomainError } from "../errors";
 import type { FeedbackModule, InboxItem, ReactionGroup } from ".";
@@ -34,6 +35,19 @@ describe("Topics", () => {
       ["session", "Session 1", session.id],
       ["general", "General", null],
     ]);
+  });
+
+  it("puts today's Session in progress first on a day with two, then the next one to start", () => {
+    // The beforeEach Session runs 10:00–11:30 on the Clock's day; a lab follows at 12:00.
+    const lab = aSession(t, courseId, { start: "12:00", end: "13:30" });
+    const first = (localTime: string) => {
+      t.fakes.clock.set(localInstant(t.modules.course.today(), localTime, DEFAULT_TIME_ZONE).toISOString());
+      return feedback().listTopics(courseId)[0]!.sessionId;
+    };
+    expect(first("09:00")).toBe(session.id);
+    expect(first("10:30")).toBe(session.id);
+    expect(first("12:15")).toBe(lab.id);
+    expect(first("20:00")).toBe(lab.id);
   });
 });
 
@@ -310,5 +324,30 @@ describe("The console's Comments column", () => {
       ["General", 0],
       ["Midterm", 1],
     ]);
+  });
+});
+
+describe("Deleting a Student's feedback", () => {
+  it("removes their Comments, anonymous ones too, and their Votes, and nobody else's", () => {
+    aRoster(t, courseId, 2);
+    const dana = aClaimedStudent(t, courseId, "1001");
+    const omar = aClaimedStudent(t, courseId, "1002");
+    feedback().comment(dana.deviceToken, topicOf("general"), { text: "Named" });
+    feedback().comment(dana.deviceToken, topicOf("general"), { text: "Secret", anonymous: true });
+    feedback().comment(omar.deviceToken, topicOf("general"), { text: "Omar's" });
+    const topicId = topicOf("session", session.id);
+    const poll = feedback().createPoll(courseId, { topicId, question: "Pace?", options: ["Slow", "Fast"], opensAt: "now" });
+    feedback().vote(poll.id, dana.rosterEntry.id, poll.options[0]!.id);
+    feedback().vote(poll.id, omar.rosterEntry.id, poll.options[1]!.id);
+    t.fakes.events.clear();
+
+    feedback().deleteStudentData(dana.rosterEntry.id);
+
+    expect(feedback().listComments(courseId).map((c) => c.text)).toEqual(["Omar's"]);
+    const results = feedback().results(courseId, poll.id, "lecturer");
+    expect(results.options.map((o) => [o.label, o.votes])).toEqual([["Slow", 0], ["Fast", 1]]);
+    expect(t.fakes.events.published.map((r) => r.notice.type)).toEqual(
+      expect.arrayContaining(["comment.changed", "poll.changed"]),
+    );
   });
 });

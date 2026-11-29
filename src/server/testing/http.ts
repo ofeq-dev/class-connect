@@ -2,7 +2,7 @@ import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { serve, type ServerType } from "@hono/node-server";
 import type { TestApp } from "./make-test-app";
-import { TEST_PASSWORD } from "./make-test-app";
+import { TEST_ID_NUMBER, TEST_PASSWORD } from "./make-test-app";
 
 /** Starts the Hono app on an ephemeral loopback port for end-to-end tests. */
 export async function listen(t: TestApp): Promise<{ url: string; close: () => Promise<void> }> {
@@ -21,11 +21,15 @@ export async function listen(t: TestApp): Promise<{ url: string; close: () => Pr
 }
 
 /** Signs the Lecturer in and returns the Cookie header value to send. */
-export async function signInLecturer(url: string, password = TEST_PASSWORD): Promise<string> {
+/** Signs in as the test Lecturer, or with the ID a test set. */
+export async function signInLecturer(
+  url: string,
+  { idNumber = TEST_ID_NUMBER, password = TEST_PASSWORD }: { idNumber?: string; password?: string } = {},
+): Promise<string> {
   const res = await fetch(`${url}/api/lecturer/session`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ password }),
+    body: JSON.stringify({ idNumber, password }),
   });
   if (res.status !== 200) throw new Error(`sign-in failed: ${res.status}`);
   return cookieHeader(res);

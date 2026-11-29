@@ -40,6 +40,7 @@ flowchart TB
       FB[Feedback<br/>Topics, Comments, Polls, Votes]
       SU[Summaries<br/>Transcripts, Session summaries,<br/>versions, translations]
       HW[Homework<br/>Assignments, Submissions, Reviews,<br/>similarity, Release, Help matching]
+      WL[Word links<br/>three-word links to<br/>Sessions and Polls]
     end
 
     subgraph Infra [Infrastructure modules — injected]
@@ -61,15 +62,16 @@ flowchart TB
   R -- SSE change notices --> SA & LC & PW
   LC -- own IPv4 / IPv6 --> IP
 
-  R --> CO & AT & FB & SU & HW
+  R --> CO & AT & FB & SU & HW & WL
   R --> LE
   AT --> CO
   FB --> CO
   FB --> AT
   SU --> CO
   HW --> CO
+  WL --> CO
 
-  CO & AT & FB & SU & HW --> DB
+  CO & AT & FB & SU & HW & WL --> DB
   SU & HW -.-> LG & JO & FS
   AT & FB & SU & HW -.-> LE
   CO & AT & FB & HW -.-> CL
@@ -90,6 +92,7 @@ Each is a deep module: a small interface over the rules and the tables it owns. 
 | **Attendance** | The Check-in window, the block match, Pending check-ins, Network approval for one Session, Manual marks, Held scans, the Attendance sheet | `openWindow`, `closeWindow`, `checkIn → Present \| Pending \| Held`, `approveNetwork`, `mark`, `allowHeld`, `keepAbsent`, `sheet`, `exportXlsx`, `isPresent`, `nextMoment` | FR-ATT-* |
 | **Feedback** | Topics (each Session's own Topic worked out from Course's Sessions, stored on first use), Comments with status and timing tags, Polls and Votes | `addTopic`, `renameTopic`, `archiveTopic`, `comment`, `setStatus`, `listComments`, `createPoll`, `openPoll`, `closePoll`, `vote`, `results(poll, viewer)`, `nextMoment` | FR-FB-* |
 | **Summaries** | Transcripts, Session summaries with version history, publishing and translations | `uploadTranscript`, `generate`, `saveEdit`, `restore`, `publish`, `forStudent` | FR-SUM-* |
+| **Word links** | Easy-to-type links (`cc.ofeq.dev/amber-otter-lamp`) to a Session's Check-in page or a Poll, from a curated word list; each made on first use | `forSession`, `forPoll`, `destination(words)` | FR-ATT-1, FR-LC-7 |
 | **Homework** | Assignments and Criteria, Submissions, the review run, similarity, Release and Help matching | `setAssignment`, `submit`, `startReviewRun`, `retryReview`, `editReview`, `release`, `releaseReview`, `requestHelp`, `offerHelp`, `matchNow`, Lecturer and Student read models | FR-HW-* |
 
 LLM prompts are **task** definitions that live in the feature module that uses them (`summarise`, `translate`, `reviewSubmission`, `classSummary`, `draftCriteria`).
@@ -110,12 +113,12 @@ Injected into the feature modules so that tests pass in fakes (see the [testing 
 
 ### Identity
 
-- **Lecturer:** one account; the password hash lives in server config, and a signed cookie keeps the Lecturer signed in. Courses carry a `lecturer_id` so real accounts can come in v2.
+- **Lecturer:** one account; the password hash lives in server config, with the Lecturer ID (`LECTURER_ID_NUMBER`, required) that sign-in asks for too, and a signed cookie keeps the Lecturer signed in. Courses carry a `lecturer_id` so real accounts can come in v2.
 - **Student:** no account. A Claim sets a device-token cookie (`httpOnly`, `Secure`, `SameSite=Lax`, 400 days, refreshed each visit); only its hash is stored. `Course.whoIs(token)` resolves it on every request ([ADR 0002](adr/0002-no-student-accounts-roster-claim-and-device-binding.md)).
 
 ### Check-in and the network rule
 
-The Session QR code encodes `https://cc.ofeq.dev/s/<code>`; loading it checks a claimed phone in. When the Lecturer opens the Check-in window, their browser reports its own IPv4 and IPv6 (from ipify). A Check-in from the same IPv4 `/24` or IPv6 `/64`, or from a block approved for this Session, is Present; any other is a Pending check-in until a Network approval. The client address comes from `CF-Connecting-IP`, which can be trusted because the app listens only on `127.0.0.1` behind the tunnel ([ADR 0001](adr/0001-qr-and-network-check-in-instead-of-photo-count.md), [ADR 0003](adr/0003-home-server-behind-cloudflare-tunnel.md)).
+The Session QR code encodes `https://cc.ofeq.dev/s/<code>`; loading it checks a claimed phone in. Under it is the Session's Word link (`cc.ofeq.dev/amber-otter-lamp`), which the server redirects to the same `/s/<code>`; a Poll's Word link redirects to the Polls tab. The `word-links` module owns them in one table, so no two links clash, and gives each Session or Poll its link the first time one is asked for. When the Lecturer opens the Check-in window, their browser reports its own IPv4 and IPv6 (from ipify). A Check-in from the same IPv4 `/24` or IPv6 `/64`, or from a block approved for this Session, is Present; any other is a Pending check-in until a Network approval. The client address comes from `CF-Connecting-IP`, which can be trusted because the app listens only on `127.0.0.1` behind the tunnel ([ADR 0001](adr/0001-qr-and-network-check-in-instead-of-photo-count.md), [ADR 0003](adr/0003-home-server-behind-cloudflare-tunnel.md)).
 
 ### Real time
 

@@ -15,6 +15,7 @@ import { createRehearsalGateway, loadRehearsalFixtures } from "./demo";
 import { createFeedbackModule } from "./feedback";
 import { createHomeworkModule } from "./homework";
 import { createSummariesModule } from "./summaries";
+import { createWordLinksModule } from "./word-links";
 
 const config = loadConfig();
 
@@ -40,6 +41,7 @@ const course = createCourseModule({
   timeZone: config.timeZone,
 });
 const lecturer = course.ensureLecturer(config.lecturerName);
+course.setLecturerIdNumber(lecturer.id, config.lecturerIdNumber);
 const attendance = createAttendanceModule({
   db: database.db,
   clock: systemClock,
@@ -83,6 +85,7 @@ const llm =
 const files = createDiskFileStore(config.filesDir);
 const summaries = createSummariesModule({ db: database.db, clock: systemClock, course, llm, jobs, files, events });
 const homework = createHomeworkModule({ db: database.db, clock: systemClock, course, llm, files, events, jobs });
+const wordLinks = createWordLinksModule({ db: database.db, course });
 const sha = commitSha();
 
 const app = createApp({
@@ -91,6 +94,7 @@ const app = createApp({
   feedback,
   summaries,
   homework,
+  wordLinks,
   llm,
   events,
   lecturer: { id: lecturer.id, passwordHash: config.lecturerPasswordHash },

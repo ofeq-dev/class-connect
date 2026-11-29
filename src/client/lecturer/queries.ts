@@ -5,6 +5,14 @@ import { api, ok } from "../api";
 import { diagnosticsQuery, useDiagnostics } from "./diagnostics";
 import { useLiveEvents } from "../live";
 
+/** The signed-in Lecturer: their name and Lecturer ID (LecturerApp loads it before any page). */
+export function useLecturer() {
+  return useQuery({
+    queryKey: ["lecturer", "me"],
+    queryFn: async () => ok(await api.api.lecturer.me.$get()),
+  });
+}
+
 /** Opens the Course-scoped Live events stream for a Course page. */
 export function useCourseLive(courseId: string) {
   useLiveEvents(`/api/lecturer/events?course=${encodeURIComponent(courseId)}`);

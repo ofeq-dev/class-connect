@@ -10,8 +10,9 @@ import { DiagnosticsItem } from "./DiagnosticsItem";
 import { LlmUsage } from "./LlmUsage";
 import { Menu } from "./Menu";
 import { PollColumn } from "./PollColumn";
+import { SignedInAs } from "./SignedInAs";
 import { ProjectorControl } from "./ProjectorControl";
-import { currentPoll, formatDate, useCourse, useCourseLive, useSessionPolls } from "./queries";
+import { formatDate, useCourse, useCourseLive } from "./queries";
 
 function useClock() {
   const [now, setNow] = useState(() => new Date());
@@ -33,10 +34,6 @@ export function LiveConsole() {
       ok(await api.api.lecturer.courses[":courseId"].sessions[":sessionId"].$get({ param: { courseId, sessionId } })),
   });
   const clock = useClock();
-  // The Poll the column shows; the projector's Poll mode shows the same one.
-  const [pollFocus, setPollFocus] = useState<number | null>(null);
-  const polls = useSessionPolls(courseId, sessionId);
-  const poll = currentPoll(polls.data, pollFocus);
 
   if (session.error) return <p className="page error">{session.error.message}</p>;
   const s = session.data;
@@ -49,23 +46,20 @@ export function LiveConsole() {
           <span className="title">{s ? `${formatDate(s.date)} · ${s.start}–${s.end}` : " "}</span>
         </div>
         <span className="clock">{clock}</span>
-        <ProjectorControl
-          courseId={courseId}
-          sessionId={sessionId}
-          pollId={poll && (poll.status === "open" || poll.status === "closed") ? poll.id : null}
-        />
+        <ProjectorControl courseId={courseId} sessionId={sessionId} />
         <Menu label="Console menu">
           <Link to={`/lecturer/courses/${courseId}/roster`}>Roster</Link>
           <Link to={`/lecturer/courses/${courseId}/topics`}>Topics</Link>
           <AttendanceSheetItem courseId={courseId} />
           <DiagnosticsItem />
           <LlmUsage />
+          <SignedInAs />
         </Menu>
       </header>
       <div className="console">
         <AttendanceColumn key={sessionId} courseId={courseId} sessionId={sessionId} />
         <CommentsColumn courseId={courseId} sessionId={sessionId} />
-        <PollColumn courseId={courseId} sessionId={sessionId} focus={pollFocus} setFocus={setPollFocus} />
+        <PollColumn key={sessionId} courseId={courseId} sessionId={sessionId} />
       </div>
     </div>
   );
