@@ -8,6 +8,7 @@ import { useToast } from "../toast";
 import { BackIcon, CheckIcon, IgnoreIcon, PinIcon } from "./icons";
 import { withStatus } from "./comment-status";
 import { STATUS_LABEL, useInbox, type CommentStatus } from "./queries";
+import { CountBadge } from "../ui/marks";
 
 type Inbox = NonNullable<ReturnType<typeof useInbox>["data"]>;
 type Item = Inbox["open"][number];
@@ -95,11 +96,11 @@ export function CommentsColumn({ courseId, sessionId }: { courseId: string; sess
       {data && (
         <div className="filters" role="group" aria-label="Topic">
           <button className={topic === "all" ? "on" : ""} aria-pressed={topic === "all"} onClick={() => setTopic("all")}>
-            All<b>{allOpen || ""}</b>
+            All{allOpen > 0 && <CountBadge count={allOpen} noun="open Comment" />}
           </button>
           {data.topics.map((x) => (
             <button key={x.id} className={topic === x.id ? "on" : ""} aria-pressed={topic === x.id} onClick={() => setTopic(x.id)}>
-              {x.name}<b>{x.open || ""}</b>
+              {x.name}{x.open > 0 && <CountBadge count={x.open} noun="open Comment" />}
             </button>
           ))}
         </div>

@@ -1,9 +1,11 @@
 import { Time } from "../Time";
-import { TimeInput } from "../TimeInput";
+import { escapeTo } from "../ui/fields";
+import { TimeField } from "../ui/TimeField";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, ok } from "../api";
-import { useToast } from "../toast";
+import { useToast } from "../ui/toast";
+import { useConfirm } from "../ui/confirm";
 import { currentPoll, useProjector, useSessionPolls, useTopics, type LecturerPoll } from "./queries";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -25,6 +27,7 @@ export function PollColumn(props: { courseId: string; sessionId: string }) {
   const [listOpen, setListOpen] = useState(false);
   const current = currentPoll(polls.data, focus);
   const toast = useToast();
+  const confirm = useConfirm();
 
   const pollRoute = api.api.lecturer.courses[":courseId"].polls[":pollId"];
   const refetch = () => client.invalidateQueries({ queryKey: ["polls"] });
@@ -51,8 +54,18 @@ export function PollColumn(props: { courseId: string; sessionId: string }) {
       if (poll.closedPoll) closedOther(poll as PollChange);
     },
   });
-  const act = (p: LecturerPoll, verb: Verb) => {
-    if (verb === "restart" && p.votes > 0 && !confirm(`Restart this Poll? This clears ${plural(p.votes, "Vote")}.`)) return;
+  const act = async (p: LecturerPoll, verb: Verb) => {
+    if (
+      verb === "restart" &&
+      p.votes > 0 &&
+      !(await confirm({
+        title: "Restart this Poll?",
+        body: `This clears ${plural(p.votes, "Vote")} and opens the Poll again from zero.`,
+        action: "Restart Poll",
+      }))
+    ) {
+      return;
+    }
     action.mutate({ id: p.id, verb });
   };
   const project = useMutation({
@@ -100,7 +113,7 @@ export function PollColumn(props: { courseId: string; sessionId: string }) {
               project={(show) => current && project.mutate(show ? current.id : null)}
               edit={() => current && setForm(formFrom(current))}
             />
-            <button className="btn-line" onClick={() => setForm(blankForm())}>+ New poll</button>
+            <button className="btn" onClick={() => setForm(blankForm())}>+ New poll</button>
           </>
         )
       )}
@@ -124,7 +137,7 @@ export function PollColumn(props: { courseId: string; sessionId: string }) {
                     <button className="link small" onClick={() => setForm(formFrom(p))}>Edit</button>
                   )}
                   {p.status === "draft" && p.complete && (
-                    <button className="btn-line btn-sm" onClick={() => action.mutate({ id: p.id, verb: "open" })}>Open</button>
+                    <button className="btn sm" onClick={() => action.mutate({ id: p.id, verb: "open" })}>Open</button>
                   )}
                   {p.rerunnable && (
                     <button className="link small" onClick={() => act(p, "reopen")}>Reopen</button>
@@ -182,9 +195,9 @@ function Glance(props: {
   if (!p) return <p className="empty">No poll running.</p>;
   const question = <div className="poll-q" dir="auto">{p.question || "Untitled poll"}</div>;
   const projectorButton = onScreen ? (
-    <button className="btn-line" disabled={busy} onClick={() => props.project(false)}>Hide from projector</button>
+    <button className="btn" disabled={busy} onClick={() => props.project(false)}>Hide from projector</button>
   ) : (
-    <button className="btn-line" disabled={busy} onClick={() => props.project(true)}>Show on projector</button>
+    <button className="btn" disabled={busy} onClick={() => props.project(true)}>Show on projector</button>
   );
 
   if (p.status === "open") {
@@ -200,7 +213,7 @@ function Glance(props: {
         {question}
         <Bars poll={p} />
         <div className="row">
-          <button className="btn" disabled={busy} onClick={() => props.act("close")}>Close poll</button>
+          <button className="btn primary" disabled={busy} onClick={() => props.act("close")}>Close poll</button>
           {projectorButton}
           <button className="link small" onClick={props.edit}>Edit</button>
         </div>
@@ -223,11 +236,11 @@ function Glance(props: {
           <div className="row">
             {p.rerunnable && (
               <>
-                <button className="btn-line" disabled={busy} onClick={() => props.act("reopen")}>Reopen</button>
-                <button className="btn-line" disabled={busy} onClick={() => props.act("restart")}>Restart</button>
+                <button className="btn" disabled={busy} onClick={() => props.act("reopen")}>Reopen</button>
+                <button className="btn" disabled={busy} onClick={() => props.act("restart")}>Restart</button>
               </>
             )}
-            <button className="btn" disabled={busy} onClick={() => props.act("share")}>Share results</button>
+            <button className="btn primary" disabled={busy} onClick={() => props.act("share")}>Share results</button>
           </div>
         )}
         <div className="row">
@@ -247,7 +260,7 @@ function Glance(props: {
         </div>
         {question}
         <div className="row">
-          <button className="btn-line btn-sm" disabled={busy} onClick={() => props.act("open")}>Open now</button>
+          <button className="btn sm" disabled={busy} onClick={() => props.act("open")}>Open now</button>
           <button className="link small" onClick={props.edit}>Edit</button>
         </div>
       </>
@@ -262,7 +275,7 @@ function Glance(props: {
       {question}
       <div className="row">
         {p.complete && (
-          <button className="btn-line btn-sm" disabled={busy} onClick={() => props.act("open")}>Open now</button>
+          <button className="btn sm" disabled={busy} onClick={() => props.act("open")}>Open now</button>
         )}
         <button className="link small" onClick={props.edit}>Edit</button>
       </div>
@@ -331,6 +344,7 @@ function PollForm(props: {
   const client = useQueryClient();
   const topics = useTopics(courseId);
   const [f, setF] = useState(props.initial);
+  const confirm = useConfirm();
   const set = (patch: Partial<FormState>) => setF((prev) => ({ ...prev, ...patch }));
   // Default Topic: this Session's.
   const sessionTopic = topics.data?.find((x) => x.kind === "session" && x.sessionId === Number(sessionId))?.id;
@@ -360,12 +374,23 @@ function PollForm(props: {
   return (
     <form
       className="card poll-form"
-      onSubmit={(e) => {
+      noValidate
+      onKeyDown={escapeTo(() => props.onDone(null))}
+      onSubmit={async (e) => {
         e.preventDefault();
         const was = f.opened;
         const answers = f.options.map((o) => o.trim()).filter(Boolean);
         const clears = !!was && was.votes > 0 && answers.join("\n") !== was.answers.join("\n");
-        if (clears && !confirm(`This clears ${plural(was.votes, "Vote")}. Save the new answers?`)) return;
+        if (
+          clears &&
+          !(await confirm({
+            title: "Save the new answers?",
+            body: `Changing the answers clears ${plural(was.votes, "Vote")}.`,
+            action: "Save and clear Votes",
+          }))
+        ) {
+          return;
+        }
         save.mutate(clears);
       }}
     >
@@ -430,7 +455,7 @@ function PollForm(props: {
               ))}
             </span>
             {f.opens === "at" && (
-              <TimeInput aria-label="Opens at" value={f.openAt} onChange={(openAt) => set({ openAt })} />
+              <TimeField aria-label="Opens at" value={f.openAt} onChange={(openAt) => set({ openAt })} />
             )}
           </div>
         </div>
@@ -473,7 +498,7 @@ function PollForm(props: {
       )}
       {save.error && <p className="error" role="alert">{save.error.message}</p>}
       <div className="row">
-        <button className="btn" type="submit" disabled={save.isPending || topicId === undefined}>
+        <button className="btn primary" type="submit" disabled={save.isPending || topicId === undefined}>
           {f.opened ? "Save" : f.opens === "now" ? "Open poll" : f.opens === "at" ? "Schedule" : "Save"}
         </button>
         <button type="button" className="link" onClick={() => props.onDone(null)}>Cancel</button>

@@ -5,6 +5,7 @@ import { api, ApiError, ok } from "../api";
 import { useLiveEvents } from "../live";
 import { announceProjector } from "./presence";
 import { ProjectorView } from "./ProjectorView";
+import { usePageTitle } from "../ui/Page";
 
 /**
  * /p/<secret>, the public Projector window: no sign-in, the unguessable link is the access. It
@@ -26,15 +27,17 @@ export function ProjectorPage() {
   // Tells the Lecturer's console in this browser that the window is open, however it was opened (#68).
   useEffect(() => (gone ? undefined : announceProjector(secret)), [secret, gone]);
 
+  usePageTitle("Projector");
+
   useEffect(() => {
-    document.title = "Class Connect · Projector";
     const sync = () => setFullScreen(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", sync);
     return () => document.removeEventListener("fullscreenchange", sync);
   }, []);
 
   return (
-    <div className="projector-page">
+    <main className="projector-page">
+      {!view.error && <h1 className="vh">Projector</h1>}
       {!fullScreen && document.fullscreenEnabled && (
         <button className="fs" type="button" onClick={() => void document.documentElement.requestFullscreen()}>
           Full screen
@@ -55,6 +58,6 @@ export function ProjectorPage() {
           </div>
         )}
       </div>
-    </div>
+    </main>
   );
 }

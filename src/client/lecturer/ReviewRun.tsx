@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 import { api, ok } from "../api";
 import { type useAssignment } from "./queries";
+import { Field, useFormErrors } from "../ui/fields";
 
 type AssignmentData = NonNullable<ReturnType<typeof useAssignment>["data"]>;
 type SubmissionData = AssignmentData["submissions"][number];
@@ -86,7 +87,7 @@ export function ReviewRun({ courseId, data }: { courseId: string; data: Assignme
         {data.state !== "open" && (
           <div className="row">
             <button
-              className="btn"
+              className="btn primary"
               disabled={start.isPending || reviewing || unreviewed === 0}
               title={unreviewed === 0 ? "Every Submission has a Review" : undefined}
               onClick={() => start.mutate()}
@@ -109,7 +110,7 @@ export function ReviewRun({ courseId, data }: { courseId: string; data: Assignme
         {run?.error && (
           <p className="error row">
             <span className="grow">{run.error}</span>
-            <button className="btn-line" disabled={retryRun.isPending} onClick={() => retryRun.mutate()}>
+            <button className="btn" disabled={retryRun.isPending} onClick={() => retryRun.mutate()}>
               Retry
             </button>
           </p>
@@ -151,12 +152,12 @@ export function ReviewRun({ courseId, data }: { courseId: string; data: Assignme
                       <td>
                         <span className="row">
                           {r.status === "failed" && (
-                            <button className="btn-line" disabled={retry.isPending} onClick={() => retry.mutate(s.id)}>
+                            <button className="btn" disabled={retry.isPending} onClick={() => retry.mutate(s.id)}>
                               Retry
                             </button>
                           )}
                           {data.releasedAt && r.status === "drafted" && !r.releasedAt && (
-                            <button className="btn-line" disabled={releaseOne.isPending} onClick={() => releaseOne.mutate(s.id)}>
+                            <button className="btn" disabled={releaseOne.isPending} onClick={() => releaseOne.mutate(s.id)}>
                               Release this Review
                             </button>
                           )}
@@ -223,12 +224,17 @@ function ReviewEditor(props: {
   });
   const set = (i: number, changes: Partial<LevelData>) =>
     setLevels((ls) => ls.map((l, j) => (j === i ? { ...l, ...changes } : l)));
+  const { errors, check, clear, fieldId } = useFormErrors<string>();
 
   return (
     <form
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        save.mutate();
+        const rules = Object.fromEntries(
+          levels.map((l, i) => [`feedback-${i}`, !l.feedback.trim() && "Write the feedback for this Criterion."]),
+        );
+        if (check(rules)) save.mutate();
       }}
     >
       <details open={submission.review.status !== "drafted"}>
@@ -250,14 +256,24 @@ function ReviewEditor(props: {
             <span>Evidence</span>
             <input type="text" dir="auto" value={levels[i]!.evidence} onChange={(e) => set(i, { evidence: e.target.value })} />
           </label>
-          <label className="field">
-            <span>Feedback</span>
-            <textarea dir="auto" rows={2} required value={levels[i]!.feedback} onChange={(e) => set(i, { feedback: e.target.value })} />
-          </label>
+          <Field label="Feedback" id={fieldId(`feedback-${i}`)} error={errors[`feedback-${i}`]}>
+            {(a11y) => (
+              <textarea
+                {...a11y}
+                dir="auto"
+                rows={2}
+                value={levels[i]!.feedback}
+                onChange={(e) => {
+                  set(i, { feedback: e.target.value });
+                  clear(`feedback-${i}`);
+                }}
+              />
+            )}
+          </Field>
         </fieldset>
       ))}
       <div className="row">
-        <button className="btn" type="submit" disabled={save.isPending}>Save Review</button>
+        <button className="btn primary" type="submit" disabled={save.isPending}>Save Review</button>
       </div>
       {save.error && <p className="error">{save.error.message}</p>}
     </form>

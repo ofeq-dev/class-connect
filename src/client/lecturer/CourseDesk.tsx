@@ -2,17 +2,22 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import { isOpen, openByTopic } from "../../shared/feedback";
+import { ErrorPage, Page } from "../ui/Page";
 import { api, ok } from "../api";
 import { useArrivals } from "../motion";
 import { Time, wallClock } from "../Time";
-import { TimeInput } from "../TimeInput";
+import { DateField } from "../ui/DateField";
+import { escapeTo, Field, useFormErrors } from "../ui/fields";
+import { TIME_ERROR, TimeField } from "../ui/TimeField";
 import { EditIcon, TrashIcon } from "./icons";
 import { AttendanceSheetItem } from "./AttendanceSheetItem";
 import { CommentCard, useSetStatus } from "./CommentsColumn";
 import { DiagnosticsItem } from "./DiagnosticsItem";
 import { LlmUsage } from "./LlmUsage";
-import { Menu } from "./Menu";
+import { Menu } from "../ui/Menu";
 import { useProjectorLink, useProjectorWindow } from "./projectorWindow";
+import { useConfirm } from "../ui/confirm";
+import { CountBadge } from "../ui/marks";
 import {
   ASSIGNMENT_STATE_LABEL,
   formatDate,
@@ -43,18 +48,18 @@ export function CourseDesk() {
   const course = useCourse(courseId);
   const roster = useRoster(courseId);
 
-  if (course.error) return <p className="page error">{course.error.message}</p>;
+  if (course.error) return <ErrorPage error={course.error} backTo="/lecturer" backLabel="Your Courses" />;
   const claimed = roster.data?.filter((e) => e.claimed).length ?? 0;
 
   return (
-    <div className="page">
+    <Page title={[course.data?.name]}>
       <header className="top">
         <div className="top-stack">
           <Link className="crumb" to="/lecturer">← Your Courses</Link>
-          <span className="title">{course.data?.name ?? " "}</span>
+          <h1 className="title">{course.data?.name ?? "Course"}</h1>
         </div>
         <LlmUsage />
-        <Menu label="Course menu">
+        <Menu label="Course">
           <Link to={`/lecturer/courses/${courseId}/roster`}>Roster</Link>
           <Link to={`/lecturer/courses/${courseId}/topics`}>Topics</Link>
           <Link to={`/lecturer/courses/${courseId}/comments`}>All comments</Link>
@@ -78,7 +83,7 @@ export function CourseDesk() {
           <section className="sec" data-s="ros">
           <div className="sec-head">
             <h2><span className="hl">Roster</span></h2>
-            <Link className="btn-line" to={`/lecturer/courses/${courseId}/roster`}>Open</Link>
+            <Link className="btn" to={`/lecturer/courses/${courseId}/roster`}>Open</Link>
           </div>
           {roster.data &&
             (roster.data.length === 0 ? (
@@ -92,7 +97,7 @@ export function CourseDesk() {
           </section>
         </div>
       </div>
-    </div>
+    </Page>
   );
 }
 
@@ -110,7 +115,7 @@ function SessionsSection({ courseId }: { courseId: string }) {
     <section className="sec" data-s="att">
       <div className="sec-head">
         <h2><span className="hl">Sessions</span></h2>
-        {!adding && <button className="btn-line" onClick={() => setAdding(true)}>+ Session</button>}
+        {!adding && <button className="btn" onClick={() => setAdding(true)}>+ Session</button>}
       </div>
       {adding && <SessionForm courseId={courseId} initial={{ date: today, start: "", end: "" }} onDone={() => setAdding(false)} />}
 
@@ -155,7 +160,7 @@ function CommentsSection({ courseId }: { courseId: string }) {
     <section className="sec" data-s="cm">
       <div className="sec-head">
         <h2><span className="hl">Comments</span></h2>
-        <Link className="btn-line" to={`/lecturer/courses/${courseId}/comments`}>All comments</Link>
+        <Link className="btn" to={`/lecturer/courses/${courseId}/comments`}>All comments</Link>
       </div>
       {comments.data?.length === 0 && (
         <p className="empty">No Comments yet. Students send them from the Comment tab on their phones.</p>
@@ -170,7 +175,8 @@ function CommentsSection({ courseId }: { courseId: string }) {
         <p className="row" aria-label="Open Comments per Topic">
           {perTopic.map((t) => (
             <span key={t.topicId} className="chip c-mute">
-              {t.name} <b className="num">{t.open}</b>
+              {t.name}
+              <CountBadge count={t.open} noun="open Comment" />
             </span>
           ))}
         </p>
@@ -234,7 +240,7 @@ function SummariesSection({ courseId }: { courseId: string }) {
                 {SUMMARY_STATE_LABEL[row.state]}
               </span>
               {row.state === "failed" && (
-                <button className="btn-line" disabled={retry.isPending} onClick={() => retry.mutate(row.sessionId)}>
+                <button className="btn" disabled={retry.isPending} onClick={() => retry.mutate(row.sessionId)}>
                   Retry
                 </button>
               )}
@@ -253,7 +259,7 @@ function AssignmentsSection({ courseId }: { courseId: string }) {
     <section className="sec" data-s="hw">
       <div className="sec-head">
         <h2><span className="hl">Assignments</span></h2>
-        <Link className="btn-line" to={`/lecturer/courses/${courseId}/assignments/new`}>+ Assignment</Link>
+        <Link className="btn" to={`/lecturer/courses/${courseId}/assignments/new`}>+ Assignment</Link>
       </div>
       {assignments.data?.length === 0 && (
         <p className="empty">No Assignments yet. Set one with 3–5 Criteria and Students hand in from their phones.</p>
@@ -280,6 +286,7 @@ function AssignmentsSection({ courseId }: { courseId: string }) {
 
 /** Edit and delete (confirmed) for one Session, shared by Today's block and the Session rows. */
 function useSessionActions(courseId: string, session: Session) {
+  const confirm = useConfirm();
   const client = useQueryClient();
   const [editing, setEditing] = useState(false);
   const remove = useMutation({
@@ -303,8 +310,13 @@ function useSessionActions(courseId: string, session: Session) {
         className="ib bad"
         aria-label="Delete Session"
         title="Delete"
-        onClick={() => {
-          if (confirm(`Delete the Session on ${formatDate(session.date)} at ${session.start}?`)) remove.mutate();
+        onClick={async () => {
+          const yes = await confirm({
+            title: `Delete ${formatDate(session.date)} ${session.start}?`,
+            body: "Students won’t see this Session in their timetable any more. This can’t be undone.",
+            action: "Delete Session",
+          });
+          if (yes) remove.mutate();
         }}
       >
         <TrashIcon />
@@ -322,7 +334,7 @@ function TodaySession({ courseId, session }: { courseId: string; session: Sessio
       <span className="muted small">Today</span>
       <span className="when"><SessionClock className="" date={session.date} start={session.start} end={session.end} /></span>
       <div className="row">
-        <Link className="btn" to={`/lecturer/courses/${courseId}/sessions/${session.id}/live`}>Open live console</Link>
+        <Link className="btn primary" to={`/lecturer/courses/${courseId}/sessions/${session.id}/live`}>Open live console</Link>
         <span className="grow muted small num">{headcountText(session.headcount)}</span>
         {buttons}
       </div>
@@ -379,22 +391,58 @@ function SessionForm(props: {
       props.onDone();
     },
   });
-  const set = (key: keyof typeof form) => (e: { target: { value: string } }) =>
-    setForm({ ...form, [key]: e.target.value });
+  // What's typed in each time field, so an empty field and a wrong one get different messages.
+  const [typed, setTyped] = useState({ start: props.initial.start, end: props.initial.end });
+  const { errors, check, clear, fieldId } = useFormErrors<"date" | "start" | "end">();
+  const timeRule = (key: "start" | "end", label: string) =>
+    !typed[key].trim() ? `Enter the time the Session ${label}.` : !form[key] ? TIME_ERROR : null;
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    save.mutate();
+    const ok = check({
+      date: !form.date && "Choose the Session’s date.",
+      start: timeRule("start", "starts"),
+      end: timeRule("end", "ends") ?? (form.start && form.end && form.end <= form.start ? "The Session must end after it starts." : null),
+    });
+    if (ok) save.mutate();
   }
+  const setTime = (key: "start" | "end") => (value: string, raw: string) => {
+    setForm((f) => ({ ...f, [key]: value }));
+    setTyped((t) => ({ ...t, [key]: raw }));
+    clear(key);
+  };
 
   return (
-    <form className="form-row" onSubmit={submit}>
-      <label className="field"><span>Date</span><input type="date" required value={form.date} onChange={set("date")} /></label>
-      <label className="field"><span>Starts</span><TimeInput required value={form.start} onChange={(start) => setForm({ ...form, start })} /></label>
-      <label className="field"><span>Ends</span><TimeInput required value={form.end} onChange={(end) => setForm({ ...form, end })} /></label>
-      <button className="btn" type="submit" disabled={save.isPending}>{props.sessionId ? "Save" : "Add"}</button>
-      <button className="link" type="button" onClick={props.onDone}>Cancel</button>
-      {save.error && <p className="error">{save.error.message}</p>}
+    <form className="session-form" noValidate onSubmit={submit} onKeyDown={escapeTo(props.onDone)}>
+      <Field label="Date" id={fieldId("date")} error={errors.date}>
+        {(a11y) => (
+          <DateField
+            id={a11y.id}
+            labelledBy={`${a11y.id}-label`}
+            invalid={!!errors.date}
+            describedBy={a11y["aria-describedby"]}
+            value={form.date}
+            onChange={(date) => {
+              setForm((f) => ({ ...f, date }));
+              clear("date");
+            }}
+          />
+        )}
+      </Field>
+      <div className="times">
+        <Field label="Starts" id={fieldId("start")} error={errors.start}>
+          {(a11y) => <TimeField {...a11y} value={form.start} onChange={setTime("start")} stepFrom="09:00" />}
+        </Field>
+        <Field label="Ends" id={fieldId("end")} error={errors.end}>
+          {(a11y) => <TimeField {...a11y} value={form.end} onChange={setTime("end")} stepFrom={form.start || "10:30"} />}
+        </Field>
+      </div>
+      <p className="hint">Times are 24-hour. ↑ and ↓ change them by 5 minutes.</p>
+      {save.error && <p className="error" role="alert">{save.error.message}</p>}
+      <div className="actions">
+        <button className="btn" type="button" onClick={props.onDone}>Cancel</button>
+        <button className="btn primary" type="submit" disabled={save.isPending}>{props.sessionId ? "Save Session" : "Add Session"}</button>
+      </div>
     </form>
   );
 }
@@ -421,13 +469,13 @@ function ProjectorSection({ courseId }: { courseId: string }) {
         <>
           <input className="linkbox" type="text" readOnly value={url} aria-label="Projector link" onFocus={(e) => e.target.select()} />
           <div className="row">
-            <button type="button" className="btn-line btn-sm" onClick={() => void copy()}>
+            <button type="button" className="btn sm" onClick={() => void copy()}>
               {copied ? "Copied" : "Copy link"}
             </button>
-            <button type="button" className="btn-line btn-sm" onClick={openWindow}>
+            <button type="button" className="btn sm" onClick={openWindow}>
               Open
             </button>
-            <button type="button" className="btn-line btn-sm" disabled={renew.isPending} onClick={makeNew}>
+            <button type="button" className="btn sm" disabled={renew.isPending} onClick={makeNew}>
               {renew.isPending ? "Making…" : "New link"}
             </button>
           </div>

@@ -1,8 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
+import { Page } from "../ui/Page";
 import { api, ok } from "../api";
 import { useCourse, useCourseLive } from "./queries";
+import { Field, useFormErrors } from "../ui/fields";
 
 /** The translation languages offered for Session summaries. */
 const LANGUAGES = [
@@ -41,25 +43,35 @@ export function CourseSettingsPage() {
     },
   });
 
+  const { errors, check, clear, fieldId } = useFormErrors<"name">();
   function submit(e: FormEvent) {
     e.preventDefault();
     setSaved(false);
-    save.mutate();
+    if (check({ name: !name.trim() && "Enter the Course’s name." })) save.mutate();
   }
 
   return (
-    <div className="page">
+    <Page title={["Course settings", course.data?.name]}>
       <header className="top">
         <div className="top-stack">
           <Link className="crumb" to={`/lecturer/courses/${courseId}`}>← {course.data?.name ?? "Course"}</Link>
-          <span className="title">Course settings</span>
+          <h1 className="title">Course settings</h1>
         </div>
       </header>
-      <form className="sec" style={{ maxWidth: 560 }} onSubmit={submit}>
-        <label className="field">
-          <span>Course name</span>
-          <input type="text" required value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
+      <form className="sec" style={{ maxInlineSize: 560 }} noValidate onSubmit={submit}>
+        <Field label="Course name" id={fieldId("name")} error={errors.name}>
+          {(a11y) => (
+            <input
+              {...a11y}
+              type="text"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                clear("name");
+              }}
+            />
+          )}
+        </Field>
         <fieldset className="field">
           <legend>Translation languages for Session summaries</legend>
           {/* Any other code set earlier stays listed, so it can be unticked. */}
@@ -81,10 +93,10 @@ export function CourseSettingsPage() {
         <p className="notice">Each published Session summary is translated into the languages ticked here.</p>
         {save.error && <p className="error">{save.error.message}</p>}
         <div className="row">
-          <button className="btn" type="submit" disabled={save.isPending}>Save</button>
+          <button className="btn primary" type="submit" disabled={save.isPending}>Save</button>
           {saved && <span className="muted" role="status">Saved.</span>}
         </div>
       </form>
-    </div>
+    </Page>
   );
 }

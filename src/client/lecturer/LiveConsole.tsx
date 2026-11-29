@@ -2,13 +2,14 @@ import { clockTime } from "../time";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
+import { ErrorPage, Page } from "../ui/Page";
 import { api, ok } from "../api";
 import { AttendanceColumn } from "./AttendanceColumn";
 import { AttendanceSheetItem } from "./AttendanceSheetItem";
 import { CommentsColumn } from "./CommentsColumn";
 import { DiagnosticsItem } from "./DiagnosticsItem";
 import { LlmUsage } from "./LlmUsage";
-import { Menu } from "./Menu";
+import { Menu } from "../ui/Menu";
 import { PollColumn } from "./PollColumn";
 import { SignedInAs } from "./SignedInAs";
 import { ProjectorControl } from "./ProjectorControl";
@@ -35,19 +36,19 @@ export function LiveConsole() {
   });
   const clock = useClock();
 
-  if (session.error) return <p className="page error">{session.error.message}</p>;
+  if (session.error) return <ErrorPage error={session.error} backTo={`/lecturer/courses/${courseId}`} backLabel={course.data?.name ?? "Back to the Course"} />;
   const s = session.data;
 
   return (
-    <div className="page" style={{ maxWidth: 1400 }}>
+    <Page title={[s ? `${formatDate(s.date)} ${s.start}` : "Live Session", course.data?.name]} className="wide">
       <header className="top">
         <div className="top-stack">
           <Link className="crumb" to={`/lecturer/courses/${courseId}`}>← {course.data?.name ?? "Course"}</Link>
-          <span className="title">{s ? `${formatDate(s.date)} · ${s.start}–${s.end}` : " "}</span>
+          <h1 className="title">{s ? `${formatDate(s.date)} · ${s.start}–${s.end}` : "Live Session"}</h1>
         </div>
         <span className="clock">{clock}</span>
         <ProjectorControl courseId={courseId} sessionId={sessionId} />
-        <Menu label="Console menu">
+        <Menu label="Course">
           <Link to={`/lecturer/courses/${courseId}/roster`}>Roster</Link>
           <Link to={`/lecturer/courses/${courseId}/topics`}>Topics</Link>
           <AttendanceSheetItem courseId={courseId} />
@@ -61,6 +62,6 @@ export function LiveConsole() {
         <CommentsColumn courseId={courseId} sessionId={sessionId} />
         <PollColumn key={sessionId} courseId={courseId} sessionId={sessionId} />
       </div>
-    </div>
+    </Page>
   );
 }

@@ -81,13 +81,13 @@ export function ProjectorView({ view, origin }: { view: View; origin: string }) 
       <QrWithLink url={`${origin}/s/${session.qrCode}`} wordLink={view.wordLink} origin={origin} label="QR code to check in" />
       <div className="col">
         <div className="p-course">{view.courseName}</div>
-        <h1>
+        <h2>
           {longDate(session.date)}
           <br />
           <span className="p-time">
             {session.start}–{session.end}
           </span>
-        </h1>
+        </h2>
         <div className="p-say">{SAY[window]}</div>
         <div className="p-count" aria-live="polite">
           <span className="p-big">

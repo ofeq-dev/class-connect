@@ -1,11 +1,12 @@
 import { localInput } from "../time";
 import { Time } from "../Time";
-import { DateTimeInput } from "../TimeInput";
+import { DateTimeField } from "../ui/DateTimeField";
 import { LEVEL_LABEL } from "../../shared/homework";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, ok } from "../api";
 import { type useAssignment } from "./queries";
+import { useConfirm } from "../ui/confirm";
 
 type AssignmentData = NonNullable<ReturnType<typeof useAssignment>["data"]>;
 
@@ -17,6 +18,7 @@ const TWO_DAYS = 2 * 24 * 60 * 60 * 1000;
  * Help requests, offers and matches tables.
  */
 export function ReleasePanel({ courseId, data }: { courseId: string; data: AssignmentData }) {
+  const confirm = useConfirm();
   const client = useQueryClient();
   const routes = api.api.lecturer.courses[":courseId"].assignments[":assignmentId"];
   const param = { courseId, assignmentId: String(data.id) };
@@ -47,13 +49,19 @@ export function ReleasePanel({ courseId, data }: { courseId: string; data: Assig
         </p>
         <div className="row">
           <span className="small row">
-            Match deadline <DateTimeInput label="Match deadline" value={deadline} onChange={setDeadline} />
+            Match deadline <DateTimeField label="Match deadline" value={deadline} onChange={setDeadline} />
           </span>
           <button
-            className="btn"
+            className="btn primary"
             disabled={release.isPending || !!data.releaseBlocker || !deadline}
-            onClick={() => {
-              if (confirm("Release every Review and the class summary to Students now?")) release.mutate();
+            onClick={async () => {
+              const yes = await confirm({
+                title: "Release the Reviews?",
+                body: "Every Review and the class summary go to Students now.",
+                action: "Release Reviews",
+                tone: "primary",
+              });
+              if (yes) release.mutate();
             }}
           >
             Release
@@ -77,7 +85,7 @@ export function ReleasePanel({ courseId, data }: { courseId: string; data: Assig
       </div>
       {!data.matchedAt && (
         <div className="row">
-          <button className="btn" disabled={matchNow.isPending} onClick={() => matchNow.mutate()}>
+          <button className="btn primary" disabled={matchNow.isPending} onClick={() => matchNow.mutate()}>
             Match now
           </button>
           <span className="muted small">After matching, no more Help requests or offers are taken.</span>

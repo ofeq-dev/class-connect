@@ -73,10 +73,10 @@ export function ProjectorControl(props: { courseId: string; sessionId: string })
             <button type="button" className="link" onClick={openWindow}>
               {windowOpen ? "Show window" : "Open window"}
             </button>
-            <button type="button" className="link" aria-label="Copy projector link" onClick={() => void link.copy()}>
+            <button type="button" className="link" onClick={() => void link.copy()}>
               {link.copied ? "Copied" : "Copy link"}
             </button>
-            <button type="button" className="link" aria-label="New projector link" disabled={link.renew.isPending} onClick={link.makeNew}>
+            <button type="button" className="link" disabled={link.renew.isPending} onClick={link.makeNew}>
               {link.renew.isPending ? "Making…" : "New link"}
             </button>
           </span>

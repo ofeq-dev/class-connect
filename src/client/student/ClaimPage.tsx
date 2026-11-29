@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Navigate, useParams } from "react-router";
 import { api, ApiError, ok } from "../api";
 import { useQrEntry } from "./queries";
+import { usePageTitle } from "../ui/Page";
 
 type Step = { step: "id" } | { step: "confirm"; studentId: string; name: string } | { step: "taken" };
 
@@ -62,7 +63,7 @@ export function ClaimPage() {
           code again.
         </p>
         <div className="grow" />
-        <button type="button" className="btn btn-big btn-ghost" onClick={() => setFlow({ step: "id" })}>
+        <button type="button" className="btn big" onClick={() => setFlow({ step: "id" })}>
           Try another student ID
         </button>
       </Flow>
@@ -81,13 +82,13 @@ export function ClaimPage() {
         <div className="grow" />
         <button
           type="button"
-          className="btn btn-big"
+          className="btn primary big"
           disabled={claim.isPending}
           onClick={() => claim.mutate(flow.studentId)}
         >
           Yes, that’s me
         </button>
-        <button type="button" className="btn btn-big btn-ghost" onClick={() => setFlow({ step: "id" })}>
+        <button type="button" className="btn big" onClick={() => setFlow({ step: "id" })}>
           No, go back
         </button>
       </Flow>
@@ -103,7 +104,7 @@ export function ClaimPage() {
   return (
     <Flow eyebrow={`${course} · Check-in`} title="Who are you?">
       <p>First time on this phone. Enter your student ID once and this phone will remember you for the Course.</p>
-      <form onSubmit={submit}>
+      <form noValidate onSubmit={submit}>
         <label className="lbl" htmlFor="claim-id">
           Student ID
         </label>
@@ -123,7 +124,7 @@ export function ClaimPage() {
             {lookup.error.message}
           </p>
         )}
-        <button className="btn btn-big" type="submit" disabled={!studentId.trim() || lookup.isPending}>
+        <button className="btn primary big" type="submit" disabled={!studentId.trim() || lookup.isPending}>
           Continue
         </button>
       </form>
@@ -132,6 +133,7 @@ export function ClaimPage() {
 }
 
 function Flow({ eyebrow, title, children }: { eyebrow: string; title: string; children: React.ReactNode }) {
+  usePageTitle(title);
   return (
     <main className="flow">
       <p className="eyebrow">{eyebrow}</p>

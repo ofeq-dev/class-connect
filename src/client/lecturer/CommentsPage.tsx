@@ -1,3 +1,4 @@
+import { Page } from "../ui/Page";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { CommentCard, useSetStatus, type LecturerComment } from "./CommentsColumn";
@@ -27,11 +28,11 @@ export function CommentsPage() {
     setStatus.mutate({ before: [{ id: c.id, status: c.status }], status });
 
   return (
-    <div className="page">
+    <Page title={["All comments", course.data?.name]}>
       <header className="top">
         <div className="top-stack">
           <Link className="crumb" to={`/lecturer/courses/${courseId}`}>← {course.data?.name ?? "Course"}</Link>
-          <span className="title">All comments</span>
+          <h1 className="title">All comments</h1>
         </div>
       </header>
       <section className="sec" data-s="cm">
@@ -84,6 +85,6 @@ export function CommentsPage() {
         {setStatus.error && <p className="error">{setStatus.error.message}</p>}
         {setStatus.toast}
       </section>
-    </div>
+    </Page>
   );
 }

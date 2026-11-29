@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { api, ok } from "../api";
 import { useStudentPolls } from "./queries";
+import { usePageTitle } from "../ui/Page";
 
 type Polls = NonNullable<ReturnType<typeof useStudentPolls>["data"]>;
 type Poll = Polls["open"][number];
@@ -47,6 +48,7 @@ export function NewPollBanner({ poll, dismiss }: { poll: Poll; dismiss: () => vo
 
 /** The Polls tab: open Polls first (tap an answer to vote), then closed ones, with results once shared. */
 export function PollsTab() {
+  usePageTitle("Polls");
   const polls = useStudentPolls();
   const data = polls.data;
   return (
