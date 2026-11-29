@@ -1,0 +1,1 @@
+ALTER TABLE `lecturer` ADD `id_number` text;

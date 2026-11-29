@@ -420,6 +420,13 @@ while :; do
   warn "systemd can't read an apostrophe in this file; leave it out."
 done
 [[ -n "$LECTURER_NAME" ]] && write_env LECTURER_NAME "$LECTURER_NAME"
+LECTURER_ID_NUMBER=""
+while :; do
+  ask LECTURER_ID_NUMBER "Lecturer ID to sign in with, digits only (123456789 for the demo):"
+  [[ "$LECTURER_ID_NUMBER" =~ ^[0-9]+$ ]] && break
+  warn "The Lecturer ID is required: digits only."
+done
+write_env LECTURER_ID_NUMBER "$LECTURER_ID_NUMBER"
 pause "Press Enter to continue"
 
 # ── 6 ─────────────────────────────────────────────────────────────────────

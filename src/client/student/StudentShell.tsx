@@ -229,6 +229,9 @@ function Welcome() {
         Point your phone camera at the QR code your Lecturer shows. The first time, you’ll enter your student ID;
         after that, one scan checks you in.
       </p>
+      <span className="grow" />
+      {/* A full page load: the Lecturer app is its own route tree. */}
+      <a className="lecturer-link" href="/lecturer">Lecturer sign-in →</a>
     </main>
   );
 }

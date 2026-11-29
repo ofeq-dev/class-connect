@@ -5,6 +5,7 @@ export { cookieHeader, listen, openSse, signInLecturer, type SseEvent } from "./
 export {
   makeTestApp,
   TEST_COOKIE_SECRET,
+  TEST_ID_NUMBER,
   TEST_PASSWORD,
   type TestApp,
   type TestAppOptions,

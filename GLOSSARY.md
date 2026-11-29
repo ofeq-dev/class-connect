@@ -10,6 +10,10 @@ A set of simple, phone-first teaching tools for a live course: attendance, real-
 The person who runs a Course and its Sessions.
 _Avoid_: Teacher, instructor, admin
 
+**Lecturer ID**:
+The identity number the Lecturer signs in with, together with the password, and shown beside their name, such as 123456789. There is still one Lecturer; real accounts are v2.
+_Avoid_: Staff number, Lecturer id (the database row key)
+
 **Student**:
 A person enrolled in a Course who attends its Sessions.
 _Avoid_: Pupil, user, participant
