@@ -1,6 +1,6 @@
 # Class Connect
 
-A set of simple, phone-first teaching tools for a live course: attendance, real-time feedback, polls, lecture summaries and homework review.
+Simple, phone-first tools for teaching a live course: attendance, comments, polls, lecture summaries and homework review.
 
 ## Language
 
@@ -11,137 +11,149 @@ The person who runs a Course and its Sessions.
 _Avoid_: Teacher, instructor, admin
 
 **Lecturer ID**:
-The identity number the Lecturer signs in with, together with the password, and shown beside their name, such as 123456789. There is still one Lecturer; real accounts are v2.
-_Avoid_: Staff number, Lecturer id (the database row key)
+The number the Lecturer signs in with, along with a password, such as 123456789. It is only for signing in and is never shown as part of who the Lecturer is. For now there is one Lecturer; real accounts come in v2.
+_Avoid_: Staff number
 
 **Student**:
-A person enrolled in a Course who attends its Sessions.
+A person enrolled in a Course who comes to its Sessions.
 _Avoid_: Pupil, user, participant
 
 ### Teaching structure
 
 **Course**:
-An ongoing class with its enrolled Students, run by a Lecturer across many Sessions.
+A class that runs over many Sessions, with its own Students and one Lecturer.
 _Avoid_: Class, module
 
 **Roster**:
-The list of Students enrolled in a Course, imported by the Lecturer.
+The list of Students enrolled in a Course. The Lecturer imports it.
 _Avoid_: Class list, enrolment list, register
 
 **Session**:
-One meeting of a Course, scheduled for a date with a start and end time.
-_Avoid_: Class, lecture, meeting, lesson
+One meeting of a Course, on a date, with a start and end time. It is always named by its date and start time, such as "Tue 1 Dec 09:00".
+_Avoid_: Class, lecture, meeting, lesson, "Session 4"
 
 ### Attendance
 
 **Check-in**:
-A Student's act of recording that they are present at a Session, by scanning the Session's QR code. From the Classroom network it counts at once; from any other network it is Pending.
+A Student scanning the Session's QR code to say they are here. On the Classroom network it counts straight away. On any other network it is a Pending check-in.
 _Avoid_: Sign-in, registration, attendance mark
 
+**Check-in window**:
+The time when a Session takes Check-ins. The Lecturer opens and closes it, and can open it again; it closes by itself at midnight. While it is open, and only then, the QR code is on the projector. Manual marks work whether it is open or not.
+_Avoid_: Attendance period, registration window
+
 **Word link**:
-An easy-to-type link to a Session's Check-in page or to a Poll, made of three words, such as `cc.ofeq.dev/amber-otter-lamp`. It is shown under the QR code, for a phone that can't scan. A Session's code link (`/s/<code>`) still works.
+A three-word web address, such as `cc.ofeq.dev/amber-otter-lamp`, that leads to a Session's Check-in or to a Poll. It is shown under the QR code for phones that can't scan.
 _Avoid_: Short link, slug, code
 
 **Classroom network**:
-A network a Session accepts Check-ins from: the one the Lecturer's device is on when the Check-in window opens, plus any network approved for the Session.
+A network the Session accepts Check-ins from: the one the Lecturer is on when the Check-in window opens, plus any network the Lecturer approves.
 _Avoid_: Campus Wi-Fi, local network
 
 **Pending check-in**:
-A Check-in from a network that is not yet a Classroom network, waiting for that network to be approved; if the Check-in window closes first, the Student counts as Absent.
-_Avoid_: Unverified check-in, refused check-in
+A Check-in from a network that isn't a Classroom network yet. It waits for the Lecturer to approve that network. If the Check-in window closes first, the Student counts as absent.
+_Avoid_: Unverified check-in, refused check-in, waiting
 
 **Network approval**:
-The Lecturer making a network a Classroom network for one Session, with one tap; every Pending check-in from that network then counts. It is never remembered for later Sessions.
+The Lecturer turning a network into a Classroom network with one tap, for this Session only. Every Pending check-in from that network then counts.
 _Avoid_: Whitelisting, IP approval
 
 **Manual mark**:
-The Lecturer setting a Student's attendance for a Session directly, present or absent, at any time; it replaces whatever was recorded before. A later Check-in never replaces a Manual mark: after ✓ it changes nothing, and after ✕ it becomes a Held scan.
+The Lecturer marking a Student present or absent by hand, at any time. It replaces whatever was there before. A later Check-in never undoes it: after a present mark it changes nothing, and after an absent mark it becomes a Held check-in.
 _Avoid_: Override, manual check-in
 
-**Held scan**:
-A Check-in from a Student the Lecturer has Manual marked absent for this Session. It leaves the Student Absent and waits for the Lecturer: **Allow** makes them Present from the time of their first held scan, **Keep absent** leaves the mark. Like a Pending check-in it is held back for the Lecturer, but for a different reason, and it can still be allowed after the Check-in window closes; until then it counts as Absent.
-_Avoid_: Blocked check-in, override
-
-**Check-in window**:
-The period during which a Session accepts Check-ins, opened and closed by the Lecturer (and closed automatically at midnight); it may be reopened. Manual marks work whether it is open or not.
-_Avoid_: Attendance period, registration window
+**Held check-in**:
+A Check-in from a Student the Lecturer has marked absent by hand. The Student stays absent until the Lecturer decides: **Allow** makes them present from the time they first scanned, **Keep absent** leaves the mark. The Lecturer can decide even after the Check-in window closes.
+_Avoid_: Held scan, late scan, blocked check-in
 
 **Attendance sheet**:
-The per-Course record of who attended each Session: every Student on the Roster against every Session, each entry Present, Manual or Absent. Attendance belongs to the Roster entry, never to a phone.
+The Course's record of who came to each Session: every Student on the Roster against every Session, each marked Present, Manual or Absent. Attendance belongs to the Student's place on the Roster, not to a phone.
 _Avoid_: Register, attendance list, spreadsheet
 
-### Feedback
+### Comments and polls
 
 **Topic**:
-What a Comment or Poll is about: the Course in general, one Session, or a named item the Lecturer adds such as an assignment or exam.
+What a Comment or Poll is about: the Course in general, one Session, or something the Lecturer names, such as an assignment or an exam.
 _Avoid_: Subject, category, channel
 
 **Comment**:
-A message a Student sends the Lecturer about one Topic, named unless the Student chooses to send it anonymously; only the Lecturer and its author see it.
+A note a Student sends the Lecturer about one Topic. It carries the Student's name unless they choose to send it anonymously. Only the Lecturer and the Student who wrote it can see it.
 _Avoid_: Feedback, question, post, message
 
 **Poll**:
-A single-choice question the Lecturer puts to the Students about one Topic, open for a period the Lecturer sets.
-_Avoid_: Survey, quiz, vote
+A question with one-choice answers that the Lecturer asks the Students about one Topic. Only one Poll is open at a time: opening another closes the first. Until its results are shared, a closed Poll from today's Session can be Reopened or Restarted; one from an earlier Session can only be copied.
+_Avoid_: Survey, quiz
 
 **Vote**:
-A Student's one answer to a Poll, changeable while the Poll is open; the Lecturer sees only totals.
+A Student's one answer to a Poll. They can change it while the Poll is open. The Lecturer sees only the totals, never who voted for what.
 _Avoid_: Response, answer, ballot
 
+**Reopen**:
+Opening a closed Poll again with its Votes kept, so Students can vote or change their Vote. Not possible once its results are shared.
+_Avoid_: Resume, unclose
+
+**Restart**:
+Clearing all Votes on a closed Poll and opening it again from zero. Not possible once its results are shared.
+_Avoid_: Reset, rerun
+
 **Share results**:
-What the Lecturer does to show a closed Poll's totals to the Students and on the projector. Closing a Poll only ends voting; until its results are shared, only the Lecturer sees the totals. Sharing can't be undone.
+Showing a closed Poll's totals to the Students and on the projector. Closing a Poll only stops voting; until its results are shared, only the Lecturer sees them. It can't be undone.
 _Avoid_: Publish, reveal, release
 
-### Identity
+### Students' phones
 
 **Claim**:
-A Student taking ownership of their Roster entry, which binds them to the phone they claimed from.
+A Student finding their name on the Roster the first time they scan, which ties it to their phone. After that, one scan checks them in.
 _Avoid_: Registration, sign-up, login
 
 **Claim reset**:
-The Lecturer releasing a Claim so the Student can claim again.
+The Lecturer undoing a Claim, so the Student can claim again, for example on a new phone. Their attendance is kept.
 _Avoid_: Unbind, unlink, account reset
 
 ### Session summaries
 
 **Transcript**:
-The text record of what was said in a Session, with timestamps when it has them, uploaded by the Lecturer.
+A written record of what was said in a Session, with times if it has them. The Lecturer uploads it.
 _Avoid_: Captions, subtitles, recording
 
 **Session summary**:
-The AI-generated overview of a Session built from its Transcript, reviewed by the Lecturer before Students can see it.
+An overview of a Session written by AI from its Transcript. The Lecturer checks and edits it before Students can see it.
 _Avoid_: Video summary, lecture summary, notes
 
 ### Homework
 
 **Assignment**:
-A piece of homework the Lecturer sets on a Course, with instructions and a due date.
+A piece of homework the Lecturer sets, with instructions and a due date.
 _Avoid_: Homework (as a count noun), task, exercise
 
 **Submission**:
-A Student's single hand-in for an Assignment, as pasted text or a PDF; it can be replaced until the due date, and one handed in after it is Late.
+What a Student hands in for an Assignment: pasted text or a PDF. They can replace it until the due date. One handed in after the due date is Late.
 _Avoid_: Answer, upload, attempt
 
 **Criterion**:
-One of the 3–5 things an Assignment's Submissions are judged on, such as a single question or a skill; each Submission reaches one of three levels on it: Not yet, Partly or Secure.
-_Avoid_: Rubric item, question (as the unit of judgement), mark
+One of the 3–5 things an Assignment is judged on, such as a question or a skill. On each one, a Submission is at one of three levels: Not yet, Partly or Got it.
+_Avoid_: Rubric item, question (as the thing judged), mark, "Q1"
 
 **Review**:
-The judgement of one Submission: a level, evidence and feedback for every Criterion. Drafted automatically, it can be edited by the Lecturer and is seen by the Student only once released.
+The judgement of one Submission: for every Criterion, a level, the evidence for it and feedback. It starts as an automatic draft. Students see it only after Share reviews.
 _Avoid_: Grade, marking, feedback (as the whole)
 
-**Release**:
-The Lecturer publishing an Assignment's results all at once: every Student's Review and the class summary, which also opens Help requests and offers. It waits until every Submission handed in on time has a Review. The Review of a Late Submission is released on its own afterwards.
-_Avoid_: Publish, return, send out
+**Checked**:
+A Review the Lecturer has looked at and saved or approved, rather than left as an automatic draft. Reviews can be shared while some are unchecked, but the Lecturer is told first.
+_Avoid_: Approved, verified, final
+
+**Share reviews**:
+Showing every Student their Review, and the class summary, all at once. It also lets Students ask for or offer help. It can happen only once every on-time Submission has a Review; a Late Submission's Review is shared on its own afterwards. It can't be undone.
+_Avoid_: Release, publish, return, send out
 
 **Help request**:
-A Student asking, after Release, for a classmate's help with one Criterion of an Assignment where they reached Not yet or Partly; they do not know who might help.
+A Student asking for a classmate's help with one Criterion where they got Not yet or Partly. They don't know who will help.
 _Avoid_: Help ticket, plea
 
 **Helper**:
-A Student who reached Secure on a Criterion and offered, after Release, to help a classmate with it; they do not know who might ask.
+A Student who reached Got it on a Criterion and offered to help a classmate with it. They don't know who will ask.
 _Avoid_: Tutor, mentor, buddy
 
 **Help match**:
-The pairing of a Help request with a Helper's offer on the same Criterion, made by the app in one pass when the match deadline passes or the Lecturer matches early; only then do the two learn each other's names. After that pass no more Help requests or offers are taken.
-_Avoid_: Buddy pairing, peer assignment
+The app pairing each Help request with a Helper on the same Criterion, all in one go, at the match deadline or earlier if the Lecturer chooses. Only then do the two learn each other's names. After that, no new requests or offers are taken.
+_Avoid_: Buddy pairing, peer assignment, pairs
