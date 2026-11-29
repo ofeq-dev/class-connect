@@ -82,6 +82,7 @@
 .flow p { color: var(--muted); }
 .flow form { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
 .flow .grow { flex: 1; }
+.flow .lecturer-link { align-self: flex-start; color: var(--muted); font-size: 15px; font-weight: 700; }
 .st .lbl { font-size: 14px; font-weight: 700; }
 .st .id-input {
   width: 100%;

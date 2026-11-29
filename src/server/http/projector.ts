@@ -10,23 +10,30 @@ import type { AppDeps } from "./app";
  * What the Projector window shows, and everything it may know: the Course name; in QR mode the
  * Session's times, its QR code and the checked-in count; and any Poll on top of either mode, with its
  * question, options and vote count, and its totals once shared. Never a name, a Pending Check-in, a
- * Comment or a voter.
+ * Comment or a voter. `wordLink` is the Session's or the Poll's easy-to-type link (amber-otter-lamp),
+ * shown under its QR code.
  */
+export type ProjectedPoll = ProjectorPoll & { wordLink: string };
+
 export type ProjectorView =
-  | { courseName: string; mode: "blank"; sessionId: number | null; poll: ProjectorPoll | null }
+  | { courseName: string; mode: "blank"; sessionId: number | null; poll: ProjectedPoll | null }
   | {
       courseName: string;
       mode: "qr";
       sessionId: number;
       session: { date: string; start: string; end: string; qrCode: string };
+      wordLink: string;
       window: WindowState;
       checkedIn: number;
-      poll: ProjectorPoll | null;
+      poll: ProjectedPoll | null;
     };
 
-export function projectorView(deps: Pick<AppDeps, "course" | "attendance" | "feedback">, course: Course): ProjectorView {
+export function projectorView(deps: Pick<AppDeps, "course" | "attendance" | "feedback" | "wordLinks">, course: Course): ProjectorView {
   const projection = deps.course.projection(course.id);
-  const poll = projection.pollId === null ? null : deps.feedback.results(course.id, projection.pollId, "projector");
+  const poll =
+    projection.pollId === null
+      ? null
+      : { ...deps.feedback.results(course.id, projection.pollId, "projector"), wordLink: deps.wordLinks.forPoll(projection.pollId) };
   if (projection.mode === "blank" || projection.session === null) {
     return { courseName: course.name, mode: "blank", sessionId: projection.session?.id ?? null, poll };
   }
@@ -37,6 +44,7 @@ export function projectorView(deps: Pick<AppDeps, "course" | "attendance" | "fee
     mode: "qr",
     sessionId: id,
     session: { date, start, end, qrCode },
+    wordLink: deps.wordLinks.forSession(id),
     window: attendance.window.state,
     checkedIn: attendance.present,
     poll,

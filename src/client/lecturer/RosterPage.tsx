@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import { api, ok } from "../api";
-import { ResetIcon } from "./icons";
+import { EditIcon, ResetIcon, TrashIcon } from "./icons";
 import { useCourse, useCourseLive, useRoster } from "./queries";
 
 type Report = { added: number; alreadyOnRoster: number; problems: { line: number; reason: string; raw: string }[] };
@@ -37,6 +37,13 @@ export function RosterPage() {
   const reset = useMutation({
     mutationFn: async (entryId: number) =>
       ok(await routes[":entryId"]["reset-claim"].$post({ param: { courseId, entryId: String(entryId) } })),
+    onSuccess: refresh,
+  });
+
+  const [editing, setEditing] = useState<number | null>(null);
+  const remove = useMutation({
+    mutationFn: async (entryId: number) =>
+      ok(await routes[":entryId"].$delete({ param: { courseId, entryId: String(entryId) } })),
     onSuccess: refresh,
   });
 
@@ -114,30 +121,98 @@ export function RosterPage() {
           </div>
           {roster.data && entries.length === 0 && <p className="empty">Nobody on the Roster yet.</p>}
           <ul className="list">
-            {entries.map((e) => (
-              <li key={e.id}>
-                <span className="grow">
-                  <b dir="auto">{e.name}</b> <span className="muted num">{e.studentId}</span>
-                </span>
-                {e.claimed ? <span className="chip c-ok">Claimed</span> : <span className="chip c-mute">Not claimed</span>}
-                <button
-                  className="ib"
-                  aria-label={`Reset ${e.name}'s Claim`}
-                  title="Reset Claim"
-                  disabled={!e.claimed || reset.isPending}
-                  onClick={() => {
-                    if (confirm(`Reset ${e.name}'s Claim? Their phone stops working until they claim again. Attendance is kept.`)) {
-                      reset.mutate(e.id);
-                    }
-                  }}
-                >
-                  <ResetIcon />
-                </button>
-              </li>
-            ))}
+            {entries.map((e) =>
+              editing === e.id ? (
+                <li key={e.id}>
+                  <EditStudent courseId={courseId} entry={e} onDone={() => setEditing(null)} />
+                </li>
+              ) : (
+                <li key={e.id}>
+                  <span className="grow">
+                    <b dir="auto">{e.name}</b> <span className="muted num">{e.studentId}</span>
+                  </span>
+                  {e.claimed ? <span className="chip c-ok">Claimed</span> : <span className="chip c-mute">Not claimed</span>}
+                  <button className="ib" aria-label={`Edit ${e.name}`} title="Edit" onClick={() => setEditing(e.id)}>
+                    <EditIcon />
+                  </button>
+                  <button
+                    className="ib"
+                    aria-label={`Reset ${e.name}'s Claim`}
+                    title="Reset Claim"
+                    disabled={!e.claimed || reset.isPending}
+                    onClick={() => {
+                      if (confirm(`Reset ${e.name}'s Claim? Their phone stops working until they claim again. Attendance is kept.`)) {
+                        reset.mutate(e.id);
+                      }
+                    }}
+                  >
+                    <ResetIcon />
+                  </button>
+                  <button
+                    className="ib bad"
+                    aria-label={`Delete ${e.name}`}
+                    title="Delete"
+                    disabled={remove.isPending}
+                    onClick={() => {
+                      if (
+                        confirm(
+                          `Delete ${e.name} (${e.studentId}) from the Roster? Their attendance, Comments, Poll votes, ` +
+                            "Submissions with their Reviews, and Help requests and offers are deleted too (anyone they were " +
+                            "matched with for Help loses that match), and their phone stops working. This can't be undone. (To move them to a new phone, use Reset Claim instead.)",
+                        )
+                      ) {
+                        remove.mutate(e.id);
+                      }
+                    }}
+                  >
+                    <TrashIcon />
+                  </button>
+                </li>
+              ),
+            )}
           </ul>
+          {reset.error && <p className="error">{reset.error.message}</p>}
+          {remove.error && <p className="error">{remove.error.message}</p>}
         </section>
       </div>
     </div>
+  );
+}
+
+/** Corrects one Student's name and student ID in place; their Claim and records stay. */
+function EditStudent(props: { courseId: string; entry: { id: number; studentId: string; name: string }; onDone: () => void }) {
+  const client = useQueryClient();
+  const [form, setForm] = useState({ studentId: props.entry.studentId, name: props.entry.name });
+  const save = useMutation({
+    mutationFn: async () =>
+      ok(
+        await api.api.lecturer.courses[":courseId"].roster[":entryId"].$patch({
+          param: { courseId: props.courseId, entryId: String(props.entry.id) },
+          json: form,
+        }),
+      ),
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ["roster", Number(props.courseId)] });
+      props.onDone();
+    },
+  });
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    save.mutate();
+  }
+  return (
+    <form className="form-row" onSubmit={submit}>
+      <label className="field">
+        <span>Student ID</span>
+        <input type="text" required value={form.studentId} onChange={(e) => setForm({ ...form, studentId: e.target.value })} />
+      </label>
+      <label className="field">
+        <span>Name</span>
+        <input type="text" required dir="auto" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+      </label>
+      <button className="btn" type="submit" disabled={save.isPending}>Save</button>
+      <button className="link" type="button" onClick={props.onDone}>Cancel</button>
+      {save.error && <p className="error">{save.error.message}</p>}
+    </form>
   );
 }

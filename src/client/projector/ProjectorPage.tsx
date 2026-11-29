@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router";
 import { api, ApiError, ok } from "../api";
 import { useLiveEvents } from "../live";
+import { announceProjector } from "./presence";
 import { ProjectorView } from "./ProjectorView";
 
 /**
@@ -21,6 +22,9 @@ export function ProjectorPage() {
   const gone = view.error instanceof ApiError && view.error.status === 404;
   useLiveEvents(gone ? null : `/api/projector/${encodeURIComponent(secret)}/events`);
   const [fullScreen, setFullScreen] = useState(false);
+
+  // Tells the Lecturer's console in this browser that the window is open, however it was opened (#68).
+  useEffect(() => (gone ? undefined : announceProjector(secret)), [secret, gone]);
 
   useEffect(() => {
     document.title = "Class Connect · Projector";

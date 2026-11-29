@@ -261,7 +261,7 @@ select { border: 1.5px solid var(--line); border-radius: 4px; background: var(--
 .menu .menu-check { display: flex; align-items: center; gap: 10px; }
 .menu-check .grow { flex: 1; }
 
-/* Console header: projector control and its live thumbnail */
+/* Console header: projector control */
 .projctl { display: flex; align-items: center; gap: 12px; }
 .projctl-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 260px; text-align: end; }
 .seg { display: inline-flex; border: 1.5px solid var(--line); border-radius: 4px; overflow: hidden; }
@@ -280,13 +280,6 @@ select { border: 1.5px solid var(--line); border-radius: 4px; background: var(--
 .switch-sm::after { top: 2px; left: 2px; width: 16px; height: 16px; }
 .switch-sm[aria-checked="true"]::after { left: 16px; }
 @media (prefers-reduced-motion: reduce) { .switch::after { transition: none; } }
-.thumb { position: relative; width: 168px; padding: 0; border: 1.5px solid var(--ink); border-radius: 3px; background: #fff; overflow: hidden; flex: none; }
-.thumb:disabled { cursor: default; opacity: 1; }
-.thumb .off {
-  position: absolute; inset: 0; display: grid; place-items: center; padding: 6px;
-  background: rgb(32 39 46 / 0.72); color: #fff; font-size: 12px; font-weight: 700;
-}
-.thumb:hover .off { background: rgb(32 39 46 / 0.85); }
 @media (max-width: 900px) {
   .top { flex-wrap: wrap; }
   .projctl { order: 5; width: 100%; justify-content: flex-end; }

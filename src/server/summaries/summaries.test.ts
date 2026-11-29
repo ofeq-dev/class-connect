@@ -204,6 +204,7 @@ describe("Generate", () => {
     t.fakes.llm.reply("summarise", A_REPLY);
     summaries().generate(sessionId);
     await t.jobs.runDue();
+    await summaries().uploadTranscript(sessionId, { text: "Dana Levi: The corrected Transcript." });
     t.fakes.llm.reply("summarise", { ...A_REPLY, overview: "A second take." });
     summaries().generate(sessionId);
     await t.jobs.runDue();
@@ -217,6 +218,27 @@ describe("Generate", () => {
     expect(versions[1]!.markdown).toContain("introduced requirements");
   });
 
+  it("offers regenerating only once a different Transcript is uploaded", async () => {
+    t.fakes.llm.reply("summarise", A_REPLY);
+    expect(summaries().forLecturer(sessionId).canGenerate).toBe(true);
+    summaries().generate(sessionId);
+    expect(summaries().forLecturer(sessionId).canGenerate).toBe(false); // summarising
+    await t.jobs.runDue();
+
+    expect(summaries().forLecturer(sessionId).canGenerate).toBe(false);
+    expect(() => summaries().generate(sessionId)).toThrow(/different Transcript/);
+    await summaries().uploadTranscript(sessionId, { fileName: "again.vtt", text: VTT });
+    expect(summaries().forLecturer(sessionId).canGenerate).toBe(false);
+
+    await summaries().uploadTranscript(sessionId, { text: "Dana Levi: A corrected Transcript about requirements." });
+    expect(summaries().forLecturer(sessionId).canGenerate).toBe(true);
+    summaries().generate(sessionId);
+    await t.jobs.runDue();
+    const view = summaries().forLecturer(sessionId);
+    expect(view.versions).toHaveLength(2);
+    expect(view.canGenerate).toBe(false);
+  });
+
   it("publishes a notice for Summarising…, done and failed", async () => {
     t.fakes.llm.reply("summarise", A_REPLY);
     summaries().generate(sessionId);
@@ -224,10 +246,12 @@ describe("Generate", () => {
     await t.jobs.runDue();
     expect(summaryNotices()).toHaveLength(2);
 
+    await summaries().uploadTranscript(sessionId, { text: "Dana Levi: The corrected Transcript." });
+    expect(summaryNotices()).toHaveLength(3);
     t.fakes.llm.fail("summarise", "timeout");
     summaries().generate(sessionId);
     await t.jobs.runDue();
-    expect(summaryNotices()).toHaveLength(4);
+    expect(summaryNotices()).toHaveLength(5);
     expect(summaryNotices().every((n) => n.courseId === courseId && n.audience === "lecturer")).toBe(true);
     expect(summaryNotices().every((n) => n.notice.id === sessionId)).toBe(true);
   });

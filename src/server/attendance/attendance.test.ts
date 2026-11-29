@@ -771,3 +771,30 @@ const comparable = (s: AttendanceSheet) => ({
   students: s.students.map(({ studentId, name, marks, attended, percent }) => ({ studentId, name, marks, attended, percent })),
   headcount: s.headcount,
 });
+
+describe("Deleting a Student's attendance", () => {
+  it("removes their Check-ins, marks and held scans in every Session, and nobody else's", () => {
+    const later = aSession(t, courseId, { start: "12:00", end: "13:00" });
+    attendance().openWindow(session.id, LECTURER);
+    checkIn(dana, "147.235.10.21");
+    checkIn(omar, "147.235.10.22");
+    attendance().mark(later.id, dana.id, false);
+    attendance().openWindow(later.id, LECTURER);
+    attendance().checkIn(later.id, dana.id, "147.235.10.21", "device-1001");
+    t.fakes.events.clear();
+
+    attendance().deleteStudentData(dana.id);
+
+    expect(attendance().isPresent(session.id, dana.id)).toBe(false);
+    expect(attendance().isPresent(session.id, omar.id)).toBe(true);
+    expect(attendance().heldScans(later.id)).toEqual([]);
+    expect(attendance().forLecturer(later.id).held).toEqual([]);
+    expect(attendance().headcounts(courseId)[session.id]).toBe(1);
+    expect(t.fakes.events.published).toEqual(
+      expect.arrayContaining([
+        { courseId, audience: "lecturer", notice: { type: "attendance.changed", id: session.id } },
+        { courseId, audience: "lecturer", notice: { type: "attendance.changed", id: later.id } },
+      ]),
+    );
+  });
+});

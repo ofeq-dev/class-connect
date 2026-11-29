@@ -62,6 +62,7 @@ describe("The Projector window link", () => {
       mode: "qr",
       sessionId: session.id,
       session: { date: session.date, start: session.start, end: session.end, qrCode: session.qrCode },
+      wordLink: t.modules.wordLinks.forSession(session.id),
       window: "open",
       checkedIn: 1,
       poll: null,
@@ -118,6 +119,7 @@ describe("The Projector window link", () => {
           { id: poll.options[1]!.id, label: "No", votes: null },
         ],
       },
+      wordLink: t.modules.wordLinks.forPoll(poll.id),
     });
     type Shown = { mode: string; poll: { options: { votes: number | null }[] } | null };
     const shown = async () => (await (await get(`/api/projector/${await secret()}`)).json()) as Shown;
@@ -146,7 +148,7 @@ describe("The Projector window link", () => {
     expect((await send("PATCH", sessionPath(), { projectedPollId: theirs.id }, lecturer)).status).toBe(404);
   });
 
-  it("gives the console what the class sees, for its thumbnail", async () => {
+  it("gives the console what the class sees, for its projector control", async () => {
     await setMode("qr");
     const body = await (await get(`${coursePath()}/projector`, lecturer)).json();
     expect(body).toMatchObject({ secret: await secret(), view: { mode: "qr", sessionId: session.id, checkedIn: 0 } });

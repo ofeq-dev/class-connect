@@ -4,6 +4,8 @@ import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqli
 export const lecturer = sqliteTable("lecturer", {
   id: integer("id").primaryKey(),
   name: text("name").notNull(),
+  /** The Lecturer ID shown beside their name; a display value (real accounts are v2). */
+  idNumber: text("id_number"),
 });
 
 export const course = sqliteTable(

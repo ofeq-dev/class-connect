@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "2af4c155-e056-4f40-b429-507914a1bf62",
+  "id": "28b68b5f-e496-4cfc-8f43-8187fa5b1914",
   "prevId": "e4e5da2f-b5fb-4a51-9e62-7e54735c3a60",
   "tables": {
     "approved_network": {
@@ -375,6 +375,13 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "id_number": {
+          "name": "id_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {},
@@ -704,13 +711,6 @@
         },
         "closed_at": {
           "name": "closed_at",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "results_shared_at": {
-          "name": "results_shared_at",
           "type": "integer",
           "primaryKey": false,
           "notNull": false,

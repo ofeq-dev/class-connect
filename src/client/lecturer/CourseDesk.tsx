@@ -1,4 +1,3 @@
-import { clockTime } from "../time";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
@@ -6,20 +5,20 @@ import { isOpen, openByTopic } from "../../shared/feedback";
 import { api, ok } from "../api";
 import { EditIcon, TrashIcon } from "./icons";
 import { AttendanceSheetItem } from "./AttendanceSheetItem";
+import { CommentCard, useSetStatus } from "./CommentsColumn";
 import { DiagnosticsItem } from "./DiagnosticsItem";
 import { LlmUsage } from "./LlmUsage";
 import { Menu } from "./Menu";
+import { useProjectorLink, useProjectorWindow } from "./projectorWindow";
 import {
   ASSIGNMENT_STATE_LABEL,
   formatDate,
   formatInstant,
-  projectorUrl,
   SUMMARY_STATE_LABEL,
   useAssignments,
   useCourse,
   useCourseLive,
   useComments,
-  useProjector,
   useRoster,
   useSessions,
   useSummaries,
@@ -135,12 +134,14 @@ function SessionsSection({ courseId }: { courseId: string }) {
   );
 }
 
-/** Open Comments at a glance: how many, the latest few, and the all-comments screen. */
+/** Open Comments at a glance, pinned first, with the same actions as the all-comments screen. */
 function CommentsSection({ courseId }: { courseId: string }) {
   const comments = useComments(courseId);
+  const setStatus = useSetStatus(courseId);
   const open = comments.data?.filter((c) => isOpen(c.status)) ?? [];
-  const pinned = open.filter((c) => c.status === "pinned").length;
+  const pinned = open.filter((c) => c.status === "pinned");
   const perTopic = openByTopic(open);
+  const shown = [...pinned, ...open.filter((c) => c.status !== "pinned")].slice(0, 5);
   return (
     <section className="sec" data-s="cm">
       <div className="sec-head">
@@ -152,7 +153,7 @@ function CommentsSection({ courseId }: { courseId: string }) {
       )}
       {comments.data && comments.data.length > 0 && (
         <p>
-          <b className="num">{open.length}</b> open{pinned > 0 && <>, <b className="num">{pinned}</b> pinned</>}, of{" "}
+          <b className="num">{open.length}</b> open{pinned.length > 0 && <>, <b className="num">{pinned.length}</b> pinned</>}, of{" "}
           <span className="num">{comments.data.length}</span> in all.
         </p>
       )}
@@ -165,15 +166,24 @@ function CommentsSection({ courseId }: { courseId: string }) {
           ))}
         </p>
       )}
-      <ul className="list" aria-label="Latest open Comments">
-        {open.slice(0, 3).map((c) => (
-          <li key={c.id}>
-            <span className="grow">{c.text}</span>
-            <span className="muted small">{c.author?.name ?? "Anonymous"} · {c.topicName} · {clockTime(c.createdAt)}</span>
-          </li>
+      <div className="cm-list" aria-label="Open Comments">
+        {shown.map((c) => (
+          <CommentCard
+            key={c.id}
+            c={c}
+            showDate
+            act={(status) => setStatus.mutate({ before: [{ id: c.id, status: c.status }], status })}
+          />
         ))}
-      </ul>
+      </div>
+      {open.length > shown.length && (
+        <Link className="more" to={`/lecturer/courses/${courseId}/comments`}>
+          {open.length - shown.length} more open
+        </Link>
+      )}
       {comments.error && <p className="error">{comments.error.message}</p>}
+      {setStatus.error && <p className="error">{setStatus.error.message}</p>}
+      {setStatus.toast}
     </section>
   );
 }
@@ -373,27 +383,8 @@ function SessionForm(props: {
  * classroom PC. "New link" replaces it, and the old one stops working (say, after it was shared).
  */
 function ProjectorSection({ courseId }: { courseId: string }) {
-  const client = useQueryClient();
-  const projector = useProjector(courseId);
-  const [copied, setCopied] = useState(false);
-  const renew = useMutation({
-    mutationFn: async () =>
-      ok(await api.api.lecturer.courses[":courseId"].projector["new-link"].$post({ param: { courseId } })),
-    onSuccess: (data) => {
-      client.setQueryData(["projector", "course", Number(courseId)], data);
-      setCopied(false);
-    },
-  });
-  const url = projector.data ? projectorUrl(projector.data.secret) : "";
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  }
+  const { projector, url, copied, copy, renew, makeNew } = useProjectorLink(courseId);
+  const { openWindow } = useProjectorWindow(projector.data?.secret);
 
   return (
     <section className="sec" data-s="att">
@@ -412,19 +403,10 @@ function ProjectorSection({ courseId }: { courseId: string }) {
             <button type="button" className="btn-line btn-sm" onClick={() => void copy()}>
               {copied ? "Copied" : "Copy link"}
             </button>
-            <a className="btn-line btn-sm" href={url} target="cc-projector" rel="noopener">
+            <button type="button" className="btn-line btn-sm" onClick={openWindow}>
               Open
-            </a>
-            <button
-              type="button"
-              className="btn-line btn-sm"
-              disabled={renew.isPending}
-              onClick={() => {
-                if (confirm("Make a new projector link? The old one stops working at once, including on a classroom PC.")) {
-                  renew.mutate();
-                }
-              }}
-            >
+            </button>
+            <button type="button" className="btn-line btn-sm" disabled={renew.isPending} onClick={makeNew}>
               {renew.isPending ? "Making…" : "New link"}
             </button>
           </div>

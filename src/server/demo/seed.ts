@@ -9,12 +9,29 @@ import type { JobWorker } from "../jobs";
 import type { SummariesModule } from "../summaries";
 import { FIXTURES_DIR } from "./rehearsal";
 
+/** The main demo Course: the one the demo runs in. */
 export const DEMO_COURSE_NAME = "Software Engineering (demo)";
 
-/** The demo Course, or one an earlier seed set aside by renaming it "… (replaced <instant>)". */
+/**
+ * The other demo Courses, so "Your Courses" isn't a list of one. Lighter: a Roster of 16 (Student IDs
+ * from `firstId`, names from ROSTER starting at `rosterFrom`, so each Course shows different people),
+ * three held Sessions, one today and one upcoming.
+ */
+const OTHER_DEMO_COURSES = [
+  { name: "Data Structures (demo)", firstId: 2001, rosterFrom: 12, today: { start: "14:00", end: "15:30" } },
+  { name: "Human–Computer Interaction (demo)", firstId: 3001, rosterFrom: 26, today: { start: "16:00", end: "17:00" } },
+];
+
+/** Every Course the seed makes, and so every Course `--replace` deletes. */
+export const DEMO_COURSE_NAMES: readonly string[] = [DEMO_COURSE_NAME, ...OTHER_DEMO_COURSES.map((c) => c.name)];
+
+/** Summaries translate into these, in this order. */
+const LANGUAGES = ["en", "he", "ar", "ru"];
+
+/** A demo Course, or one an earlier seed set aside by renaming it "… (replaced <instant>)". */
 const SET_ASIDE = /^ \(replaced \d{4}-\d{2}-\d{2}T\d{2}:\d{2}\)$/;
 const isDemoCourse = (name: string) =>
-  name.startsWith(DEMO_COURSE_NAME) && (name === DEMO_COURSE_NAME || SET_ASIDE.test(name.slice(DEMO_COURSE_NAME.length)));
+  DEMO_COURSE_NAMES.some((demo) => name === demo || (name.startsWith(demo) && SET_ASIDE.test(name.slice(demo.length))));
 
 /** The seed moves the modules' Clock to each moment it re-enacts. */
 export interface SettableClock extends Clock {
@@ -47,6 +64,7 @@ export interface SeedOptions {
 }
 
 export interface SeedResult {
+  /** The main demo Course. */
   courseId: number;
   demoSessionId: number;
   assignmentId: number;
@@ -93,8 +111,24 @@ const CLASSROOM = (n: number) => `198.51.100.${n}`;
 const MOBILE = (n: number) => `203.0.113.${n}`;
 
 const MIN = 60_000;
+/** The lab Session today: this long, and this long after the demo Session (or before it, if it would run past midnight). */
+const LAB_MINUTES = 90;
+const LAB_GAP = 30;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+const timeOf = (minutes: number) =>
+  `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+
+/** Today's second Session, so the Course desk shows two tiles: after the demo Session if it fits the day, else before. */
+function labTimes(start: string, end: string): { start: string; end: string } {
+  const after = minutesOf(end) + LAB_GAP;
+  if (after + LAB_MINUTES < 24 * 60) return { start: timeOf(after), end: timeOf(after + LAB_MINUTES) };
+  const before = minutesOf(start) - LAB_GAP - LAB_MINUTES;
+  if (before >= 0) return { start: timeOf(before), end: timeOf(before + LAB_MINUTES) };
+  throw new Error("Leave two hours before or after the demo Session for today's lab Session.");
+}
 
 function addDays(date: string, days: number): string {
   const [y, m, d] = date.split("-").map(Number) as [number, number, number];
@@ -119,11 +153,13 @@ export async function deleteDemoCourses(deps: { modules: SeedDeps["modules"]; le
 }
 
 /**
- * `seed:demo`: builds the demo Course through module operations only, re-enacting its past on
- * the Clock: four weekly Sessions with attendance, Comments and a Poll, last Session's
- * published summary, and Assignment 2 with eight Submissions. Nothing moves past the Clock's
- * starting moment except the Late Submission when the due date is still ahead, and the Clock
- * is put back at the end.
+ * `seed:demo`: builds the demo Courses through module operations only, re-enacting their past on
+ * the Clock. The main one has four weekly Sessions with attendance, Comments and a Poll, last
+ * Session's published summary, Assignment 2 with eight Submissions, the demo Session and a lab
+ * today, and two upcoming Sessions; the others a Roster, three Sessions with attendance, one
+ * today and one upcoming. Nothing moves past the Clock's starting
+ * moment except the Late Submission when the due date is still ahead, and the Clock is put back
+ * at the end.
  */
 export async function seedDemo(deps: SeedDeps, options: SeedOptions): Promise<SeedResult> {
   const { course, attendance, feedback, summaries, homework } = deps.modules;
@@ -134,25 +170,67 @@ export async function seedDemo(deps: SeedDeps, options: SeedOptions): Promise<Se
   if (!DATE.test(options.date) || !TIME.test(options.start) || !TIME.test(options.end) || options.start >= options.end) {
     throw new Error("Give --date YYYY-MM-DD, --start HH:MM and --end HH:MM, with the start before the end.");
   }
+  const lab = labTimes(options.start, options.end);
   const limit = clock.now();
   const at = (instant: Date) => clock.set(instant < limit ? instant : limit);
   const local = (date: string, time: string, plusMinutes = 0) =>
     new Date(localInstant(date, time, timeZone).getTime() + plusMinutes * MIN);
 
-  if (!options.replace && course.listCourses(lecturerId).some((c) => c.name === DEMO_COURSE_NAME)) {
-    throw new Error(`A Course named "${DEMO_COURSE_NAME}" already exists. Run again with --replace to seed a fresh one.`);
+  const existing = course.listCourses(lecturerId).find((c) => DEMO_COURSE_NAMES.includes(c.name));
+  if (!options.replace && existing) {
+    throw new Error(`A Course named "${existing.name}" already exists. Run again with --replace to seed fresh demo Courses.`);
   }
   await deleteDemoCourses({ modules: deps.modules, lecturerId });
 
+  /**
+   * Attendance for a held Session: most check in on the classroom network, a few from mobile data
+   * (never approved, so Absent once the window closes), some don't come; one Manual present and
+   * one Manual absent. `variant` changes who, Session to Session.
+   */
+  const holdSession = (session: Session, variant: number, roster: RosterEntry[]) => {
+    at(local(session.date, session.start, -5));
+    attendance.openWindow(session.id, { ipv4: CLASSROOM(2), ipv6: null });
+    const absent: RosterEntry[] = [];
+    roster.forEach((e, i) => {
+      if ((i * 7 + variant * 3) % 10 === 0) return absent.push(e);
+      at(local(session.date, session.start, (i % 12) - 4));
+      const mobile = (i + variant) % 13 === 0;
+      attendance.checkIn(session.id, e.id, mobile ? MOBILE(10 + i) : CLASSROOM(10 + i), `seed-${e.courseId}-${e.studentId}`);
+    });
+    at(local(session.date, session.start, 20));
+    attendance.mark(session.id, absent[0]!.id, true);
+    attendance.mark(session.id, roster[(variant * 11 + 6) % roster.length]!.id, false);
+    at(local(session.date, session.end));
+    attendance.closeWindow(session.id);
+  };
+
   try {
     const pastDates = [28, 21, 14, 7].map((d) => addDays(options.date, -d));
-    at(local(pastDates[0]!, options.start, -7 * 24 * 60));
+    const upcomingDates = [7, 14].map((d) => addDays(options.date, d));
+    const created = local(pastDates[0]!, options.start, -7 * 24 * 60);
+
+    for (const other of OTHER_DEMO_COURSES) {
+      at(created);
+      const id = course.createCourse(lecturerId, other.name).id;
+      course.updateCourse(id, { translationLanguages: LANGUAGES });
+      const names = [...ROSTER.slice(other.rosterFrom), ...ROSTER.slice(0, other.rosterFrom)].slice(0, 16);
+      const otherRoster = names.map((name, i) => course.addRosterEntry(id, String(other.firstId + i), name));
+      const { start, end } = other.today;
+      const sessions = [...pastDates.slice(1), options.date, upcomingDates[0]!].map((date) =>
+        course.createSession(id, { date, start, end }),
+      );
+      sessions.slice(0, 3).forEach((session, s) => holdSession(session, s, otherRoster));
+    }
+
+    at(created);
     const courseId = course.createCourse(lecturerId, DEMO_COURSE_NAME).id;
-    course.updateCourse(courseId, { translationLanguages: ["ar", "ru"] });
+    course.updateCourse(courseId, { translationLanguages: LANGUAGES });
     const roster = ROSTER.map((name, i) => course.addRosterEntry(courseId, String(1001 + i), name));
     const entry = (studentId: string) => roster.find((e) => e.studentId === studentId)!;
     const past = pastDates.map((date) => course.createSession(courseId, { date, start: options.start, end: options.end }));
     const demo = course.createSession(courseId, { date: options.date, start: options.start, end: options.end });
+    course.createSession(courseId, { date: options.date, ...lab });
+    for (const date of upcomingDates) course.createSession(courseId, { date, start: options.start, end: options.end });
     feedback.addTopic(courseId, "Assignment 2");
     const topics = feedback.listTopics(courseId);
     const topicOf = (session: Session) => topics.find((x) => x.sessionId === session.id)!.id;
@@ -167,24 +245,7 @@ export async function seedDemo(deps: SeedDeps, options: SeedOptions): Promise<Se
       return made.id;
     };
 
-    past.forEach((session, s) => {
-      // Attendance: most check in on the classroom network, a few from mobile data (never approved,
-      // so Absent once the window closes), some don't come; one Manual present and one Manual absent.
-      at(local(session.date, session.start, -5));
-      attendance.openWindow(session.id, { ipv4: CLASSROOM(2), ipv6: null });
-      const absent: RosterEntry[] = [];
-      roster.forEach((e, i) => {
-        if ((i * 7 + s * 3) % 10 === 0) return absent.push(e);
-        at(local(session.date, session.start, (i % 12) - 4));
-        const mobile = (i + s) % 13 === 0;
-        attendance.checkIn(session.id, e.id, mobile ? MOBILE(10 + i) : CLASSROOM(10 + i), `seed-${e.studentId}`);
-      });
-      at(local(session.date, session.start, 20));
-      attendance.mark(session.id, absent[0]!.id, true);
-      attendance.mark(session.id, roster[(s * 11 + 6) % 40]!.id, false);
-      at(local(session.date, session.end));
-      attendance.closeWindow(session.id);
-    });
+    past.forEach((session, s) => holdSession(session, s, roster));
 
     const during = (session: Session, minutes: number) => at(local(session.date, session.start, minutes));
     const [s1, s2, s3, s4] = past as [Session, Session, Session, Session];
@@ -284,7 +345,10 @@ export async function seedDemo(deps: SeedDeps, options: SeedOptions): Promise<Se
     }));
     const report = [
       `Seeded "${DEMO_COURSE_NAME}" (Course ${courseId}): 40 unclaimed Students (IDs 1001–1040), 4 past Sessions,`,
-      `the demo Session on ${options.date} ${options.start}–${options.end} at /s/${demo.qrCode}, and Assignment 2 due ${dueAt.toISOString()}.`,
+      `the demo Session on ${options.date} ${options.start}–${options.end} at /s/${demo.qrCode}, a lab ${lab.start}–${lab.end},`,
+      `2 upcoming Sessions, and Assignment 2 due ${dueAt.toISOString()}.`,
+      `Also seeded ${OTHER_DEMO_COURSES.map((c) => `"${c.name}" (today ${c.today.start}–${c.today.end})`).join(" and ")},`,
+      `Sign in with Lecturer ID ${course.readLecturer(lecturerId).idNumber} (LECTURER_ID_NUMBER).`,
       "Demo IDs with a Submission (claim one on a phone to show Release and Help):",
       ...submitters.map((s) => `  ${s.studentId}  ${s.name}${s.pdf ? "  (PDF)" : ""}${s.late ? "  (Late)" : ""}`),
       ...(limit < dueAt ? [`Note: Assignment 2 isn't due until ${dueAt.toISOString()}; the review run can start after that.`] : []),
