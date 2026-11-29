@@ -133,7 +133,7 @@ describe("The Projector window link", () => {
     expect((await send("PATCH", sessionPath(), { projectorMode: "poll", projectedPollId: theirs.id }, lecturer)).status).toBe(404);
   });
 
-  it("gives the console what the class sees, for its thumbnail", async () => {
+  it("gives the console what the class sees, for its projector control", async () => {
     await setMode("qr");
     const body = await (await get(`${coursePath()}/projector`, lecturer)).json();
     expect(body).toMatchObject({ secret: await secret(), view: { mode: "qr", sessionId: session.id, checkedIn: 0 } });

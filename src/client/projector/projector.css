@@ -1,5 +1,5 @@
 /* The Projector window: always light whatever the room or the OS theme, 16:9, sized in container
-   units (cqw) so the console's thumbnail is the same picture at any size. */
+   units (cqw) so it is the same picture at any window size. */
 .proj {
   container-type: inline-size;
   aspect-ratio: 16 / 9;
