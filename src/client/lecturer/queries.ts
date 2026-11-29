@@ -222,7 +222,10 @@ export function useSessionPolls(courseId: string, sessionId: string) {
 
 export type LecturerPoll = NonNullable<ReturnType<typeof useSessionPolls>["data"]>[number];
 
-/** The Poll column's one Poll: the focused one, else an open one, else the next scheduled. */
+/**
+ * The Poll column's one Poll: the focused one, else an open one, else the next scheduled, else the
+ * most recent (so a closed or shared Poll stays put after a reload until a new one is made).
+ */
 export function currentPoll(polls: LecturerPoll[] | undefined, focus: number | null): LecturerPoll | undefined {
   if (!polls) return undefined;
   return (
@@ -230,6 +233,13 @@ export function currentPoll(polls: LecturerPoll[] | undefined, focus: number | n
     polls.find((p) => p.status === "open") ??
     polls
       .filter((p) => p.status === "scheduled")
-      .sort((a, b) => (a.opensAt ?? "").localeCompare(b.opensAt ?? ""))[0]
+      .sort((a, b) => (a.opensAt ?? "").localeCompare(b.opensAt ?? ""))[0] ??
+    polls.reduce<LecturerPoll | undefined>((best, p) => (!best || lastTouched(p) >= lastTouched(best) ? p : best), undefined)
   );
+}
+
+/** When a Poll was last made, opened or closed (ISO strings compare in time order). */
+function lastTouched(p: LecturerPoll): string {
+  const now = new Date().toISOString();
+  return [p.createdAt, p.opensAt, p.closesAt].filter((t): t is string => t !== null && t <= now).sort().at(-1)!;
 }

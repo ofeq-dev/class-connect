@@ -55,9 +55,11 @@ const pollBody = (b: Body) => ({
   options: Array.isArray(b.options) ? b.options.map(str) : [],
   opensAt: optStr(b.opensAt),
   closeAfterMinutes: typeof b.closeAfterMinutes === "number" ? b.closeAfterMinutes : undefined,
+  /** On an edit: the Lecturer confirmed that changing the answers clears the Votes. */
+  clearVotes: b.clearVotes === true,
 });
 
-function pollInput(body: ReturnType<typeof pollBody>): PollInput {
+function pollInput({ clearVotes: _, ...body }: ReturnType<typeof pollBody>): PollInput {
   const at = body.opensAt && body.opensAt !== "now" ? new Date(body.opensAt) : null;
   return {
     ...body,
@@ -376,10 +378,20 @@ export function lecturerRoutes(deps: AppDeps) {
       c.json(deps.feedback.createPoll(ownCourse(c).id, pollInput(c.req.valid("json"))), 201),
     )
     .put("/courses/:courseId/polls/:pollId", requireLecturer, json(pollBody), (c) =>
-      c.json(deps.feedback.updatePoll(ownCourse(c).id, idParam(c, "pollId"), pollInput(c.req.valid("json")))),
+      c.json(
+        deps.feedback.updatePoll(ownCourse(c).id, idParam(c, "pollId"), pollInput(c.req.valid("json")), {
+          clearVotes: c.req.valid("json").clearVotes,
+        }),
+      ),
     )
     .post("/courses/:courseId/polls/:pollId/open", requireLecturer, (c) =>
       c.json(deps.feedback.openPoll(ownCourse(c).id, idParam(c, "pollId"))),
+    )
+    .post("/courses/:courseId/polls/:pollId/reopen", requireLecturer, (c) =>
+      c.json(deps.feedback.reopenPoll(ownCourse(c).id, idParam(c, "pollId"))),
+    )
+    .post("/courses/:courseId/polls/:pollId/restart", requireLecturer, (c) =>
+      c.json(deps.feedback.restartPoll(ownCourse(c).id, idParam(c, "pollId"))),
     )
     .post("/courses/:courseId/polls/:pollId/close", requireLecturer, (c) =>
       c.json(deps.feedback.closePoll(ownCourse(c).id, idParam(c, "pollId"))),

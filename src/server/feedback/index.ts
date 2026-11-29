@@ -11,7 +11,9 @@ import { createPollOps, type PollOps } from "./polls";
 import { comment as commentTable, poll as pollTable, topic as topicTable, vote as voteTable } from "./schema";
 
 export type {
+  EditOptions,
   LecturerPoll,
+  PollChange,
   PollInput,
   PollResults,
   PollStatus,
@@ -385,6 +387,7 @@ export function createFeedbackModule({
       return row.courseId;
     },
     scheduleChanged,
+    timeZone,
   });
 
   return {

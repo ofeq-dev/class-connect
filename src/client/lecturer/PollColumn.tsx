@@ -3,15 +3,17 @@ import { TimeInput } from "../TimeInput";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, ok } from "../api";
+import { useToast } from "../toast";
 import { currentPoll, useProjector, useSessionPolls, useTopics, type LecturerPoll } from "./queries";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /**
  * The live console's Poll column (pink): the current Poll (the last one touched, else open, else next
- * scheduled), the rest behind "All polls (n)", and "+ New poll" always. Closing ends voting; the
- * totals stay the Lecturer's until "Share results". "Show on projector" puts the Poll over the
- * header's Show QR switch.
+ * scheduled, else the most recent), the rest behind "All polls (n)", and "+ New poll" always. Closing
+ * ends voting; then Reopen (Votes kept), Restart (Votes cleared) or Share results. Only one Poll is
+ * open at a time: when an action closes another, a toast says so with Undo (reopening it).
+ * "Show on projector" puts the Poll over the header's Show QR switch.
  */
 export function PollColumn(props: { courseId: string; sessionId: string }) {
   const { courseId, sessionId } = props;
@@ -22,13 +24,22 @@ export function PollColumn(props: { courseId: string; sessionId: string }) {
   const [form, setForm] = useState<FormState | null>(null);
   const [listOpen, setListOpen] = useState(false);
   const current = currentPoll(polls.data, focus);
+  const toast = useToast();
 
   const pollRoute = api.api.lecturer.courses[":courseId"].polls[":pollId"];
   const refetch = () => client.invalidateQueries({ queryKey: ["polls"] });
+  /** After an action that opened a Poll: say which open one it closed, with Undo. */
+  const closedOther = (poll: PollChange) => {
+    const other = poll.closedPoll;
+    if (!other) return;
+    toast.show(`Closed “${other.question || "Untitled poll"}”`, () => action.mutate({ id: other.id, verb: "reopen" }));
+  };
   const action = useMutation({
-    mutationFn: async ({ id, verb }: { id: number; verb: "open" | "close" | "share" | "copy" }) => {
+    mutationFn: async ({ id, verb }: { id: number; verb: Verb }): Promise<LecturerPoll & Partial<PollChange>> => {
       const param = { courseId, pollId: String(id) };
       if (verb === "open") return ok(await pollRoute.open.$post({ param }));
+      if (verb === "reopen") return ok(await pollRoute.reopen.$post({ param }));
+      if (verb === "restart") return ok(await pollRoute.restart.$post({ param }));
       if (verb === "close") return ok(await pollRoute.close.$post({ param }));
       if (verb === "share") return ok(await pollRoute.share.$post({ param }));
       return ok(await pollRoute.copy.$post({ param }));
@@ -37,8 +48,13 @@ export function PollColumn(props: { courseId: string; sessionId: string }) {
       void refetch();
       if (verb === "copy") setForm(formFrom(poll));
       else setFocus(poll.id);
+      if (poll.closedPoll) closedOther(poll as PollChange);
     },
   });
+  const act = (p: LecturerPoll, verb: Verb) => {
+    if (verb === "restart" && p.votes > 0 && !confirm(`Restart this Poll? This clears ${plural(p.votes, "Vote")}.`)) return;
+    action.mutate({ id: p.id, verb });
+  };
   const project = useMutation({
     mutationFn: async (pollId: number | null) =>
       ok(
@@ -67,7 +83,10 @@ export function PollColumn(props: { courseId: string; sessionId: string }) {
           initial={form}
           onDone={(poll) => {
             setForm(null);
-            if (poll) setFocus(poll.id);
+            if (poll) {
+              setFocus(poll.id);
+              closedOther(poll);
+            }
           }}
         />
       ) : (
@@ -77,7 +96,7 @@ export function PollColumn(props: { courseId: string; sessionId: string }) {
               poll={current}
               onScreen={current ? onScreen(current) : false}
               busy={action.isPending || project.isPending}
-              act={(verb) => current && action.mutate({ id: current.id, verb })}
+              act={(verb) => current && act(current, verb)}
               project={(show) => current && project.mutate(show ? current.id : null)}
               edit={() => current && setForm(formFrom(current))}
             />
@@ -86,6 +105,7 @@ export function PollColumn(props: { courseId: string; sessionId: string }) {
         )
       )}
       {error && <p className="error" role="alert">{error.message}</p>}
+      {toast.view}
       {polls.data && polls.data.length > 0 && (
         <>
           <button className="more" onClick={() => setListOpen(!listOpen)} aria-expanded={listOpen}>
@@ -100,11 +120,14 @@ export function PollColumn(props: { courseId: string; sessionId: string }) {
                     {p.question || "Untitled poll"}
                     {p.status === "closed" && <span className="small muted"> {plural(p.votes, "vote")}</span>}
                   </button>
-                  {(p.status === "draft" || p.status === "scheduled") && (
+                  {!p.shared && (
                     <button className="link small" onClick={() => setForm(formFrom(p))}>Edit</button>
                   )}
                   {p.status === "draft" && p.complete && (
                     <button className="btn-line btn-sm" onClick={() => action.mutate({ id: p.id, verb: "open" })}>Open</button>
+                  )}
+                  {p.rerunnable && (
+                    <button className="link small" onClick={() => act(p, "reopen")}>Reopen</button>
                   )}
                   {p.status === "closed" && (
                     <button className="link small" onClick={() => action.mutate({ id: p.id, verb: "copy" })}>Copy</button>
@@ -118,6 +141,10 @@ export function PollColumn(props: { courseId: string; sessionId: string }) {
     </section>
   );
 }
+
+type Verb = "open" | "reopen" | "restart" | "close" | "share" | "copy";
+/** What the server returns from an action that may open a Poll. */
+type PollChange = LecturerPoll & { closedPoll: { id: number; question: string } | null };
 
 function StatusChip({ poll }: { poll: LecturerPoll }) {
   if (poll.status === "open") return <span className="chip c-ok">Open</span>;
@@ -147,7 +174,7 @@ function Glance(props: {
   poll: LecturerPoll | undefined;
   onScreen: boolean;
   busy: boolean;
-  act: (verb: "open" | "close" | "share") => void;
+  act: (verb: "open" | "reopen" | "restart" | "close" | "share" | "copy") => void;
   project: (show: boolean) => void;
   edit: () => void;
 }) {
@@ -175,6 +202,7 @@ function Glance(props: {
         <div className="row">
           <button className="btn" disabled={busy} onClick={() => props.act("close")}>Close poll</button>
           {projectorButton}
+          <button className="link small" onClick={props.edit}>Edit</button>
         </div>
       </>
     );
@@ -191,11 +219,21 @@ function Glance(props: {
         </div>
         {question}
         <Bars poll={p} />
-        <div className="row">
-          {!p.shared && (
+        {!p.shared && (
+          <div className="row">
+            {p.rerunnable && (
+              <>
+                <button className="btn-line" disabled={busy} onClick={() => props.act("reopen")}>Reopen</button>
+                <button className="btn-line" disabled={busy} onClick={() => props.act("restart")}>Restart</button>
+              </>
+            )}
             <button className="btn" disabled={busy} onClick={() => props.act("share")}>Share results</button>
-          )}
+          </div>
+        )}
+        <div className="row">
           {projectorButton}
+          {!p.shared && <button className="link small" onClick={props.edit}>Edit</button>}
+          {!p.rerunnable && <button className="link small" disabled={busy} onClick={() => props.act("copy")}>Copy</button>}
         </div>
       </>
     );
@@ -234,6 +272,8 @@ function Glance(props: {
 
 interface FormState {
   editId?: number;
+  /** Editing a Poll that has opened: only the question and answers; new answers clear its Votes. */
+  opened?: { votes: number; answers: string[] };
   topicId?: number;
   question: string;
   options: string[];
@@ -256,7 +296,9 @@ const blankForm = (): FormState => ({
   more: false,
 });
 const formFrom = (p: LecturerPoll): FormState => ({
-  editId: p.status === "draft" || p.status === "scheduled" ? p.id : undefined,
+  editId: p.shared ? undefined : p.id,
+  opened:
+    p.status === "open" || p.status === "closed" ? { votes: p.votes, answers: p.options.map((o) => o.label) } : undefined,
   topicId: p.topicId,
   question: p.question,
   options: [...p.options.map((o) => o.label), ...(p.options.length < 2 ? [""] : [])],
@@ -283,7 +325,7 @@ function PollForm(props: {
   courseId: string;
   sessionId: string;
   initial: FormState;
-  onDone: (poll: LecturerPoll | null) => void;
+  onDone: (poll: PollChange | null) => void;
 }) {
   const { courseId, sessionId } = props;
   const client = useQueryClient();
@@ -295,13 +337,14 @@ function PollForm(props: {
   const topicId = f.topicId ?? sessionTopic ?? topics.data?.[0]?.id;
 
   const save = useMutation({
-    mutationFn: async () => {
+    mutationFn: async (clearVotes: boolean) => {
       const json = {
         topicId: topicId ?? 0,
         question: f.question,
         options: f.options,
         opensAt: f.opens === "now" ? "now" : f.opens === "at" ? todayAt(f.openAt) : undefined,
         closeAfterMinutes: f.opens !== "later" && f.closes === "after" ? f.minutes : undefined,
+        clearVotes,
       };
       const route = api.api.lecturer.courses[":courseId"].polls;
       return f.editId
@@ -319,7 +362,11 @@ function PollForm(props: {
       className="card poll-form"
       onSubmit={(e) => {
         e.preventDefault();
-        save.mutate();
+        const was = f.opened;
+        const answers = f.options.map((o) => o.trim()).filter(Boolean);
+        const clears = !!was && was.votes > 0 && answers.join("\n") !== was.answers.join("\n");
+        if (clears && !confirm(`This clears ${plural(was.votes, "Vote")}. Save the new answers?`)) return;
+        save.mutate(clears);
       }}
     >
       <label className="field">
@@ -354,7 +401,7 @@ function PollForm(props: {
           </button>
         )}
       </div>
-      {f.more ? (
+      {f.opened ? null : f.more ? (
         <>
         {topics.data && topics.data.length > 1 && (
           <label className="field">
@@ -427,7 +474,7 @@ function PollForm(props: {
       {save.error && <p className="error" role="alert">{save.error.message}</p>}
       <div className="row">
         <button className="btn" type="submit" disabled={save.isPending || topicId === undefined}>
-          {f.opens === "now" ? "Open poll" : f.opens === "at" ? "Schedule" : "Save"}
+          {f.opened ? "Save" : f.opens === "now" ? "Open poll" : f.opens === "at" ? "Schedule" : "Save"}
         </button>
         <button type="button" className="link" onClick={() => props.onDone(null)}>Cancel</button>
       </div>

@@ -13,7 +13,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 export const unvoted = (polls: Polls | undefined) => polls?.open.filter((p) => p.myVote === null).length ?? 0;
 
 /**
- * "New poll: …" when a Poll opens while the Student is on another tab. Never jumps tabs: the banner
+ * "New poll: …" when a Poll opens (or is Reopened or Restarted) while the Student is on another tab. Never jumps tabs: the banner
  * links to Polls, and goes once seen or dismissed.
  */
 export function useNewPollBanner(polls: Polls | undefined, onPollsTab: boolean) {
@@ -25,7 +25,8 @@ export function useNewPollBanner(polls: Polls | undefined, onPollsTab: boolean) 
     // The Polls already open when the app loads aren't news.
     if (seen.current === null) seen.current = new Set(open.map((p) => p.id));
     const fresh = open.filter((p) => !seen.current!.has(p.id));
-    for (const p of open) seen.current.add(p.id);
+    // Forget closed ones, so a Poll that's Reopened or Restarted is news again.
+    seen.current = new Set(open.map((p) => p.id));
     if (onPollsTab) setBanner(null);
     else if (fresh.length) setBanner(fresh[fresh.length - 1]!);
     else if (banner && !open.some((p) => p.id === banner.id)) setBanner(null);
