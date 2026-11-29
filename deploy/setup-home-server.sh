@@ -422,11 +422,11 @@ done
 [[ -n "$LECTURER_NAME" ]] && write_env LECTURER_NAME "$LECTURER_NAME"
 LECTURER_ID_NUMBER=""
 while :; do
-  ask LECTURER_ID_NUMBER "Lecturer ID to sign in with, digits only (Enter for none: the password alone):"
-  [[ "$LECTURER_ID_NUMBER" =~ ^[0-9]*$ ]] && break
-  warn "Digits only, please."
+  ask LECTURER_ID_NUMBER "Lecturer ID to sign in with, digits only (123456789 for the demo):"
+  [[ "$LECTURER_ID_NUMBER" =~ ^[0-9]+$ ]] && break
+  warn "The Lecturer ID is required: digits only."
 done
-[[ -n "$LECTURER_ID_NUMBER" ]] && write_env LECTURER_ID_NUMBER "$LECTURER_ID_NUMBER"
+write_env LECTURER_ID_NUMBER "$LECTURER_ID_NUMBER"
 pause "Press Enter to continue"
 
 # ── 6 ─────────────────────────────────────────────────────────────────────

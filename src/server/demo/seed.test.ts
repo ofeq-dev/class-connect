@@ -1,12 +1,11 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { contentHash } from "../files";
 import { aCourse, anAssignmentWithCriteria, aRoster, aSession, makeTestApp, type TestApp } from "../testing";
 import {
   DEMO_COURSE_NAME,
   DEMO_COURSE_NAMES,
-  DEMO_LECTURER_ID_NUMBER,
   deleteDemoCourses,
   FIXTURES_DIR,
   loadRehearsalFixtures,
@@ -17,6 +16,9 @@ import {
 
 let t: TestApp;
 let seeded: SeedResult;
+
+// Each test seeds three Courses at least once, some twice; under a full parallel run that can pass 5 s.
+vi.setConfig({ testTimeout: 30_000, hookTimeout: 30_000 });
 
 // The demo is on Thursday 2026-12-03, 10:00–11:30; the seed runs early that morning.
 const OPTIONS = { date: "2026-12-03", start: "10:00", end: "11:30" };
@@ -157,15 +159,11 @@ describe("seed:demo on a fresh database", () => {
 });
 
 describe("The Lecturer ID", () => {
-  it("is set to the demo one on a Lecturer without one, and printed", () => {
-    expect(t.modules.course.readLecturer(t.lecturer.id).idNumber).toBe(DEMO_LECTURER_ID_NUMBER);
-    expect(seeded.report).toContain(DEMO_LECTURER_ID_NUMBER);
-  });
-
-  it("is never written over a real one", async () => {
+  it("is left as configured, and printed to sign in with", async () => {
     t.modules.course.setLecturerIdNumber(t.lecturer.id, "987654321");
-    await seed({ replace: true });
+    const again = await seed({ replace: true });
     expect(t.modules.course.readLecturer(t.lecturer.id).idNumber).toBe("987654321");
+    expect(again.report).toContain("Lecturer ID 987654321");
   });
 });
 

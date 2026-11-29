@@ -11,7 +11,7 @@ The person who runs a Course and its Sessions.
 _Avoid_: Teacher, instructor, admin
 
 **Lecturer ID**:
-The identity number shown beside the Lecturer's name, such as 123456789. Only a label: there is one Lecturer, and real accounts are v2.
+The identity number the Lecturer signs in with, together with the password, and shown beside their name, such as 123456789. There is still one Lecturer; real accounts are v2.
 _Avoid_: Staff number, Lecturer id (the database row key)
 
 **Student**:

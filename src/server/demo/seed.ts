@@ -25,9 +25,6 @@ const OTHER_DEMO_COURSES = [
 /** Every Course the seed makes, and so every Course `--replace` deletes. */
 export const DEMO_COURSE_NAMES: readonly string[] = [DEMO_COURSE_NAME, ...OTHER_DEMO_COURSES.map((c) => c.name)];
 
-/** The Lecturer ID the demo shows beside the Lecturer's name (a display value; real accounts are v2). */
-export const DEMO_LECTURER_ID_NUMBER = "123456789";
-
 /** Summaries translate into these, in this order. */
 const LANGUAGES = ["en", "he", "ar", "ru"];
 
@@ -160,7 +157,7 @@ export async function deleteDemoCourses(deps: { modules: SeedDeps["modules"]; le
  * the Clock. The main one has four weekly Sessions with attendance, Comments and a Poll, last
  * Session's published summary, Assignment 2 with eight Submissions, the demo Session and a lab
  * today, and two upcoming Sessions; the others a Roster, three Sessions with attendance, one
- * today and one upcoming. It also sets the Lecturer ID, unless one is set. Nothing moves past the Clock's starting
+ * today and one upcoming. Nothing moves past the Clock's starting
  * moment except the Late Submission when the due date is still ahead, and the Clock is put back
  * at the end.
  */
@@ -184,8 +181,6 @@ export async function seedDemo(deps: SeedDeps, options: SeedOptions): Promise<Se
     throw new Error(`A Course named "${existing.name}" already exists. Run again with --replace to seed fresh demo Courses.`);
   }
   await deleteDemoCourses({ modules: deps.modules, lecturerId });
-  // Never over a real Lecturer ID.
-  if (course.readLecturer(lecturerId).idNumber === null) course.setLecturerIdNumber(lecturerId, DEMO_LECTURER_ID_NUMBER);
 
   /**
    * Attendance for a held Session: most check in on the classroom network, a few from mobile data
@@ -352,7 +347,7 @@ export async function seedDemo(deps: SeedDeps, options: SeedOptions): Promise<Se
       `the demo Session on ${options.date} ${options.start}–${options.end} at /s/${demo.qrCode}, a lab ${lab.start}–${lab.end},`,
       `2 upcoming Sessions, and Assignment 2 due ${dueAt.toISOString()}.`,
       `Also seeded ${OTHER_DEMO_COURSES.map((c) => `"${c.name}" (today ${c.today.start}–${c.today.end})`).join(" and ")},`,
-      `Lecturer ID: ${course.readLecturer(lecturerId).idNumber}.`,
+      `Sign in with Lecturer ID ${course.readLecturer(lecturerId).idNumber} (LECTURER_ID_NUMBER).`,
       "Demo IDs with a Submission (claim one on a phone to show Release and Help):",
       ...submitters.map((s) => `  ${s.studentId}  ${s.name}${s.pdf ? "  (PDF)" : ""}${s.late ? "  (Late)" : ""}`),
       ...(limit < dueAt ? [`Note: Assignment 2 isn't due until ${dueAt.toISOString()}; the review run can start after that.`] : []),

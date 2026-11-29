@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { listen, openSse, signInLecturer, makeTestApp, type TestApp } from "../testing";
+import { listen, openSse, signInLecturer, makeTestApp, TEST_ID_NUMBER, TEST_PASSWORD, type TestApp } from "../testing";
 
 let t: TestApp;
 let server: Awaited<ReturnType<typeof listen>>;
@@ -31,7 +31,7 @@ describe("Lecturer identity", () => {
     const res = await fetch(`${server.url}/api/lecturer/session`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ password: "correct horse battery staple" }),
+      body: JSON.stringify({ idNumber: TEST_ID_NUMBER, password: TEST_PASSWORD }),
     });
     expect(res.status).toBe(200);
     const [cookie] = res.headers.getSetCookie();
@@ -41,7 +41,7 @@ describe("Lecturer identity", () => {
     expect(cookie).toMatch(/SameSite=Lax/);
   });
 
-  it("asks for the Lecturer ID with the password once one is set", async () => {
+  it("refuses sign-in without the right Lecturer ID", async () => {
     t.modules.course.setLecturerIdNumber(t.lecturer.id, "123456789");
     const signIn = (body: object) =>
       fetch(`${server.url}/api/lecturer/session`, {
@@ -70,7 +70,7 @@ describe("Lecturer identity", () => {
 
   it("tells a signed-in Lecturer their name and Lecturer ID", async () => {
     t.modules.course.setLecturerIdNumber(t.lecturer.id, "123456789");
-    const cookie = await signInLecturer(server.url, undefined, "123456789");
+    const cookie = await signInLecturer(server.url, { idNumber: "123456789" });
     const me = await fetch(`${server.url}/api/lecturer/me`, { headers: { cookie } });
     expect(await me.json()).toEqual({ id: t.lecturer.id, name: t.lecturer.name, idNumber: "123456789" });
     expect((await fetch(`${server.url}/api/lecturer/me`)).status).toBe(401);

@@ -141,11 +141,11 @@ export function lecturerRoutes(deps: AppDeps) {
   };
 
   return new Hono<{ Variables: { lecturerId: number } }>()
-    // The Lecturer ID is asked for once one is set (LECTURER_ID_NUMBER or the demo seed).
+    // The Lecturer ID (LECTURER_ID_NUMBER) and the password; without a stored ID, nobody signs in.
     .post("/session", json((b) => ({ idNumber: str(b.idNumber), password: str(b.password) })), async (c) => {
       const { idNumber, password } = c.req.valid("json");
       const expected = deps.course.readLecturer(deps.lecturer.id).idNumber;
-      const idOk = expected === null || idNumber.trim() === expected;
+      const idOk = expected !== null && idNumber.trim() === expected;
       if (!verifyPassword(password, deps.lecturer.passwordHash) || !idOk) {
         return c.json({ error: "wrong-password", message: "That Lecturer ID or password isn't right." }, 401);
       }

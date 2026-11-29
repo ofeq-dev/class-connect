@@ -95,7 +95,7 @@ The brief's features as stories, each pointing at its use case.
 | **Requirements** | FR-ID-1 – FR-ID-3, FR-ID-7, FR-FB-1 |
 
 **Main flow**
-1. The Lecturer follows the Lecturer sign-in link on the landing page and signs in with their Lecturer ID (once one is set) and the configured password.
+1. The Lecturer follows the Lecturer sign-in link on the landing page and signs in with their Lecturer ID and the configured password.
 2. The Lecturer creates a Course and imports a Roster CSV of names and student IDs.
 3. The app shows one Roster entry per row and reports any bad rows.
 4. The Lecturer creates the Course's Sessions, each with a date and a start and end time. Each Session gets its QR code and its own Topic.

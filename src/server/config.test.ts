@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { loadConfig } from "./config";
 
-const env = { LECTURER_PASSWORD_HASH: "hash", COOKIE_SECRET: "secret" };
+const env = { LECTURER_PASSWORD_HASH: "hash", LECTURER_ID_NUMBER: "123456789", COOKIE_SECRET: "secret" };
 
 describe("Config", () => {
   it("pins the structured-output Review model apart from the fallback list, overridable by LLM_REVIEW_MODEL", () => {
@@ -11,8 +11,9 @@ describe("Config", () => {
     expect(loadConfig({ ...env, LLM_REVIEW_MODEL: "other/model:free" }).llm.reviewModel).toBe("other/model:free");
   });
 
-  it("takes the Lecturer ID from LECTURER_ID_NUMBER, if given", () => {
-    expect(loadConfig(env).lecturerIdNumber).toBeNull();
-    expect(loadConfig({ ...env, LECTURER_ID_NUMBER: "123456789" }).lecturerIdNumber).toBe("123456789");
+  it("requires the Lecturer ID, from LECTURER_ID_NUMBER", () => {
+    expect(loadConfig({ ...env, LECTURER_ID_NUMBER: " 123456789 " }).lecturerIdNumber).toBe("123456789");
+    expect(() => loadConfig({ ...env, LECTURER_ID_NUMBER: undefined })).toThrow(/LECTURER_ID_NUMBER/);
+    expect(() => loadConfig({ ...env, LECTURER_ID_NUMBER: "  " })).toThrow(/LECTURER_ID_NUMBER/);
   });
 });

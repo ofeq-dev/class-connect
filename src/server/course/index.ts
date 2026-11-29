@@ -10,7 +10,7 @@ import { course, lecturer, rosterEntry, session } from "./schema";
 export interface Lecturer {
   id: number;
   name: string;
-  /** The Lecturer ID shown beside their name, or null (a display value; real accounts are v2). */
+  /** The Lecturer ID: shown beside their name and asked for at sign-in. Null only before the first start sets it. */
   idNumber: string | null;
 }
 
@@ -85,7 +85,7 @@ export interface CourseModule {
   /** The one Lecturer (real accounts are v2). Creates the row on first start. */
   ensureLecturer(name: string): Lecturer;
   readLecturer(lecturerId: number): Lecturer;
-  /** Sets the Lecturer ID shown beside the Lecturer's name; empty clears it. */
+  /** Sets the Lecturer ID: shown beside the Lecturer's name, and asked for at sign-in. */
   setLecturerIdNumber(lecturerId: number, idNumber: string): Lecturer;
 
   createCourse(lecturerId: number, name: string): Course;
@@ -268,8 +268,9 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
     },
 
     setLecturerIdNumber(lecturerId, raw) {
-      const idNumber = raw.trim() || null;
-      if (idNumber && idNumber.length > MAX_ID_NUMBER) {
+      const idNumber = raw.trim();
+      if (!idNumber) throw new DomainError("lecturer.id-number-required", "The Lecturer needs a Lecturer ID.");
+      if (idNumber.length > MAX_ID_NUMBER) {
         throw new DomainError("lecturer.id-number-too-long", `Keep the Lecturer ID under ${MAX_ID_NUMBER} characters.`);
       }
       const row = db.update(lecturer).set({ idNumber }).where(eq(lecturer.id, lecturerId)).returning().get();
