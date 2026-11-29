@@ -62,6 +62,7 @@ describe("The Projector window link", () => {
       mode: "qr",
       sessionId: session.id,
       session: { date: session.date, start: session.start, end: session.end, qrCode: session.qrCode },
+      wordLink: t.modules.wordLinks.forSession(session.id),
       window: "open",
       checkedIn: 1,
     });
@@ -115,6 +116,7 @@ describe("The Projector window link", () => {
           { id: poll.options[1]!.id, label: "No", votes: null },
         ],
       },
+      wordLink: t.modules.wordLinks.forPoll(poll.id),
     });
     await send("POST", `${coursePath()}/polls/${poll.id}/close`, {}, lecturer);
     const closed = (await (await get(`/api/projector/${await secret()}`)).json()) as { poll: { options: { votes: number }[] } };

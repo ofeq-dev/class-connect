@@ -27,7 +27,7 @@ Open `http://localhost:5173/lecturer` and sign in with the Lecturer ID and passw
 
 ## Where things go
 
-- `src/server/<module>/`: one folder per module. Feature modules (Course, Attendance, Feedback, Summaries, Homework) and infrastructure (`clock`, `live-events`, `llm`, `jobs`, `files`, `db`). Each module's `index.ts` is its interface; a lint rule stops code outside a module importing anything else from it. A module's tables live in its `schema.ts`.
+- `src/server/<module>/`: one folder per module. Feature modules (Course, Attendance, Feedback, Summaries, Homework, Word links) and infrastructure (`clock`, `live-events`, `llm`, `jobs`, `files`, `db`). Each module's `index.ts` is its interface; a lint rule stops code outside a module importing anything else from it. A module's tables live in its `schema.ts`.
 - `src/server/demo/`: the rehearsal fixtures behind `LLM_ADAPTER=fake` and `seed:demo`. The fixture files themselves (invented Transcripts, seeded Submissions, one canned-reply file per LLM task, each checked against its task's schema at load) are in `fixtures/`.
 - `src/server/http/`: thin Hono routes that call module interfaces.
 - `src/server/testing/`: `makeTestApp`, the fakes and the builders (`docs/testing-strategy.md`).

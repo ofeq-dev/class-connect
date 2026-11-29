@@ -16,7 +16,7 @@ function longDate(date: string): string {
   });
 }
 
-function QrCode({ text }: { text: string }) {
+function QrCode({ text, label }: { text: string; label: string }) {
   const { size, path } = useMemo(() => qrModules(text), [text]);
   const quiet = 4; // The spec's quiet zone, in modules.
   return (
@@ -24,11 +24,23 @@ function QrCode({ text }: { text: string }) {
       viewBox={`${-quiet} ${-quiet} ${size + 2 * quiet} ${size + 2 * quiet}`}
       shapeRendering="crispEdges"
       role="img"
-      aria-label="QR code to check in"
+      aria-label={label}
     >
       <rect x={-quiet} y={-quiet} width={size + 2 * quiet} height={size + 2 * quiet} fill="#fff" />
       <path d={path} fill="#111" />
     </svg>
+  );
+}
+
+/** A QR code with its easy-to-type word link under it, for a phone that can't scan. */
+function QrWithLink({ url, wordLink, origin, label }: { url: string; wordLink: string; origin: string; label: string }) {
+  return (
+    <div className="qr">
+      <QrCode text={url} label={label} />
+      <div className="p-link">
+        {new URL(origin).host}/{wordLink}
+      </div>
+    </div>
   );
 }
 
@@ -50,14 +62,11 @@ export function ProjectorView({ view, origin }: { view: View; origin: string }) 
       </div>
     );
   }
-  if (view.mode === "poll") return <PollScreen poll={view.poll} />;
+  if (view.mode === "poll") return <PollScreen poll={view.poll} wordLink={view.wordLink} origin={origin} />;
   const { session, checkedIn, window } = view;
-  const host = new URL(origin).host;
   return (
     <div className="proj">
-      <div className="qr">
-        <QrCode text={`${origin}/s/${session.qrCode}`} />
-      </div>
+      <QrWithLink url={`${origin}/s/${session.qrCode}`} wordLink={view.wordLink} origin={origin} label="QR code to check in" />
       <div className="col">
         <div className="p-course">{view.courseName}</div>
         <h1>
@@ -74,7 +83,6 @@ export function ProjectorView({ view, origin }: { view: View; origin: string }) 
           </span>
           <span className="p-say">checked in</span>
         </div>
-        <div className="p-url">{host}</div>
       </div>
     </div>
   );
@@ -82,13 +90,17 @@ export function ProjectorView({ view, origin }: { view: View; origin: string }) 
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-/** A Poll: the question and options with the vote count; each option's share only once it closes. */
-function PollScreen({ poll }: { poll: Extract<View, { mode: "poll" }>["poll"] }) {
+/**
+ * A Poll: its QR code and word link, the question and options with the vote count; each option's
+ * share only once it closes.
+ */
+function PollScreen({ poll, wordLink, origin }: { poll: Extract<View, { mode: "poll" }>["poll"]; wordLink: string; origin: string }) {
   const closed = poll.status === "closed";
   return (
     <div className="proj poll">
+      <QrWithLink url={`${origin}/${wordLink}`} wordLink={wordLink} origin={origin} label="QR code to open the Poll" />
       <div className="col">
-        <div className="p-course">Poll · open the Polls tab on your phone</div>
+        <div className="p-course">Poll · scan or type the link to vote</div>
         <div className="pq" dir="auto">
           {poll.question}
         </div>
