@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
+import { Page } from "../ui/Page";
 import { api, ok } from "../api";
 import { Time } from "../Time";
 import { SummaryView } from "../markdown/SummaryView";
 import { formatDate, SUMMARY_STATE_LABEL, useCourse, useCourseLive, useSummary } from "./queries";
+import { useConfirm } from "../ui/confirm";
 
 /**
  * The Session summary screen (lavender), minimal: Transcript upload, Generate, the
@@ -13,6 +15,7 @@ import { formatDate, SUMMARY_STATE_LABEL, useCourse, useCourseLive, useSummary }
  * language switcher, per-language status and an editor without history.
  */
 export function SummaryPage() {
+  const confirm = useConfirm();
   const { courseId = "", sessionId = "" } = useParams();
   useCourseLive(courseId);
   const course = useCourse(courseId);
@@ -83,13 +86,13 @@ export function SummaryPage() {
   const busy = data?.state === "summarising";
 
   return (
-    <div className="page wide">
+    <Page title={["Session summary", session.data && `${formatDate(session.data.date)} ${session.data.start}`, course.data?.name]} className="wide">
       <header className="top">
         <div className="top-stack">
           <Link className="crumb" to={`/lecturer/courses/${courseId}`}>← {course.data?.name ?? "Course"}</Link>
-          <span className="title">
+          <h1 className="title">
             Session summary{session.data && ` · ${formatDate(session.data.date)} ${session.data.start}`}
-          </span>
+          </h1>
         </div>
         {data && <span className="chip c-mute">{SUMMARY_STATE_LABEL[data.state]}</span>}
       </header>
@@ -103,10 +106,18 @@ export function SummaryPage() {
               {/* Regenerating is offered only once a different Transcript is uploaded (canGenerate). */}
               {data?.canGenerate && data.state !== "failed" && (
                 <button
-                  className="btn"
+                  className="btn primary"
                   disabled={generate.isPending}
-                  onClick={() => {
-                    if (!latest || confirm("Generate a new draft from the new Transcript? It's added as a new version; nothing is lost.")) {
+                  onClick={async () => {
+                    if (
+                      !latest ||
+                      (await confirm({
+                        title: "Generate a new draft?",
+                        body: "It's made from the new Transcript and added as a new version; nothing is lost.",
+                        action: "Generate draft",
+                        tone: "primary",
+                      }))
+                    ) {
                       generate.mutate();
                     }
                   }}
@@ -122,7 +133,7 @@ export function SummaryPage() {
                 <b>The summary couldn't be made.</b>
                 <span>{data.error}</span>
                 <div className="row">
-                  <button className="btn-line" disabled={retry.isPending} onClick={() => retry.mutate()}>Retry</button>
+                  <button className="btn" disabled={retry.isPending} onClick={() => retry.mutate()}>Retry</button>
                 </div>
               </div>
             )}
@@ -165,7 +176,7 @@ export function SummaryPage() {
             </label>
             <div className="row">
               <button
-                className="btn-line"
+                className="btn"
                 disabled={!pasted.trim() || upload.isPending}
                 onClick={() => upload.mutate({ text: pasted, fileName: undefined })}
               >
@@ -208,10 +219,17 @@ export function SummaryPage() {
                       </span>
                       {v.id !== latest?.id && (
                         <button
-                          className="btn-line"
+                          className="btn"
                           disabled={restore.isPending}
-                          onClick={() => {
-                            if (edited === null || confirm("Discard your unsaved edit and restore this version?")) {
+                          onClick={async () => {
+                            if (
+                              edited === null ||
+                              (await confirm({
+                                title: `Restore version ${v.number}?`,
+                                body: "Your unsaved edit is discarded.",
+                                action: "Discard edit and restore",
+                              }))
+                            ) {
                               restore.mutate(v.id);
                             }
                           }}
@@ -221,15 +239,18 @@ export function SummaryPage() {
                       )}
                       {!isPublished && (
                         <button
-                          className="btn"
+                          className="btn primary"
                           disabled={publish.isPending}
-                          onClick={() => {
-                            const message = data.translations.length
-                              ? `Publish version ${v.number}? Students will see it on their phones, and every translation is made again from it. Edits to the translations will be overwritten.`
-                              : `Publish version ${v.number}? Students will see it on their phones.`;
-                            if (confirm(message)) {
-                              publish.mutate(v.id);
-                            }
+                          onClick={async () => {
+                            const yes = await confirm({
+                              title: `Publish version ${v.number}?`,
+                              body: data.translations.length
+                                ? "Students will see it on their phones, and every translation is made again from it. Edits to the translations will be overwritten."
+                                : "Students will see it on their phones.",
+                              action: "Publish version",
+                              tone: "primary",
+                            });
+                            if (yes) publish.mutate(v.id);
                           }}
                         >
                           Publish this version
@@ -246,7 +267,7 @@ export function SummaryPage() {
 
         </aside>
       </div>
-    </div>
+    </Page>
   );
 }
 
@@ -278,11 +299,11 @@ function Editor(props: {
         </div>
       </div>
       <div className="row">
-        <button className="btn" disabled={!props.dirty || props.saving} onClick={props.onSave}>
+        <button className="btn primary" disabled={!props.dirty || props.saving} onClick={props.onSave}>
           Save
         </button>
         {props.dirty && (
-          <button className="btn-line" onClick={props.onDiscard}>
+          <button className="btn" onClick={props.onDiscard}>
             Discard edit
           </button>
         )}
@@ -309,6 +330,7 @@ function Translations(props: {
   translations: Translation[];
   onChange: () => Promise<unknown>;
 }) {
+  const confirm = useConfirm();
   const [chosen, setChosen] = useState<string | null>(null);
   const current = props.translations.find((x) => x.language === chosen) ?? props.translations[0]!;
   const [edited, setEdited] = useState<string | null>(null);
@@ -326,8 +348,11 @@ function Translations(props: {
     onSuccess: props.onChange,
   });
 
-  function choose(language: string) {
-    if (edited === null || confirm("Discard your unsaved edit to this translation?")) {
+  async function choose(language: string) {
+    if (
+      edited === null ||
+      (await confirm({ title: "Discard your edit?", body: "Your unsaved edit to this translation is lost.", action: "Discard edit" }))
+    ) {
       setEdited(null);
       setChosen(language);
     }
@@ -343,7 +368,7 @@ function Translations(props: {
             key={x.language}
             role="tab"
             aria-selected={x.language === current.language}
-            className={x.language === current.language ? "btn" : "btn-line"}
+            className={x.language === current.language ? "btn primary" : "btn"}
             onClick={() => choose(x.language)}
           >
             {x.language} · {TRANSLATION_STATE_LABEL[x.state]}
@@ -357,7 +382,7 @@ function Translations(props: {
           <b>This translation couldn't be made.</b>
           <span>{current.error}</span>
           <div className="row">
-            <button className="btn-line" disabled={retry.isPending} onClick={() => retry.mutate()}>Retry</button>
+            <button className="btn" disabled={retry.isPending} onClick={() => retry.mutate()}>Retry</button>
           </div>
         </div>
       )}

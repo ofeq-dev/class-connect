@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router";
+import { escapeTo } from "../ui/fields";
+import { Page } from "../ui/Page";
 import { api, ok } from "../api";
 import { useLiveEvents } from "../live";
 import { SignedInAs } from "./SignedInAs";
@@ -34,7 +36,7 @@ export function CoursesPage() {
   }
 
   return (
-    <div className="page">
+    <Page title={["Your Courses"]}>
       <header className="top">
         <span className="title">Class Connect</span>
         <SignedInAs />
@@ -45,18 +47,16 @@ export function CoursesPage() {
 
       <section className="sec">
         <div className="sec-head">
-          <h2>
-            <span className="hl">Your Courses</span>
-          </h2>
+          <h1>Your Courses</h1>
           {!adding && (
-            <button className="btn-line" onClick={() => setAdding(true)}>
+            <button className="btn" onClick={() => setAdding(true)}>
               + New Course
             </button>
           )}
         </div>
 
         {adding && (
-          <form className="row" onSubmit={submit}>
+          <form className="row" noValidate onSubmit={submit} onKeyDown={escapeTo(() => setAdding(false))}>
             <input
               type="text"
               aria-label="Course name"
@@ -65,11 +65,11 @@ export function CoursesPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
-            <button className="btn" type="submit" disabled={!name.trim() || create.isPending}>
-              Create
-            </button>
-            <button className="link" type="button" onClick={() => setAdding(false)}>
+            <button className="btn" type="button" onClick={() => setAdding(false)}>
               Cancel
+            </button>
+            <button className="btn primary" type="submit" disabled={!name.trim() || create.isPending}>
+              Create
             </button>
             {create.error && <p className="error">{create.error.message}</p>}
           </form>
@@ -87,6 +87,6 @@ export function CoursesPage() {
           ))}
         </div>
       </section>
-    </div>
+    </Page>
   );
 }

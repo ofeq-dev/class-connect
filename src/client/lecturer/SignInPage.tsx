@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { api, ok } from "../api";
+import { usePageTitle } from "../ui/Page";
 
 export function SignInPage() {
   const client = useQueryClient();
@@ -11,6 +12,8 @@ export function SignInPage() {
     onSuccess: () => client.invalidateQueries({ queryKey: ["lecturer", "me"] }),
   });
 
+  usePageTitle("Lecturer sign-in");
+
   function submit(e: FormEvent) {
     e.preventDefault();
     signIn.mutate();
@@ -18,11 +21,9 @@ export function SignInPage() {
 
   return (
     <main className="signin">
-      <form className="sec" onSubmit={submit}>
+      <form className="sec" noValidate onSubmit={submit}>
         <div className="sec-head">
-          <h2>
-            <span className="hl">Class Connect</span>
-          </h2>
+          <h1>Lecturer sign-in</h1>
         </div>
         <label className="field">
           <span>Lecturer ID</span>
@@ -46,7 +47,7 @@ export function SignInPage() {
         </label>
         {signIn.error && <p className="error">{signIn.error.message}</p>}
         <div className="row">
-          <button className="btn" type="submit" disabled={!password || signIn.isPending}>
+          <button className="btn primary" type="submit" disabled={!password || signIn.isPending}>
             Sign in
           </button>
           <a className="link" href="/">Back</a>

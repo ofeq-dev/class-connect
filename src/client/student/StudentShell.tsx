@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Time, wallClock } from "../Time";
 import { Link, NavLink, Route, Routes, useLocation, useParams } from "react-router";
 import { checkInLine } from "../attendance";
+import { CountBadge } from "../ui/marks";
+import { NotFound, usePageTitle } from "../ui/Page";
 import { useLiveEvents } from "../live";
 import { SummaryView } from "../markdown/SummaryView";
 import { AssignmentPage } from "./AssignmentPage";
@@ -39,6 +41,7 @@ export function StudentShell() {
   if (me.error) {
     return (
       <main className="flow">
+        <Title parts={["Something went wrong"]} />
         <p className="eyebrow">Class Connect</p>
         <h1>Something went wrong</h1>
         <p className="err">{me.error.message}</p>
@@ -58,7 +61,7 @@ export function StudentShell() {
           <Route path="mine" element={<MineTab />} />
           <Route path="assignments/:assignmentId" element={<AssignmentPage />} />
           <Route path="summaries/:sessionId" element={<SummaryRead />} />
-          <Route path="*" element={<Today me={me.data} />} />
+          <Route path="*" element={<NotFound bare backTo="/" backLabel="Back to Today" />} />
         </Routes>
       </main>
       <nav className="tabbar" aria-label="Sections">
@@ -66,7 +69,7 @@ export function StudentShell() {
           <NavLink key={t.key} to={t.path} end className="tab" data-k={t.key}>
             {t.label}
             {t.key === "polls" && badge > 0 && (
-              <span className="badge" aria-label={`${badge} waiting for your vote`}>{badge}</span>
+              <CountBadge count={badge} noun="Poll waiting for your vote" plural="Polls waiting for your vote" />
             )}
           </NavLink>
         ))}
@@ -78,6 +81,7 @@ export function StudentShell() {
 
 function Today({ me }: { me: Me }) {
   const { session } = me;
+  usePageTitle("Today", me.course.name);
   return (
     <>
       <p className="bd-course">{me.course.name}</p>
@@ -194,11 +198,15 @@ function SummaryRead() {
   // The browser's language by default; the server falls back to the source when there's no translation.
   const [lang, setLang] = useState(() => navigator.language);
   const summary = useStudentSummary(sessionId, lang);
+  usePageTitle("Session summary", summary.data && longDate(summary.data.date));
   return (
     <>
       <Link className="st-back" to="/">← Today</Link>
       {summary.isPending ? null : summary.error ? (
-        <p className="empty">This summary isn’t available.</p>
+        <>
+          <h1 className="bd-title">Summary not available</h1>
+          <p className="empty">This summary isn’t available.</p>
+        </>
       ) : (
         <>
           <p className="bd-course">Session summary</p>
@@ -222,6 +230,7 @@ function SummaryRead() {
 }
 
 function Welcome() {
+  usePageTitle("Welcome");
   return (
     <main className="flow">
       <p className="eyebrow">Class Connect</p>
@@ -238,6 +247,12 @@ function Welcome() {
       <a className="lecturer-link" href="/lecturer">Lecturer sign-in →</a>
     </main>
   );
+}
+
+/** Sets the page title from inside a branch that can't call the hook itself. */
+function Title({ parts }: { parts: string[] }) {
+  usePageTitle(...parts);
+  return null;
 }
 
 /** "ar" → "العربية", in the language's own name where the browser knows it. */

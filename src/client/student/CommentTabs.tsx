@@ -6,6 +6,7 @@ import { arriveClass, useArrivals } from "../motion";
 import { Time, useAgeStyle } from "../Time";
 import { useToast } from "../toast";
 import { useMyComments, useStudentTopics } from "./queries";
+import { usePageTitle } from "../ui/Page";
 
 const STATUS = { new: "New", pinned: "Pinned", addressed: "Addressed", ignored: "Ignored" } as const;
 
@@ -20,6 +21,7 @@ function useDelete() {
 
 /** The Comment tab: Topic list, one-tap quick reactions, a text box, the anonymous switch and Send. */
 export function CommentTab({ myName }: { myName: string }) {
+  usePageTitle("Message the Lecturer");
   const topics = useStudentTopics();
   const client = useQueryClient();
   const toast = useToast();
@@ -50,7 +52,7 @@ export function CommentTab({ myName }: { myName: string }) {
       <h1 className="tab-title">
         <span className="hl">Message the Lecturer</span>
       </h1>
-      <form className="cm-form" onSubmit={submit}>
+      <form className="cm-form" noValidate onSubmit={submit}>
         <span className="lbl" id="about">About</span>
         <div className="topics" role="radiogroup" aria-labelledby="about">
           {topics.data?.map((x) => (
@@ -102,7 +104,7 @@ export function CommentTab({ myName }: { myName: string }) {
             onClick={() => setAnonymous(!anonymous)}
           />
         </div>
-        <button className="btn btn-big" type="submit" disabled={!topicId || !text.trim() || send.isPending}>
+        <button className="btn primary big" type="submit" disabled={!topicId || !text.trim() || send.isPending}>
           Send to the Lecturer
         </button>
         {send.error && <p className="err">{send.error.message}</p>}
@@ -115,6 +117,7 @@ export function CommentTab({ myName }: { myName: string }) {
 
 /** The Mine tab: this Student's own Comments with their status; delete while still New. */
 export function MineTab() {
+  usePageTitle("Your comments");
   const mine = useMyComments();
   const remove = useDelete();
   const isNew = useArrivals(mine.data?.map((c) => c.id));

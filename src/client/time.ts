@@ -1,6 +1,6 @@
 /*
  * Every time the app shows or takes is on the 24-hour clock, whatever the browser's locale
- * (#66): formatting pins `hourCycle: "h23"`, and time fields are TimeInput, not a native
+ * (#66): formatting pins `hourCycle: "h23"`, and time fields are TimeField (ui/TimeField.tsx), not a native
  * `type="time"` (which follows the locale and shows a 12-hour picker in some browsers).
  */
 

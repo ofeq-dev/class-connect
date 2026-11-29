@@ -138,7 +138,7 @@ export function AttendanceColumn({ courseId, sessionId }: { courseId: string; se
     <>
       <button
         type="button"
-        className="btn btn-sm"
+        className="btn primary sm"
         disabled={decide.isPending}
         onClick={() => decide.mutate({ rosterEntryId: h.rosterEntryId, decision: "allow" })}
       >
@@ -146,7 +146,7 @@ export function AttendanceColumn({ courseId, sessionId }: { courseId: string; se
       </button>
       <button
         type="button"
-        className="btn-line btn-sm"
+        className="btn sm"
         disabled={decide.isPending}
         onClick={() => decide.mutate({ rosterEntryId: h.rosterEntryId, decision: "keep-absent" })}
       >
@@ -172,7 +172,7 @@ export function AttendanceColumn({ courseId, sessionId }: { courseId: string; se
         </span>
         <button
           type="button"
-          className={open ? "btn-line btn-sm" : "btn btn-sm"}
+          className={open ? "btn sm" : "btn primary sm"}
           disabled={!a || toggle.isPending}
           onClick={() => toggle.mutate(open ? "close" : "open")}
         >
@@ -186,7 +186,7 @@ export function AttendanceColumn({ courseId, sessionId }: { courseId: string; se
           {n.block && <p className="diag">Network {n.block}</p>}
           <button
             type="button"
-            className="btn btn-sm btn-warn"
+            className="btn primary sm"
             disabled={approve.isPending}
             onClick={() => approve.mutate(n.key)}
           >

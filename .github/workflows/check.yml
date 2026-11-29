@@ -15,7 +15,15 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # The browser suite (#81): axe and the components' keyboard behaviour, in Chromium.
+      - run: npx playwright install --with-deps chromium
       - run: npm run check:ci
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7
 
   # Every push to master deploys (#19). The self-hosted runner on the home server makes only
   # outbound connections; scripts/deploy.sh builds the commit there, checks it again, switches

@@ -1,13 +1,16 @@
 import { localInput } from "../time";
-import { DateTimeInput } from "../TimeInput";
+import { DateTimeField } from "../ui/DateTimeField";
+import { Field, useFormErrors } from "../ui/fields";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
+import { Page } from "../ui/Page";
 import { api, ok } from "../api";
 import { TrashIcon } from "./icons";
 import { ASSIGNMENT_STATE_LABEL, useAssignment, useCourse, useCourseLive } from "./queries";
 import { ReleasePanel } from "./ReleasePanel";
 import { ReviewRun } from "./ReviewRun";
+import { useConfirm } from "../ui/confirm";
 
 const MIN = 3;
 const MAX = 5;
@@ -34,11 +37,11 @@ export function AssignmentPage() {
   const data = assignment.data;
 
   return (
-    <div className="page">
+    <Page title={[assignmentId ? data?.title : "New Assignment", course.data?.name]}>
       <header className="top">
         <div className="top-stack">
           <Link className="crumb" to={`/lecturer/courses/${courseId}`}>← {course.data?.name ?? "Course"}</Link>
-          <span className="title">{assignmentId ? (data?.title ?? " ") : "New Assignment"}</span>
+          <h1 className="title">{assignmentId ? (data?.title ?? "Assignment") : "New Assignment"}</h1>
         </div>
         {data && <span className="chip c-mute">{ASSIGNMENT_STATE_LABEL[data.state]}</span>}
       </header>
@@ -66,11 +69,12 @@ export function AssignmentPage() {
         {data && <ReviewRun courseId={courseId} data={data} />}
         {data && data.state !== "open" && <ReleasePanel courseId={courseId} data={data} />}
       </div>
-    </div>
+    </Page>
   );
 }
 
 function AssignmentForm(props: { courseId: string; assignmentId?: number; initial: Form }) {
+  const confirm = useConfirm();
   const { courseId, assignmentId } = props;
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -119,36 +123,70 @@ function AssignmentForm(props: { courseId: string; assignmentId?: number; initia
   };
   const setCriterion = (i: number, label: string) => edit({ criteria: form.criteria.map((c, j) => (j === i ? label : c)) });
 
+  const { errors, check, clear, fieldId } = useFormErrors<"title" | "due">();
   function submit(e: FormEvent) {
     e.preventDefault();
-    save.mutate();
+    const ok = check({
+      title: !form.title.trim() && "Enter a title for the Assignment.",
+      due: !form.due && "Choose the date and time it is due.",
+    });
+    if (ok) save.mutate();
   }
 
   return (
-    <form className="sec" data-s="hw" onSubmit={submit}>
+    <form className="sec" data-s="hw" noValidate onSubmit={submit}>
       <div className="sec-head"><h2><span className="hl">Assignment</span></h2></div>
-      <label className="field">
-        <span>Title</span>
-        <input type="text" required dir="auto" value={form.title} onChange={(e) => edit({ title: e.target.value })} />
-      </label>
+      <Field label="Title" id={fieldId("title")} error={errors.title}>
+        {(a11y) => (
+          <input
+            {...a11y}
+            type="text"
+            dir="auto"
+            value={form.title}
+            onChange={(e) => {
+              edit({ title: e.target.value });
+              clear("title");
+            }}
+          />
+        )}
+      </Field>
       <label className="field">
         <span>Instructions</span>
         <textarea dir="auto" rows={6} value={form.instructions} onChange={(e) => edit({ instructions: e.target.value })} />
       </label>
-      <div className="field">
-        <span>Due</span>
-        <DateTimeInput label="Due" required value={form.due} onChange={(due) => edit({ due })} />
-      </div>
+      <Field label="Due" id={fieldId("due")} error={errors.due}>
+        {(a11y) => (
+          <DateTimeField
+            label="Due"
+            id={a11y.id}
+            labelledBy={`${a11y.id}-label`}
+            invalid={!!errors.due}
+            describedBy={a11y["aria-describedby"]}
+            value={form.due}
+            onChange={(due) => {
+              edit({ due });
+              clear("due");
+            }}
+          />
+        )}
+      </Field>
 
       <div className="sec-head">
         <h3>Criteria <span className="muted small">({MIN}–{MAX})</span></h3>
         <button
           type="button"
-          className="btn-line"
+          className="btn"
           disabled={draft.isPending || !form.instructions.trim()}
           title={form.instructions.trim() ? undefined : "Write the instructions first"}
-          onClick={() => {
-            if (!form.criteria.some((c) => c.trim()) || confirm("Replace these Criteria with a fresh draft?")) {
+          onClick={async () => {
+            if (
+              !form.criteria.some((c) => c.trim()) ||
+              (await confirm({
+                title: "Replace the Criteria?",
+                body: "A fresh draft from the instructions replaces the Criteria you have now.",
+                action: "Replace Criteria",
+              }))
+            ) {
               draft.mutate();
             }
           }}
@@ -191,7 +229,7 @@ function AssignmentForm(props: { courseId: string; assignmentId?: number; initia
       {draft.error && <p className="error">{draft.error.message}</p>}
 
       <div className="row">
-        <button className="btn" type="submit" disabled={save.isPending}>
+        <button className="btn primary" type="submit" disabled={save.isPending}>
           {assignmentId ? "Save" : "Set Assignment"}
         </button>
         {saved && !save.isPending && <span className="muted small" role="status">Saved</span>}

@@ -1,9 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
+import { Page } from "../ui/Page";
 import { api, ok } from "../api";
 import { EditIcon, TrashIcon } from "./icons";
 import { formatDate, useCourse, useCourseLive, useTopics } from "./queries";
+import { useConfirm } from "../ui/confirm";
+import { escapeTo } from "../ui/fields";
 
 /** General, one Topic per Session, and the named Topics the Lecturer adds, renames and archives. */
 export function TopicsPage() {
@@ -40,22 +43,22 @@ export function TopicsPage() {
   const fixed = all.filter((x) => x.kind !== "named");
 
   return (
-    <div className="page">
+    <Page title={["Topics", course.data?.name]}>
       <header className="top">
         <div className="top-stack">
           <Link className="crumb" to={`/lecturer/courses/${courseId}`}>← {course.data?.name ?? "Course"}</Link>
-          <span className="title">Topics</span>
+          <h1 className="title">Topics</h1>
         </div>
       </header>
       <section className="sec" data-s="cm">
         <div className="sec-head"><h2><span className="hl">Named Topics</span></h2></div>
         <p className="muted small">Students can comment on these besides the Sessions, for example an assignment or an exam.</p>
-        <form className="form-row" onSubmit={submit}>
+        <form className="form-row" noValidate onSubmit={submit}>
           <label className="field">
             <span>New Topic</span>
             <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Assignment 2" />
           </label>
-          <button className="btn" type="submit" disabled={add.isPending || !name.trim()}>Add</button>
+          <button className="btn primary" type="submit" disabled={add.isPending || !name.trim()}>Add</button>
         </form>
         {add.error && <p className="error">{add.error.message}</p>}
         {named.length === 0 && <p className="empty">No named Topics yet.</p>}
@@ -85,11 +88,12 @@ export function TopicsPage() {
           ))}
         </ul>
       </section>
-    </div>
+    </Page>
   );
 }
 
 function NamedTopic(props: { courseId: string; topic: { id: number; name: string }; onArchive: () => void }) {
+  const confirm = useConfirm();
   const client = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(props.topic.name);
@@ -109,10 +113,10 @@ function NamedTopic(props: { courseId: string; topic: { id: number; name: string
   if (editing) {
     return (
       <li>
-        <form className="form-row grow" onSubmit={(e) => { e.preventDefault(); rename.mutate(); }}>
-          <input type="text" aria-label="Topic name" value={name} onChange={(e) => setName(e.target.value)} />
-          <button className="btn" type="submit" disabled={rename.isPending}>Save</button>
-          <button className="link" type="button" onClick={() => setEditing(false)}>Cancel</button>
+        <form className="form-row grow" noValidate onSubmit={(e) => { e.preventDefault(); rename.mutate(); }} onKeyDown={escapeTo(() => setEditing(false))}>
+          <input type="text" aria-label="Topic name" autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+          <button className="btn" type="button" onClick={() => setEditing(false)}>Cancel</button>
+          <button className="btn primary" type="submit" disabled={rename.isPending}>Save</button>
           {rename.error && <p className="error">{rename.error.message}</p>}
         </form>
       </li>
@@ -128,8 +132,13 @@ function NamedTopic(props: { courseId: string; topic: { id: number; name: string
         className="ib bad"
         aria-label="Archive Topic"
         title="Archive"
-        onClick={() => {
-          if (confirm(`Archive "${props.topic.name}"? Students won't see it; its Comments are kept.`)) props.onArchive();
+        onClick={async () => {
+          const yes = await confirm({
+            title: `Archive “${props.topic.name}”?`,
+            body: "Students won’t see it any more; its Comments are kept.",
+            action: "Archive Topic",
+          });
+          if (yes) props.onArchive();
         }}
       >
         <TrashIcon />

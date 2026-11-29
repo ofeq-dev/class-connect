@@ -5,6 +5,8 @@ import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import { api, ok } from "../api";
 import { useStudentAssignment, type StudentAssignmentView } from "./queries";
+import { useConfirm } from "../ui/confirm";
+import { usePageTitle } from "../ui/Page";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -21,10 +23,12 @@ export function AssignmentPage() {
   const { assignmentId = "" } = useParams();
   const assignment = useStudentAssignment(assignmentId);
   const a = assignment.data;
+  usePageTitle(a?.title ?? "Assignment");
 
   return (
     <>
       <Link className="st-back" to="/">← Today</Link>
+      {assignment.error && <h1 className="tab-title">Assignment not available</h1>}
       {assignment.error && <p className="err">{assignment.error.message}</p>}
       {a && (
         <>
@@ -66,6 +70,7 @@ export function AssignmentPage() {
 }
 
 function SubmissionForm({ assignmentId, replacing, late }: { assignmentId: string; replacing: boolean; late: boolean }) {
+  const confirm = useConfirm();
   const client = useQueryClient();
   const [mode, setMode] = useState<"text" | "pdf">("text");
   const [text, setText] = useState("");
@@ -89,7 +94,7 @@ function SubmissionForm({ assignmentId, replacing, late }: { assignmentId: strin
     },
   });
 
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
     setProblem(null);
     if (mode === "pdf") {
@@ -98,12 +103,21 @@ function SubmissionForm({ assignmentId, replacing, late }: { assignmentId: strin
     } else if (!text.trim()) {
       return setProblem("Paste your work first.");
     }
-    if (replacing && !confirm("Replace your Submission with this one?")) return;
+    if (
+      replacing &&
+      !(await confirm({
+        title: "Replace your Submission?",
+        body: "This one takes the place of the one you handed in before.",
+        action: "Replace Submission",
+        tone: "primary",
+      }))
+    )
+      return;
     send.mutate();
   }
 
   return (
-    <form className="hw-form" onSubmit={submit}>
+    <form className="hw-form" noValidate onSubmit={submit}>
       <p className="lbl">{replacing ? "Replace your Submission" : "Hand in"}</p>
       {late && <p className="err">The due date has passed: this Submission will be marked Late.</p>}
       <div className="hw-modes" role="radiogroup" aria-label="Hand in as">
@@ -127,7 +141,7 @@ function SubmissionForm({ assignmentId, replacing, late }: { assignmentId: strin
         />
       )}
       {(problem ?? send.error) && <p className="err">{problem ?? send.error?.message}</p>}
-      <button className="btn btn-big" type="submit" disabled={send.isPending}>
+      <button className="btn primary big" type="submit" disabled={send.isPending}>
         {send.isPending ? "Sending…" : replacing ? "Replace" : "Hand in"}
       </button>
     </form>
@@ -212,12 +226,12 @@ function HelpSection({
             <li key={h.criterionId} className="hw-help">
               <b dir="auto">{q} · {h.label}</b>
               {s.kind === "can-ask" && (
-                <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ criterionId: h.criterionId, kind: "request" })}>
+                <button className="btn primary" disabled={act.isPending} onClick={() => act.mutate({ criterionId: h.criterionId, kind: "request" })}>
                   Ask for help
                 </button>
               )}
               {s.kind === "can-offer" && (
-                <button className="btn" disabled={act.isPending} onClick={() => act.mutate({ criterionId: h.criterionId, kind: "offer" })}>
+                <button className="btn primary" disabled={act.isPending} onClick={() => act.mutate({ criterionId: h.criterionId, kind: "offer" })}>
                   Offer to help
                 </button>
               )}
