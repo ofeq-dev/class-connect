@@ -232,6 +232,9 @@ function Welcome() {
       <p>
         <b>Lecturer?</b> <a href="/lecturer">Sign in to Class Connect</a>
       </p>
+      <span className="grow" />
+      {/* A full page load: the Lecturer app is its own route tree. */}
+      <a className="lecturer-link" href="/lecturer">Lecturer sign-in →</a>
     </main>
   );
 }

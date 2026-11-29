@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "e34e5564-38d2-4b6b-ae69-d784c59966a2",
+  "id": "28b68b5f-e496-4cfc-8f43-8187fa5b1914",
   "prevId": "e4e5da2f-b5fb-4a51-9e62-7e54735c3a60",
   "tables": {
     "approved_network": {
@@ -374,6 +374,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
+          "autoincrement": false
+        },
+        "id_number": {
+          "name": "id_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
           "autoincrement": false
         }
       },
@@ -1961,13 +1968,6 @@
         "generation_job_id": {
           "name": "generation_job_id",
           "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "generated_from_hash": {
-          "name": "generated_from_hash",
-          "type": "text",
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
