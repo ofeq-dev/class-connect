@@ -10,6 +10,10 @@ A set of simple, phone-first teaching tools for a live course: attendance, real-
 The person who runs a Course and its Sessions.
 _Avoid_: Teacher, instructor, admin
 
+**Lecturer ID**:
+The identity number the Lecturer signs in with, together with the password, and shown beside their name, such as 123456789. There is still one Lecturer; real accounts are v2.
+_Avoid_: Staff number, Lecturer id (the database row key)
+
 **Student**:
 A person enrolled in a Course who attends its Sessions.
 _Avoid_: Pupil, user, participant
@@ -33,6 +37,10 @@ _Avoid_: Class, lecture, meeting, lesson
 **Check-in**:
 A Student's act of recording that they are present at a Session, by scanning the Session's QR code. From the Classroom network it counts at once; from any other network it is Pending.
 _Avoid_: Sign-in, registration, attendance mark
+
+**Word link**:
+An easy-to-type link to a Session's Check-in page or to a Poll, made of three words, such as `cc.ofeq.dev/amber-otter-lamp`. It is shown under the QR code, for a phone that can't scan. A Session's code link (`/s/<code>`) still works.
+_Avoid_: Short link, slug, code
 
 **Classroom network**:
 A network a Session accepts Check-ins from: the one the Lecturer's device is on when the Check-in window opens, plus any network approved for the Session.
@@ -79,6 +87,10 @@ _Avoid_: Survey, quiz, vote
 **Vote**:
 A Student's one answer to a Poll, changeable while the Poll is open; the Lecturer sees only totals.
 _Avoid_: Response, answer, ballot
+
+**Share results**:
+What the Lecturer does to show a closed Poll's totals to the Students and on the projector. Closing a Poll only ends voting; until its results are shared, only the Lecturer sees the totals. Sharing can't be undone.
+_Avoid_: Publish, reveal, release
 
 ### Identity
 

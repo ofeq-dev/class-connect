@@ -1,8 +1,17 @@
+import { instantLabel } from "../time";
 import type { CommentStatus } from "../../shared/feedback";
 import { useQuery } from "@tanstack/react-query";
 import { api, ok } from "../api";
 import { diagnosticsQuery, useDiagnostics } from "./diagnostics";
 import { useLiveEvents } from "../live";
+
+/** The signed-in Lecturer: their name and Lecturer ID (LecturerApp loads it before any page). */
+export function useLecturer() {
+  return useQuery({
+    queryKey: ["lecturer", "me"],
+    queryFn: async () => ok(await api.api.lecturer.me.$get()),
+  });
+}
 
 /** Opens the Course-scoped Live events stream for a Course page. */
 export function useCourseLive(courseId: string) {
@@ -117,16 +126,8 @@ export function useAssignment(courseId: string, assignmentId: string | undefined
   });
 }
 
-/** "Mon 7 Dec, 23:59" for an instant, in the browser's time zone. */
-export function formatInstant(iso: string): string {
-  return new Date(iso).toLocaleString("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
+/** "Mon 7 Dec, 23:59" for an instant, in the browser's time zone, on the 24-hour clock. */
+export const formatInstant = (iso: string): string => instantLabel(iso);
 
 export const ASSIGNMENT_STATE_LABEL = {
   open: "Open",

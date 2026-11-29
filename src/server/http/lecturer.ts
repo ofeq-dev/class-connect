@@ -141,10 +141,13 @@ export function lecturerRoutes(deps: AppDeps) {
   };
 
   return new Hono<{ Variables: { lecturerId: number } }>()
-    .post("/session", json((b) => ({ password: str(b.password) })), async (c) => {
-      const { password } = c.req.valid("json");
-      if (!verifyPassword(password, deps.lecturer.passwordHash)) {
-        return c.json({ error: "wrong-password", message: "That password isn't right." }, 401);
+    // The Lecturer ID (LECTURER_ID_NUMBER) and the password; without a stored ID, nobody signs in.
+    .post("/session", json((b) => ({ idNumber: str(b.idNumber), password: str(b.password) })), async (c) => {
+      const { idNumber, password } = c.req.valid("json");
+      const expected = deps.course.readLecturer(deps.lecturer.id).idNumber;
+      const idOk = expected !== null && idNumber.trim() === expected;
+      if (!verifyPassword(password, deps.lecturer.passwordHash) || !idOk) {
+        return c.json({ error: "wrong-password", message: "That Lecturer ID or password isn't right." }, 401);
       }
       await setSignedCookie(c, LECTURER_COOKIE, String(deps.lecturer.id), deps.cookieSecret, {
         httpOnly: true,
@@ -159,7 +162,7 @@ export function lecturerRoutes(deps: AppDeps) {
       deleteCookie(c, LECTURER_COOKIE, { path: "/", secure: true });
       return c.json({ ok: true });
     })
-    .get("/me", requireLecturer, (c) => c.json({ id: c.var.lecturerId }))
+    .get("/me", requireLecturer, (c) => c.json(deps.course.readLecturer(c.var.lecturerId)))
 
     // Courses
     .get("/courses", requireLecturer, (c) => c.json(deps.course.listCourses(c.var.lecturerId)))
@@ -194,12 +197,29 @@ export function lecturerRoutes(deps: AppDeps) {
     .post("/courses/:courseId/roster/import", requireLecturer, json((b) => ({ csv: str(b.csv) })), (c) =>
       c.json(deps.course.importRoster(ownCourse(c).id, c.req.valid("json").csv)),
     )
+    .patch(
+      "/courses/:courseId/roster/:entryId",
+      requireLecturer,
+      json((b) => ({ studentId: optStr(b.studentId), name: optStr(b.name) })),
+      (c) => c.json(deps.course.updateRosterEntry(ownCourse(c).id, idParam(c, "entryId"), c.req.valid("json"))),
+    )
+    // Deleting a Student deletes everything recorded against them, then the entry and its Claim.
+    .delete("/courses/:courseId/roster/:entryId", requireLecturer, async (c) => {
+      const course = ownCourse(c);
+      const entryId = idParam(c, "entryId");
+      if (!deps.course.listRoster(course.id).some((e) => e.id === entryId)) throw new NotFoundError("Roster entry");
+      deps.attendance.deleteStudentData(entryId);
+      deps.feedback.deleteStudentData(entryId);
+      await deps.homework.deleteStudentData(entryId);
+      deps.course.deleteRosterEntry(course.id, entryId);
+      return c.json({ ok: true });
+    })
     .post("/courses/:courseId/roster/:entryId/reset-claim", requireLecturer, (c) => {
       const course = ownCourse(c);
       return c.json(deps.course.resetClaim(course.id, idParam(c, "entryId")));
     })
 
-    // The Projector window: its link, and what the class sees (the console's thumbnail).
+    // The Projector window: its link, and what the class sees (the console's projector control).
     .get("/courses/:courseId/projector", requireLecturer, (c) => {
       const course = ownCourse(c);
       return c.json({ secret: deps.course.projectorSecret(course.id), view: projectorView(deps, course) });
@@ -229,13 +249,13 @@ export function lecturerRoutes(deps: AppDeps) {
         end: optStr(b.end),
         // The module refuses a mode it doesn't know.
         projectorMode: optStr(b.projectorMode) as ProjectorMode | undefined,
-        projectedPollId: typeof b.projectedPollId === "number" ? b.projectedPollId : undefined,
+        projectedPollId: b.projectedPollId === null ? null : typeof b.projectedPollId === "number" ? b.projectedPollId : undefined,
       })),
       (c) => {
         const session = ownSession(c);
         const changes = c.req.valid("json");
         // Only one of this Course's Polls can go on its projector.
-        if (changes.projectedPollId !== undefined) deps.feedback.results(session.courseId, changes.projectedPollId, "projector");
+        if (typeof changes.projectedPollId === "number") deps.feedback.results(session.courseId, changes.projectedPollId, "projector");
         return c.json(deps.course.updateSession(session.id, changes));
       },
     )
@@ -363,6 +383,9 @@ export function lecturerRoutes(deps: AppDeps) {
     )
     .post("/courses/:courseId/polls/:pollId/close", requireLecturer, (c) =>
       c.json(deps.feedback.closePoll(ownCourse(c).id, idParam(c, "pollId"))),
+    )
+    .post("/courses/:courseId/polls/:pollId/share", requireLecturer, (c) =>
+      c.json(deps.feedback.shareResults(ownCourse(c).id, idParam(c, "pollId"))),
     )
     .post("/courses/:courseId/polls/:pollId/copy", requireLecturer, (c) =>
       c.json(deps.feedback.copyPoll(ownCourse(c).id, idParam(c, "pollId")), 201),

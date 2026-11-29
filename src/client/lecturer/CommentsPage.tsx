@@ -1,8 +1,6 @@
-import { isOpen } from "../../shared/feedback";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { CommentMeta, useSetStatus, type LecturerComment } from "./CommentsColumn";
-import { BackIcon, CheckIcon, IgnoreIcon, PinIcon } from "./icons";
+import { CommentCard, useSetStatus, type LecturerComment } from "./CommentsColumn";
 import {
   STATUS_LABEL,
   useComments,
@@ -80,41 +78,7 @@ export function CommentsPage() {
         {comments.data?.length === 0 && <p className="empty">No Comments match.</p>}
         <div className="cm-list">
           {comments.data?.map((c) => (
-            <div className={`card cm ${c.status === "pinned" ? "pinned" : ""}`} key={c.id}>
-              <div className="body">
-                <div className={`cm-text ${c.status === "addressed" || c.status === "ignored" ? "muted" : ""}`}>{c.text}</div>
-                <div className="cm-meta">
-                  <CommentMeta c={c} />
-                  <span className="num">{new Date(c.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
-                  <span className={`chip ${c.status === "new" ? "c-ok" : "c-mute"}`}>{STATUS_LABEL[c.status]}</span>
-                </div>
-              </div>
-              <span className="icons">
-                {isOpen(c.status) ? (
-                  <>
-                    <button
-                      className={`ib ${c.status === "pinned" ? "on" : ""}`}
-                      aria-label={c.status === "pinned" ? "Unpin" : "Pin to top"}
-                      aria-pressed={c.status === "pinned"}
-                      title={c.status === "pinned" ? "Unpin" : "Pin to top"}
-                      onClick={() => act(c, c.status === "pinned" ? "new" : "pinned")}
-                    >
-                      <PinIcon />
-                    </button>
-                    <button className="ib ok" aria-label="Addressed" title="Addressed" onClick={() => act(c, "addressed")}>
-                      <CheckIcon />
-                    </button>
-                    <button className="ib bad" aria-label="Ignore" title="Ignore" onClick={() => act(c, "ignored")}>
-                      <IgnoreIcon />
-                    </button>
-                  </>
-                ) : (
-                  <button className="ib" aria-label="Back to the list" title="Back to the list" onClick={() => act(c, "new")}>
-                    <BackIcon />
-                  </button>
-                )}
-              </span>
-            </div>
+            <CommentCard key={c.id} c={c} act={(status) => act(c, status)} showDate />
           ))}
         </div>
         {setStatus.error && <p className="error">{setStatus.error.message}</p>}

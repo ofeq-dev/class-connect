@@ -1,8 +1,9 @@
 import { LEVEL_LABEL, LEVELS } from "../../shared/homework";
+import { Time } from "../Time";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
 import { api, ok } from "../api";
-import { formatInstant, type useAssignment } from "./queries";
+import { type useAssignment } from "./queries";
 
 type AssignmentData = NonNullable<ReturnType<typeof useAssignment>["data"]>;
 type SubmissionData = AssignmentData["submissions"][number];
@@ -136,7 +137,7 @@ export function ReviewRun({ courseId, data }: { courseId: string; data: Assignme
                         {s.studentName} <span className="muted small num">{s.studentId}</span>
                         {s.fileName && <span className="muted small"> · {s.fileName}</span>}
                       </td>
-                      <td className="num">{formatInstant(s.submittedAt)}</td>
+                      <td className="num"><Time at={s.submittedAt} format="instant" /></td>
                       <td>{s.late && <span className="chip c-warn">Late</span>}</td>
                       <td>
                         <span className={`chip ${r.status === "failed" ? "c-warn" : r.status === "drafted" ? "c-ok" : "c-mute"}`}>

@@ -8,7 +8,7 @@ import type { Db } from "../db";
 import { DomainError, NotFoundError } from "../errors";
 import type { LiveEvents } from "../live-events";
 import { createPollOps, type PollOps } from "./polls";
-import { comment as commentTable, poll as pollTable, topic as topicTable } from "./schema";
+import { comment as commentTable, poll as pollTable, topic as topicTable, vote as voteTable } from "./schema";
 
 export type {
   LecturerPoll,
@@ -140,6 +140,8 @@ export interface FeedbackModule extends PollOps {
   inbox(sessionId: number): Inbox;
   /** Deletes the Course's Topics with their Comments, Polls and Votes (the demo seed's --replace). */
   deleteCourseData(courseId: number): void;
+  /** Deletes a Student's Comments (anonymous ones too) and Votes, before their Roster entry goes. */
+  deleteStudentData(rosterEntryId: number): void;
 }
 
 export interface FeedbackDeps {
@@ -212,13 +214,20 @@ export function createFeedbackModule({
     const all = topicRows(courseId, sessions)
       .map(toTopic)
       .filter((x): x is Topic => x !== null);
-    const rank = (x: Topic) =>
-      x.kind === "session" && x.sessionDate === today ? 0 : x.kind === "general" ? 1 : x.kind === "named" ? 2 : 3;
     const startOf = (x: Topic) => sessions.find((s) => s.id === x.sessionId)?.start ?? "";
+    const now = clock.now();
+    const started = (x: Topic) => localInstant(x.sessionDate!, startOf(x), timeZone) <= now;
+    // Today's Sessions first: the one in progress (latest started), then any still to start, soonest first.
+    const rank = (x: Topic) =>
+      x.kind === "session" && x.sessionDate === today
+        ? started(x) ? 0 : 1
+        : x.kind === "general" ? 2 : x.kind === "named" ? 3 : 4;
+    const newestFirst = (a: Topic, b: Topic) =>
+      `${b.sessionDate}${startOf(b)}`.localeCompare(`${a.sessionDate}${startOf(a)}`);
     return all.sort(
       (a, b) =>
         rank(a) - rank(b) ||
-        (a.kind === "session" ? `${b.sessionDate}${startOf(b)}`.localeCompare(`${a.sessionDate}${startOf(a)}`) : 0) ||
+        (rank(a) === 1 ? -newestFirst(a, b) : a.kind === "session" ? newestFirst(a, b) : 0) ||
         a.id - b.id,
     );
   }
@@ -396,6 +405,27 @@ export function createFeedbackModule({
         tx.delete(topicTable).where(inArray(topicTable.id, topicIds)).run();
       });
       scheduleChanged();
+    },
+
+    deleteStudentData(rosterEntryId) {
+      const { comments, votes } = db.transaction((tx) => ({
+        comments: tx
+          .delete(commentTable)
+          .where(eq(commentTable.rosterEntryId, rosterEntryId))
+          .returning({ id: commentTable.id, topicId: commentTable.topicId })
+          .all(),
+        votes: tx.delete(voteTable).where(eq(voteTable.rosterEntryId, rosterEntryId)).returning({ pollId: voteTable.pollId }).all(),
+      }));
+      const courseOfTopic = (topicId: number) =>
+        db.select({ courseId: topicTable.courseId }).from(topicTable).where(eq(topicTable.id, topicId)).get()!.courseId;
+      if (comments[0]) commentChanged(courseOfTopic(comments[0].topicId), comments[0].id);
+      for (const pollId of new Set(votes.map((v) => v.pollId))) {
+        const { topicId } = db.select({ topicId: pollTable.topicId }).from(pollTable).where(eq(pollTable.id, pollId)).get()!;
+        const courseId = courseOfTopic(topicId);
+        // As for a Vote: the Lecturer's totals and the projector's count.
+        events.publish(courseId, "lecturer", { type: "poll.changed", id: pollId });
+        events.publish(courseId, "projector", { type: "poll.changed", id: pollId });
+      }
     },
 
     listTopics(courseId, options = {}) {

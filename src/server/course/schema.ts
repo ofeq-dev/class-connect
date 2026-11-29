@@ -4,6 +4,8 @@ import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqli
 export const lecturer = sqliteTable("lecturer", {
   id: integer("id").primaryKey(),
   name: text("name").notNull(),
+  /** The Lecturer ID shown beside their name; a display value (real accounts are v2). */
+  idNumber: text("id_number"),
 });
 
 export const course = sqliteTable(
@@ -54,9 +56,9 @@ export const session = sqliteTable(
     end: text("end").notNull(),
     /** The fixed code in the Session's QR link, https://cc.ofeq.dev/s/<code>. */
     qrCode: text("qr_code").notNull(),
-    /** What the Projector window shows for this Session ("qr", "poll" or "blank"). Null until set. */
+    /** What the Projector window shows under any Poll ("qr" or "blank"; "poll" is the old Poll mode, read as "blank"). Null until set. */
     projectorMode: text("projector_mode", { enum: ["qr", "poll", "blank"] }),
-    /** The Poll on screen in Poll mode. Feedback owns Polls, so there is no cross-module foreign key. */
+    /** The Poll shown on top of the mode. Feedback owns Polls, so there is no cross-module foreign key. */
     projectedPollId: integer("projected_poll_id"),
     /** When projectorMode was last set: the Projector window shows the Course's most recent. */
     projectorSetAt: integer("projector_set_at", { mode: "timestamp_ms" }),

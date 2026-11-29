@@ -1,22 +1,19 @@
-import { useQuery } from "@tanstack/react-query";
 import { Route, Routes } from "react-router";
-import { api, ApiError, ok } from "../api";
+import { ApiError } from "../api";
 import { AssignmentPage } from "./AssignmentPage";
 import { CommentsPage } from "./CommentsPage";
 import { CourseDesk } from "./CourseDesk";
 import { CourseSettingsPage } from "./CourseSettingsPage";
 import { CoursesPage } from "./CoursesPage";
 import { LiveConsole } from "./LiveConsole";
+import { useLecturer } from "./queries";
 import { RosterPage } from "./RosterPage";
 import { SignInPage } from "./SignInPage";
 import { SummaryPage } from "./SummaryPage";
 import { TopicsPage } from "./TopicsPage";
 
 export function LecturerApp() {
-  const me = useQuery({
-    queryKey: ["lecturer", "me"],
-    queryFn: async () => ok(await api.api.lecturer.me.$get()),
-  });
+  const me = useLecturer();
 
   if (me.isPending) return null;
   if (me.error instanceof ApiError && me.error.status === 401) return <SignInPage />;

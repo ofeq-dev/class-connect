@@ -202,25 +202,45 @@ describe("Votes", () => {
     expect(refusal(() => feedback().vote(p.id, roster[0]!.id, p.options[0]!.id))).toBe("vote.not-open");
   });
 
-  it("a Student sees their own Vote but no totals until the Poll closes, then the totals", () => {
+  it("a Student sees their own Vote but no totals until the Lecturer shares the results of the closed Poll", () => {
     feedback().vote(p.id, roster[0]!.id, optionId(p, "Too fast"));
     feedback().vote(p.id, roster[1]!.id, optionId(p, "About right"));
-    const open = feedback().results(courseId, p.id, { rosterEntryId: roster[0]!.id });
-    expect(open).toMatchObject({ status: "open", myVote: optionId(p, "Too fast"), votes: null });
-    expect(open.options.every((o) => o.votes === null)).toBe(true);
+    const mine = () => feedback().results(courseId, p.id, { rosterEntryId: roster[0]!.id });
+    expect(mine()).toMatchObject({ status: "open", shared: false, myVote: optionId(p, "Too fast"), votes: null });
+    expect(mine().options.every((o) => o.votes === null)).toBe(true);
     feedback().closePoll(courseId, p.id);
-    const closed = feedback().results(courseId, p.id, { rosterEntryId: roster[0]!.id });
-    expect(closed).toMatchObject({ status: "closed", myVote: optionId(p, "Too fast"), votes: 2 });
-    expect(closed.options.map((o) => o.votes)).toEqual([0, 1, 1]);
+    expect(mine()).toMatchObject({ status: "closed", shared: false, myVote: optionId(p, "Too fast"), votes: null });
+    expect(mine().options.every((o) => o.votes === null)).toBe(true);
+    feedback().shareResults(courseId, p.id);
+    expect(mine()).toMatchObject({ status: "closed", shared: true, votes: 2 });
+    expect(mine().options.map((o) => o.votes)).toEqual([0, 1, 1]);
   });
 
-  it("the projector sees the question, options and vote count while open, the totals once closed, never voters", () => {
+  it("shares results only of a closed Poll, once and for good; the Lecturer always sees the totals", () => {
+    expect(refusal(() => feedback().shareResults(courseId, p.id))).toBe("poll.not-closed");
+    feedback().vote(p.id, roster[0]!.id, optionId(p, "Too fast"));
+    feedback().closePoll(courseId, p.id);
+    expect(feedback().results(courseId, p.id, "lecturer")).toMatchObject({ shared: false, votes: 1 });
+    expect(feedback().shareResults(courseId, p.id)).toMatchObject({ shared: true, votes: 1 });
+    expect(feedback().shareResults(courseId, p.id)).toMatchObject({ shared: true });
+  });
+
+  it("a Poll closed on its timer is not shared, and a copy starts unshared", () => {
+    const timed = pace({ opensAt: "now", closeAfterMinutes: 1 });
+    t.fakes.clock.advance(MIN);
+    expect(feedback().results(courseId, timed.id, "lecturer")).toMatchObject({ status: "closed", shared: false });
+    feedback().shareResults(courseId, timed.id);
+    expect(feedback().copyPoll(courseId, timed.id)).toMatchObject({ status: "draft", shared: false });
+  });
+
+  it("the projector sees the question, options and vote count while open, the totals once shared, never voters", () => {
     feedback().vote(p.id, roster[0]!.id, optionId(p, "Too fast"));
     const open = feedback().results(courseId, p.id, "projector");
     expect(open).toEqual({
       id: p.id,
       question: "How is the pace so far?",
       status: "open",
+      shared: false,
       votes: 1,
       options: [
         { id: p.options[0]!.id, label: "Too slow", votes: null },
@@ -229,10 +249,12 @@ describe("Votes", () => {
       ],
     });
     feedback().closePoll(courseId, p.id);
+    expect(feedback().results(courseId, p.id, "projector").options.every((o) => o.votes === null)).toBe(true);
+    feedback().shareResults(courseId, p.id);
     expect(feedback().results(courseId, p.id, "projector").options.map((o) => o.votes)).toEqual([0, 0, 1]);
   });
 
-  it("lists a Student's open Polls, then past results newest first; never drafts or scheduled ones", () => {
+  it("lists a Student's open Polls, then closed ones newest first, shared or not; never drafts or scheduled ones", () => {
     pace({ question: "Draft" });
     pace({ question: "Later", opensAt: new Date("2026-11-30T09:00:00Z") });
     const old = pace({ question: "Old", opensAt: "now" });
@@ -263,6 +285,12 @@ describe("Poll notices", () => {
     ]);
     t.fakes.events.clear();
     feedback().closePoll(courseId, p.id);
+    expect(notices()).toEqual([
+      ["all", "poll.changed", p.id],
+      ["projector", "poll.changed", p.id],
+    ]);
+    t.fakes.events.clear();
+    feedback().shareResults(courseId, p.id);
     expect(notices()).toEqual([
       ["all", "poll.changed", p.id],
       ["projector", "poll.changed", p.id],

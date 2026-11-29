@@ -1,7 +1,7 @@
 /**
  * npm run seed:demo -- --date <YYYY-MM-DD> --start <HH:MM> --end <HH:MM> [--replace]
  *
- * Builds the demo Course in the configured database (DATABASE_PATH, FILES_DIR) through module
+ * Builds the demo Courses in the configured database (DATABASE_PATH, FILES_DIR) through module
  * operations only, with the canned fake LLM, so it spends no LLM requests. Safe on production
  * while the app runs; open the console again afterwards to see it.
  */

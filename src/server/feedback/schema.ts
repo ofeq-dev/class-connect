@@ -62,6 +62,8 @@ export const poll = sqliteTable(
     /** The Lecturer's manual open and close. */
     openedAt: integer("opened_at", { mode: "timestamp_ms" }),
     closedAt: integer("closed_at", { mode: "timestamp_ms" }),
+    /** When the Lecturer shared the closed Poll's results; null: only the Lecturer sees the totals. */
+    resultsSharedAt: integer("results_shared_at", { mode: "timestamp_ms" }),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   },
   (t) => [index("poll_topic").on(t.topicId)],

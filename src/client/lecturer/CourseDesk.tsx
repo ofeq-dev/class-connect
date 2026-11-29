@@ -1,25 +1,26 @@
-import { clockTime } from "../time";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import { isOpen, openByTopic } from "../../shared/feedback";
 import { api, ok } from "../api";
+import { useArrivals } from "../motion";
+import { Time, wallClock } from "../Time";
+import { TimeInput } from "../TimeInput";
 import { EditIcon, TrashIcon } from "./icons";
 import { AttendanceSheetItem } from "./AttendanceSheetItem";
+import { CommentCard, useSetStatus } from "./CommentsColumn";
 import { DiagnosticsItem } from "./DiagnosticsItem";
 import { LlmUsage } from "./LlmUsage";
 import { Menu } from "./Menu";
+import { useProjectorLink, useProjectorWindow } from "./projectorWindow";
 import {
   ASSIGNMENT_STATE_LABEL,
   formatDate,
-  formatInstant,
-  projectorUrl,
   SUMMARY_STATE_LABEL,
   useAssignments,
   useCourse,
   useCourseLive,
   useComments,
-  useProjector,
   useRoster,
   useSessions,
   useSummaries,
@@ -64,12 +65,17 @@ export function CourseDesk() {
       </header>
 
       <div className="desk">
-        <SessionsSection courseId={courseId} />
-        <CommentsSection courseId={courseId} />
-        <SummariesSection courseId={courseId} />
-        <AssignmentsSection courseId={courseId} />
-        <ProjectorSection courseId={courseId} />
-        <section className="sec" data-s="ros">
+        <div className="desk-col">
+          <SessionsSection courseId={courseId} />
+          <AssignmentsSection courseId={courseId} />
+        </div>
+        <div className="desk-col">
+          <CommentsSection courseId={courseId} />
+          <ProjectorSection courseId={courseId} />
+        </div>
+        <div className="desk-col">
+          <SummariesSection courseId={courseId} />
+          <section className="sec" data-s="ros">
           <div className="sec-head">
             <h2><span className="hl">Roster</span></h2>
             <Link className="btn-line" to={`/lecturer/courses/${courseId}/roster`}>Open</Link>
@@ -83,7 +89,8 @@ export function CourseDesk() {
                 claimed phone.
               </p>
             ))}
-        </section>
+          </section>
+        </div>
       </div>
     </div>
   );
@@ -135,12 +142,15 @@ function SessionsSection({ courseId }: { courseId: string }) {
   );
 }
 
-/** Open Comments at a glance: how many, the latest few, and the all-comments screen. */
+/** Open Comments at a glance, pinned first, with the same actions as the all-comments screen. */
 function CommentsSection({ courseId }: { courseId: string }) {
   const comments = useComments(courseId);
+  const setStatus = useSetStatus(courseId);
   const open = comments.data?.filter((c) => isOpen(c.status)) ?? [];
-  const pinned = open.filter((c) => c.status === "pinned").length;
+  const pinned = open.filter((c) => c.status === "pinned");
   const perTopic = openByTopic(open);
+  const shown = [...pinned, ...open.filter((c) => c.status !== "pinned")].slice(0, 5);
+  const isNew = useArrivals(comments.data && shown.map((c) => c.id));
   return (
     <section className="sec" data-s="cm">
       <div className="sec-head">
@@ -152,7 +162,7 @@ function CommentsSection({ courseId }: { courseId: string }) {
       )}
       {comments.data && comments.data.length > 0 && (
         <p>
-          <b className="num">{open.length}</b> open{pinned > 0 && <>, <b className="num">{pinned}</b> pinned</>}, of{" "}
+          <b className="num">{open.length}</b> open{pinned.length > 0 && <>, <b className="num">{pinned.length}</b> pinned</>}, of{" "}
           <span className="num">{comments.data.length}</span> in all.
         </p>
       )}
@@ -165,15 +175,26 @@ function CommentsSection({ courseId }: { courseId: string }) {
           ))}
         </p>
       )}
-      <ul className="list" aria-label="Latest open Comments">
-        {open.slice(0, 3).map((c) => (
-          <li key={c.id}>
-            <span className="grow">{c.text}</span>
-            <span className="muted small">{c.author?.name ?? "Anonymous"} · {c.topicName} · {clockTime(c.createdAt)}</span>
-          </li>
+      <div className="cm-list" aria-label="Open Comments">
+        {shown.map((c) => (
+          <CommentCard
+            key={c.id}
+            c={c}
+            showDate
+            aged
+            fresh={isNew(c.id)}
+            act={(status) => setStatus.mutate({ before: [{ id: c.id, status: c.status }], status })}
+          />
         ))}
-      </ul>
+      </div>
+      {open.length > shown.length && (
+        <Link className="more" to={`/lecturer/courses/${courseId}/comments`}>
+          {open.length - shown.length} more open
+        </Link>
+      )}
       {comments.error && <p className="error">{comments.error.message}</p>}
+      {setStatus.error && <p className="error">{setStatus.error.message}</p>}
+      {setStatus.toast}
     </section>
   );
 }
@@ -207,7 +228,7 @@ function SummariesSection({ courseId }: { courseId: string }) {
           return (
             <li key={row.sessionId}>
               <Link className="grow" to={`/lecturer/courses/${courseId}/sessions/${row.sessionId}/summary`}>
-                <b>{formatDate(s.date)}</b> <span className="muted num">{s.start}</span>
+                <b>{formatDate(s.date)}</b> <SessionClock date={s.date} start={s.start} />
               </Link>
               <span className={`chip ${row.state === "failed" ? "c-warn" : row.state === "draft" ? "c-ok" : "c-mute"}`}>
                 {SUMMARY_STATE_LABEL[row.state]}
@@ -241,7 +262,7 @@ function AssignmentsSection({ courseId }: { courseId: string }) {
         {assignments.data?.map((a) => (
           <li key={a.id}>
             <Link className="grow" to={`/lecturer/courses/${courseId}/assignments/${a.id}`}>
-              <b>{a.title}</b> <span className="muted num">due {formatInstant(a.dueAt)}</span>
+              <b>{a.title}</b> <span className="muted">due <Time className="num" at={a.dueAt} format="instant" /></span>
             </Link>
             <span className="muted small num">
               {a.state === "reviewing" && a.reviewRun
@@ -299,7 +320,7 @@ function TodaySession({ courseId, session }: { courseId: string; session: Sessio
   return (
     <div className="today">
       <span className="muted small">Today</span>
-      <span className="when num">{session.start}–{session.end}</span>
+      <span className="when"><SessionClock className="" date={session.date} start={session.start} end={session.end} /></span>
       <div className="row">
         <Link className="btn" to={`/lecturer/courses/${courseId}/sessions/${session.id}/live`}>Open live console</Link>
         <span className="grow muted small num">{headcountText(session.headcount)}</span>
@@ -316,12 +337,22 @@ function SessionRow({ courseId, session }: { courseId: string; session: Session 
   return (
     <li>
       <span className="grow">
-        <b>{formatDate(session.date)}</b> <span className="muted num">{session.start}–{session.end}</span>
+        <b>{formatDate(session.date)}</b> <SessionClock date={session.date} start={session.start} end={session.end} />
       </span>
       {session.headcount !== null && <span className="muted small num">{headcountText(session.headcount)}</span>}
       {buttons}
       {error && <p className="error">{error.message}</p>}
     </li>
+  );
+}
+
+/** A Session's start (and end) on its date, with the relative-time tooltips. */
+function SessionClock(props: { date: string; start: string; end?: string; className?: string }) {
+  return (
+    <span className={`num ${props.className ?? "muted"}`}>
+      <Time at={wallClock(props.date, props.start)} />
+      {props.end && <>–<Time at={wallClock(props.date, props.end)} /></>}
+    </span>
   );
 }
 
@@ -359,8 +390,8 @@ function SessionForm(props: {
   return (
     <form className="form-row" onSubmit={submit}>
       <label className="field"><span>Date</span><input type="date" required value={form.date} onChange={set("date")} /></label>
-      <label className="field"><span>Starts</span><input type="time" required value={form.start} onChange={set("start")} /></label>
-      <label className="field"><span>Ends</span><input type="time" required value={form.end} onChange={set("end")} /></label>
+      <label className="field"><span>Starts</span><TimeInput required value={form.start} onChange={(start) => setForm({ ...form, start })} /></label>
+      <label className="field"><span>Ends</span><TimeInput required value={form.end} onChange={(end) => setForm({ ...form, end })} /></label>
       <button className="btn" type="submit" disabled={save.isPending}>{props.sessionId ? "Save" : "Add"}</button>
       <button className="link" type="button" onClick={props.onDone}>Cancel</button>
       {save.error && <p className="error">{save.error.message}</p>}
@@ -373,27 +404,8 @@ function SessionForm(props: {
  * classroom PC. "New link" replaces it, and the old one stops working (say, after it was shared).
  */
 function ProjectorSection({ courseId }: { courseId: string }) {
-  const client = useQueryClient();
-  const projector = useProjector(courseId);
-  const [copied, setCopied] = useState(false);
-  const renew = useMutation({
-    mutationFn: async () =>
-      ok(await api.api.lecturer.courses[":courseId"].projector["new-link"].$post({ param: { courseId } })),
-    onSuccess: (data) => {
-      client.setQueryData(["projector", "course", Number(courseId)], data);
-      setCopied(false);
-    },
-  });
-  const url = projector.data ? projectorUrl(projector.data.secret) : "";
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  }
+  const { projector, url, copied, copy, renew, makeNew } = useProjectorLink(courseId);
+  const { openWindow } = useProjectorWindow(projector.data?.secret);
 
   return (
     <section className="sec" data-s="att">
@@ -412,19 +424,10 @@ function ProjectorSection({ courseId }: { courseId: string }) {
             <button type="button" className="btn-line btn-sm" onClick={() => void copy()}>
               {copied ? "Copied" : "Copy link"}
             </button>
-            <a className="btn-line btn-sm" href={url} target="cc-projector" rel="noopener">
+            <button type="button" className="btn-line btn-sm" onClick={openWindow}>
               Open
-            </a>
-            <button
-              type="button"
-              className="btn-line btn-sm"
-              disabled={renew.isPending}
-              onClick={() => {
-                if (confirm("Make a new projector link? The old one stops working at once, including on a classroom PC.")) {
-                  renew.mutate();
-                }
-              }}
-            >
+            </button>
+            <button type="button" className="btn-line btn-sm" disabled={renew.isPending} onClick={makeNew}>
               {renew.isPending ? "Making…" : "New link"}
             </button>
           </div>

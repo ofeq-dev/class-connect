@@ -1,0 +1,1 @@
+ALTER TABLE `summary` ADD `generated_from_hash` text;

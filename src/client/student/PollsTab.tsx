@@ -44,7 +44,7 @@ export function NewPollBanner({ poll, dismiss }: { poll: Poll; dismiss: () => vo
   );
 }
 
-/** The Polls tab: open Polls first (tap an answer to vote), then past results. */
+/** The Polls tab: open Polls first (tap an answer to vote), then closed ones, with results once shared. */
 export function PollsTab() {
   const polls = useStudentPolls();
   const data = polls.data;
@@ -63,7 +63,7 @@ export function PollsTab() {
           )}
           {data.closed.length > 0 && (
             <>
-              <h2 className="st-h2">Results</h2>
+              <h2 className="st-h2">Closed</h2>
               {data.closed.map((p) => (
                 <PollCard key={p.id} poll={p} />
               ))}
@@ -111,6 +111,16 @@ function PollCard({ poll }: { poll: Poll }) {
               </button>
             );
           }
+          if (!poll.shared) {
+            return (
+              <div key={o.id} className={`res ${mine === o.id ? "mine" : ""}`}>
+                <span dir="auto">
+                  {o.label}
+                  {mine === o.id && " · your vote"}
+                </span>
+              </div>
+            );
+          }
           const pct = poll.votes ? Math.round(((o.votes ?? 0) * 100) / poll.votes) : 0;
           return (
             <div key={o.id} className={`res ${mine === o.id ? "mine" : ""}`}>
@@ -127,8 +137,10 @@ function PollCard({ poll }: { poll: Poll }) {
       {vote.error && <p className="err">{vote.error.message}</p>}
       <div className="st-poll-foot">
         {open
-          ? `${mine === null ? "Tap an answer to vote." : "Vote saved. Tap another answer to change it."} You’ll see results when the poll closes.`
-          : plural(poll.votes ?? 0, "vote")}
+          ? `${mine === null ? "Tap an answer to vote." : "Vote saved. Tap another answer to change it."} You’ll see the results if your Lecturer shares them.`
+          : poll.shared
+            ? plural(poll.votes ?? 0, "vote")
+            : "Results not shared"}
       </div>
     </div>
   );

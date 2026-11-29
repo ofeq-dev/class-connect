@@ -1,9 +1,10 @@
 import { LEVEL_LABEL } from "../../shared/homework";
+import { Time } from "../Time";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import { api, ok } from "../api";
-import { dueLabel, useStudentAssignment, type StudentAssignmentView } from "./queries";
+import { useStudentAssignment, type StudentAssignmentView } from "./queries";
 
 const MAX_BYTES = 10 * 1024 * 1024;
 
@@ -29,7 +30,7 @@ export function AssignmentPage() {
         <>
           <h1 className="tab-title"><span className="hl">{a.title}</span></h1>
           <p className="bd-when">
-            Due {dueLabel(a.dueAt)}
+            Due <Time at={a.dueAt} format="instant" />
             {a.state !== "open" && " · past the due date"}
           </p>
           <p className="hw-instructions" dir="auto">{a.instructions}</p>
@@ -42,7 +43,7 @@ export function AssignmentPage() {
 
           {a.submission && (
             <div className="hw-handed" role="status">
-              <b>Handed in {dueLabel(a.submission.submittedAt)}</b>
+              <b>Handed in <Time at={a.submission.submittedAt} format="instant" /></b>
               {a.submission.late && <span className="hw-late">Late</span>}
               <span>{a.submission.fileName ?? "Pasted text"}</span>
             </div>
@@ -201,7 +202,7 @@ function HelpSection({
     <section className="hw-review" aria-label="Help">
       <p className="lbl">Help</p>
       {matchDeadline && help.some((h) => ["can-ask", "can-offer", "asked", "offered"].includes(h.state.kind)) && (
-        <p className="bd-when">Pairs are made by {dueLabel(matchDeadline)}. Nobody sees anyone’s level.</p>
+        <p className="bd-when">Pairs are made by <Time at={matchDeadline} format="instant" />. Nobody sees anyone’s level.</p>
       )}
       <ul>
         {help.map((h, i) => {

@@ -1,3 +1,4 @@
+import { instantLabel } from "../time";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { api, ok } from "../api";
 
@@ -47,17 +48,8 @@ export function useStudentAssignment(assignmentId: string) {
 
 export type StudentAssignmentView = NonNullable<ReturnType<typeof useStudentAssignment>["data"]>;
 
-/** "Mon 7 Dec, 23:59" for an instant, in the phone's time zone. */
-export function dueLabel(iso: string): string {
-  return new Date(iso).toLocaleString("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-
-  });
-}
+/** "Mon 7 Dec, 23:59" for an instant, in the phone's time zone, on the 24-hour clock. */
+export const dueLabel = (iso: string): string => instantLabel(iso);
 
 /** The published Session summaries of this phone's Course, newest Session first. */
 export function useStudentSummaries() {
