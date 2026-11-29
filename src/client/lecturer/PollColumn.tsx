@@ -10,7 +10,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
  * The live console's Poll column (pink): the current Poll (the last one touched, else open, else next
  * scheduled), the rest behind "All polls (n)", and "+ New poll" always. Closing ends voting; the
  * totals stay the Lecturer's until "Share results". "Show on projector" puts the Poll over the
- * header's QR + count / Blank.
+ * header's Show QR switch.
  */
 export function PollColumn(props: { courseId: string; sessionId: string }) {
   const { courseId, sessionId } = props;

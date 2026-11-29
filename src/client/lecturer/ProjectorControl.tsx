@@ -16,15 +16,11 @@ function useWindowOpen() {
   return [open, setOpen] as const;
 }
 
-const MODES = [
-  { mode: "qr", label: "QR + count" },
-  { mode: "blank", label: "Blank" },
-] as const;
-type Mode = (typeof MODES)[number]["mode"];
+type Mode = "qr" | "blank";
 
 /**
- * The console header's projector control: QR + count / Blank for this Session (a Poll the Poll column
- * shows sits on top, with the QR in its corner over QR + count), a live thumbnail of
+ * The console header's projector control: a Show QR switch for this Session (the QR and checked-in
+ * count; a Poll the Poll column shows sits on top, with the QR in its corner while the switch is on), a live thumbnail of
  * what the class sees (the same picture the window draws, from the same server state), and the
  * button that opens the window. The mode is server state, so a classroom PC agrees too.
  */
@@ -78,19 +74,17 @@ export function ProjectorControl(props: { courseId: string; sessionId: string })
               ? "The class sees"
               : "Projector window not open"}
         </span>
-        <span className="seg" role="group" aria-label="What the projector shows">
-          {MODES.map(({ mode, label }) => (
-            <button
-              key={mode}
-              type="button"
-              aria-pressed={current === mode}
-              disabled={!projector.data || setMode.isPending}
-              onClick={() => choose(mode)}
-            >
-              {label}
-            </button>
-          ))}
-        </span>
+        <label className="projctl-qr">
+          Show QR
+          <button
+            type="button"
+            className="switch switch-sm"
+            role="switch"
+            aria-checked={current === "qr"}
+            disabled={!projector.data || setMode.isPending}
+            onClick={() => choose(current === "qr" ? "blank" : "qr")}
+          />
+        </label>
         {ours && view?.poll && (
           <span className="small muted">{current === "qr" ? "Poll on top, QR in the corner" : "Poll on screen"}</span>
         )}
