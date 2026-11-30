@@ -22,7 +22,6 @@
     "db:rebase": "tsx scripts/db-rebase.ts",
     "hash-password": "tsx scripts/hash-password.ts",
     "setup": "tsx scripts/setup-env.ts",
-    "preseed:demo": "tsx scripts/setup-env.ts",
     "seed:demo": "tsx --env-file-if-exists=.env scripts/seed-demo.ts",
     "test:e2e": "playwright test"
   },

@@ -37,8 +37,9 @@ if (!values.date || !values.start || !values.end) {
 
 const env = process.env;
 const timeZone = env.APP_TIME_ZONE ?? DEFAULT_TIME_ZONE;
+const databasePath = env.DATABASE_PATH ?? "./class-connect.db";
 const database = openDatabase(
-  env.DATABASE_PATH ?? "./class-connect.db",
+  databasePath,
   env.MIGRATIONS_DIR ?? path.resolve(process.cwd(), "drizzle"),
 );
 // The running app may be writing too; wait for its lock rather than fail.
@@ -66,6 +67,8 @@ try {
     { date: values.date, start: values.start, end: values.end, replace: values.replace },
   );
   console.log(result.report);
+  // Said every time: on the server the app's database is DATABASE_PATH from its service, not this default.
+  console.log(`Database: ${path.resolve(databasePath)}${env.DATABASE_PATH ? "" : " (the default; set DATABASE_PATH to seed the app's own)"}`);
 } catch (error) {
   console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;
