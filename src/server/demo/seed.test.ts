@@ -166,6 +166,29 @@ describe("The Lecturer ID", () => {
     expect(t.modules.course.readLecturer(t.lecturer.id).idNumber).toBe("987654321");
     expect(again.report).toContain("Lecturer ID 987654321");
   });
+
+  // The app stores LECTURER_ID_NUMBER only when it starts; the seed may run on a database it hasn't opened.
+  const notStored = () => {
+    const course = t.modules.course;
+    return { ...t.modules, course: { ...course, readLecturer: (id: number) => ({ ...course.readLecturer(id), idNumber: null }) } };
+  };
+
+  it("is printed from the environment when the app hasn't stored one yet", async () => {
+    const again = await seedDemo(
+      { modules: notStored(), jobs: t.jobs, clock: t.fakes.clock, lecturerId: t.lecturer.id, lecturerIdNumber: "123456789" },
+      { ...OPTIONS, replace: true },
+    );
+    expect(again.report).toContain("Sign in with Lecturer ID 123456789");
+  });
+
+  it("is left out of the report when it is known nowhere, never printed as null", async () => {
+    const again = await seedDemo(
+      { modules: notStored(), jobs: t.jobs, clock: t.fakes.clock, lecturerId: t.lecturer.id },
+      { ...OPTIONS, replace: true },
+    );
+    expect(again.report).not.toContain("null");
+    expect(again.report).not.toContain("Sign in with Lecturer ID");
+  });
 });
 
 describe("Seeding again", () => {

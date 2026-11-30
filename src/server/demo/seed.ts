@@ -50,6 +50,11 @@ export interface SeedDeps {
   jobs: JobWorker;
   clock: SettableClock;
   lecturerId: number;
+  /**
+   * The Lecturer ID from the environment (`lecturerIdNumberFrom`), printed to sign in with. The app
+   * stores it only when it starts, so on a database it hasn't opened yet the stored one is empty.
+   */
+  lecturerIdNumber?: string;
   timeZone?: string;
   fixturesDir?: string;
 }
@@ -348,7 +353,7 @@ export async function seedDemo(deps: SeedDeps, options: SeedOptions): Promise<Se
       `the demo Session on ${options.date} ${options.start}–${options.end} at /s/${demo.qrCode}, a lab ${lab.start}–${lab.end},`,
       `2 upcoming Sessions, and Assignment 2 due ${dueAt.toISOString()}.`,
       `Also seeded ${OTHER_DEMO_COURSES.map((c) => `"${c.name}" (today ${c.today.start}–${c.today.end})`).join(" and ")},`,
-      `Sign in with Lecturer ID ${course.readLecturer(lecturerId).idNumber} (LECTURER_ID_NUMBER).`,
+      ...signInLine(deps.lecturerIdNumber ?? course.readLecturer(lecturerId).idNumber),
       "Demo IDs with a Submission (claim one on a phone to show Release and Help):",
       ...submitters.map((s) => `  ${s.studentId}  ${s.name}${s.pdf ? "  (PDF)" : ""}${s.late ? "  (Late)" : ""}`),
       ...(limit < dueAt ? [`Note: Assignment 2 isn't due until ${dueAt.toISOString()}; the review run can start after that.`] : []),
@@ -358,3 +363,7 @@ export async function seedDemo(deps: SeedDeps, options: SeedOptions): Promise<Se
     clock.set(limit);
   }
 }
+
+/** The sign-in line of the report, left out when no Lecturer ID is known (never "null"). */
+const signInLine = (idNumber: string | null | undefined) =>
+  idNumber ? [`Sign in with Lecturer ID ${idNumber} (LECTURER_ID_NUMBER).`] : [];

@@ -28,8 +28,9 @@ const ROUTES: Route[] = [
   { name: "All comments", who: "lecturer", path: (d) => `${course(d)}/comments` },
   { name: "Topics", who: "lecturer", path: (d) => `${course(d)}/topics` },
   { name: "Live Session", who: "lecturer", path: (d) => `${course(d)}/sessions/${d.todaySessionId}/live` },
-  // The Markdown preview scrolls but can't be reached by keyboard (scrollable-region-focusable).
-  { name: "Session summary", who: "lecturer", path: (d) => `${course(d)}/sessions/${d.summarySessionId}/summary`, knownIssue: "#87" },
+  { name: "Session summary", who: "lecturer", path: (d) => `${course(d)}/sessions/${d.summarySessionId}/summary` },
+  { name: "Course not found", who: "lecturer", path: () => "/lecturer/courses/999999/roster" },
+  { name: "Session not found", who: "lecturer", path: (d) => `${course(d)}/sessions/999999/summary` },
   { name: "New Assignment", who: "lecturer", path: (d) => `${course(d)}/assignments/new` },
   { name: "Assignment", who: "lecturer", path: (d) => `${course(d)}/assignments/${d.assignmentId}` },
   { name: "Lecturer not found", who: "lecturer", path: () => "/lecturer/no-such-page" },
