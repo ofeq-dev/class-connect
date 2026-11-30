@@ -23,9 +23,7 @@ const EXEMPT: Record<string, string> = {
   "sign-in": "The Lecturer signs in (GLOSSARY: Lecturer ID); only a Check-in must not be called a sign-in.",
   question: "A Poll is a question (GLOSSARY: Poll); only a Comment or a Criterion must not be called one.",
   reset: "The Lecturer resets a Claim (GLOSSARY: Claim reset); only a Poll's Restart must not be called a reset.",
-  // #85 renames Release to Share reviews in the Assignment / Review screens; it drops these two.
-  release: "#85",
-  publish: "#85",
+  publish: "The Lecturer publishes a Session summary version; only Share results and Share reviews must not be called publishing.",
 };
 
 /** Glossary phrases that contain an _Avoid_ word but are fine as they are. */
@@ -38,11 +36,6 @@ const ALLOWED_PHRASES = [/\bQR codes?\b/gi, /\bClass Connect\b/g, /\bclass summa
 const ALLOWLIST: [string, string, string][] = [
   ["markdown/render.ts", "code", "CSS selectors for the <code> element"],
   ["lecturer/ReviewRun.tsx", "Feedback", "A Review has feedback per Criterion (GLOSSARY: Review)"],
-  ["lecturer/ReviewRun.tsx", "waiting", "#85 owns the review run's wording"],
-  ["lecturer/ReviewRun.tsx", "pairs", "#85: similar Submissions, not Help matches"],
-  ["lecturer/ReleasePanel.tsx", "pairs", "#85 owns the Help match wording"],
-  ["student/AssignmentPage.tsx", "pairs", "#85 owns the Help match wording"],
-  ["student/AssignmentPage.tsx", "class", "#85 owns the Review wording"],
 ];
 
 /** JSX attributes whose values are code, not words on screen. */

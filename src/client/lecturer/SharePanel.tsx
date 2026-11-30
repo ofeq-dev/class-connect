@@ -149,7 +149,7 @@ export function HelpTables({ data }: { data: AssignmentData }) {
       <div className="pad stack-form">
         <h3>Matches</h3>
         {matches.length === 0 ? (
-          <p className="empty">{data.matchedAt ? "Nobody was matched." : "Pairs appear here after the Help match."}</p>
+          <p className="empty">{data.matchedAt ? "Nobody was matched." : "Matches appear here after the Help match."}</p>
         ) : (
           <div className="table-wrap">
             <table className="table">

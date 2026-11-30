@@ -192,8 +192,8 @@ function ReviewSection({ levels }: { levels: NonNullable<StudentAssignmentView["
 /** Anonymised counts per Criterion and common mistakes: no names, no anyone's work. */
 function ClassSummarySection({ summary }: { summary: NonNullable<StudentAssignmentView["classSummary"]> }) {
   return (
-    <section className="hw-review" aria-label="How the class did">
-      <p className="lbl">How the class did</p>
+    <section className="hw-review" aria-label="Class summary">
+      <p className="lbl">Class summary</p>
       <ul>
         {summary.counts.map((c) => (
           <li key={c.criterionId}>

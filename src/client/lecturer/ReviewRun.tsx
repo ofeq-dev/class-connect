@@ -24,7 +24,7 @@ function reviewState(r: ReviewData): { label: string; chip: string } {
       if (r.releasedAt) return { label: "Shared", chip: "" };
       return r.checkedAt ? { label: "Checked", chip: "c-ok" } : { label: "Draft", chip: "c-warn" };
     case "queued":
-      return { label: "Waiting", chip: "c-mute" };
+      return { label: "Queued", chip: "c-mute" };
     case "running":
       return { label: "Drafting…", chip: "c-mute" };
     case "failed":
@@ -49,7 +49,7 @@ function useRoutes(courseId: string, assignmentId: number) {
 /**
  * The Submissions, wide in the main column: the review run with its progress, "x of y checked",
  * one row per Submission (Draft, Checked or Shared) and the Review editor in a full-width row
- * under it, then the Similar pairs and the class summary.
+ * under it, then the Similar Submissions and the class summary.
  */
 export function ReviewRun({ courseId, data }: { courseId: string; data: AssignmentData }) {
   const { routes, param, settle } = useRoutes(courseId, data.id);
@@ -376,12 +376,12 @@ function ReviewEditor(props: {
 function SimilarPairs({ data }: { data: AssignmentData }) {
   return (
     <section className="rack">
-      <Plate title="Similar pairs">
+      <Plate title="Similar Submissions">
         <span className="meta">Only you see these. They change no level.</span>
       </Plate>
       <div className="pad stack-form">
         {data.similarPairs.length === 0 ? (
-          <p className="empty">{data.reviewRun?.compare === "done" ? "No similar pairs." : "Compared once the drafts are done."}</p>
+          <p className="empty">{data.reviewRun?.compare === "done" ? "No similar Submissions." : "Compared once the drafts are done."}</p>
         ) : (
           data.similarPairs.map((p) => (
             <div key={`${p.a.submissionId}-${p.b.submissionId}`} className="card">
