@@ -101,6 +101,8 @@ function AssignmentScreen({ assignmentId }: { assignmentId: string }) {
         {data && !data.releasedAt && (
           <button type="button" className="btn" onClick={() => setEditing(true)}>Edit Assignment</button>
         )}
+        <CourseMenu courseId={courseId} />
+        <AccountMenu />
       </header>
       {assignment.error && <p className="error">{assignment.error.message}</p>}
 
