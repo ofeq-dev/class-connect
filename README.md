@@ -78,7 +78,7 @@ cd class-connect
 npm install
 ```
 
-The first `npm run seed:demo` or `npm run dev` creates `.env` from `.env.example` and fills in the two secrets, printing a generated Lecturer password once (`npm run setup` does just that step; set your own with `npm run hash-password -- '<password>'` into `LECTURER_PASSWORD_HASH`).
+The first `npm run dev` creates `.env` from `.env.example` and fills in the two secrets, printing a generated Lecturer password once (`npm run setup` does just that step; set your own with `npm run hash-password -- '<password>'` into `LECTURER_PASSWORD_HASH`).
 
 Seed the demo Courses for today, starting now (times are 24-hour, in `APP_TIME_ZONE`):
 

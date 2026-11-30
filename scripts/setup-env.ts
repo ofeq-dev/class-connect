@@ -1,5 +1,6 @@
 /**
- * npm run setup (also before `npm run dev` and `npm run seed:demo`)
+ * npm run setup (also before `npm run dev`; not before the seed, which needs no secrets and also runs
+ * on the server, where the settings live in /etc/class-connect.env, not a .env)
  *
  * Makes a fresh clone runnable: creates `.env` from `.env.example` when there is none, and fills in
  * the two secrets the server refuses to start without when they're blank, printing the generated
