@@ -40,15 +40,13 @@ describe("the Student's Check-in line on Today", () => {
     expect(checkInLine({ status: "present", at }, time).title).toBe("Checked in at 10:18");
   });
 
-  it("says a Pending check-in is waiting for the Lecturer", () => {
-    expect(checkInLine({ status: "pending", at }, time).title).toBe(
-      "Checked in — waiting for your Lecturer to confirm",
-    );
+  it("names a Pending check-in and says the Lecturer will confirm it", () => {
+    expect(checkInLine({ status: "pending", at }, time).title).toBe("Pending check-in: your Lecturer will confirm it");
   });
 
-  it("says a held scan is waiting for the Lecturer too, in the same tone, without blaming the network", () => {
+  it("names a Held check-in, in the same tone, without blaming the network", () => {
     const held = checkInLine({ status: "held", at }, time);
-    expect(held.title).toBe("Checked in — waiting for your Lecturer to confirm");
+    expect(held.title).toBe("Held check-in: your Lecturer will confirm it");
     expect(held.tone).toBe(checkInLine({ status: "pending", at }, time).tone);
     expect(held.detail).not.toMatch(/network/);
   });
@@ -96,7 +94,7 @@ describe("Who's here", () => {
   it("splits the Roster into waiting for approval, not here yet and present", () => {
     const groups = whoGroups([row("Dana", "present"), row("Omar", "waiting"), row("Irina", "absent"), row("Noa", "present")]);
     expect(groups.map((g) => [g.title, g.rows.map((r) => r.name)])).toEqual([
-      ["Waiting for approval", ["Omar"]],
+      ["Pending check-in", ["Omar"]],
       ["Not here yet", ["Irina"]],
       ["Present", ["Dana", "Noa"]],
     ]);

@@ -1,6 +1,7 @@
 import { Page } from "../ui/Page";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
+import { TopicSelect } from "../ui/TopicSelect";
 import { CommentCard, useSetStatus, type LecturerComment } from "./CommentsColumn";
 import {
   STATUS_LABEL,
@@ -8,6 +9,7 @@ import {
   useCourse,
   useCourseLive,
   useRoster,
+  useSessions,
   useTopics,
   type CommentQuery,
   type CommentStatus,
@@ -20,6 +22,7 @@ export function CommentsPage() {
   const course = useCourse(courseId);
   const topics = useTopics(courseId, true);
   const roster = useRoster(courseId);
+  const sessions = useSessions(courseId);
   const [filter, setFilter] = useState<CommentQuery>({});
   const comments = useComments(courseId, filter);
   const setStatus = useSetStatus(courseId);
@@ -39,12 +42,13 @@ export function CommentsPage() {
         <div className="form-row" role="group" aria-label="Filters">
           <label className="field">
             <span>Topic</span>
-            <select value={filter.topicId ?? ""} onChange={set("topicId")}>
-              <option value="">All Topics</option>
-              {topics.data?.map((x) => (
-                <option key={x.id} value={x.id}>{x.name}{x.archived ? " (archived)" : ""}</option>
-              ))}
-            </select>
+            <TopicSelect
+              topics={topics.data ?? []}
+              today={sessions.data?.today ?? ""}
+              all="All Topics"
+              value={filter.topicId ? Number(filter.topicId) : ""}
+              onPick={(topicId) => setFilter({ ...filter, topicId: topicId === "" ? undefined : String(topicId) })}
+            />
           </label>
           <label className="field">
             <span>Student</span>

@@ -32,7 +32,7 @@ describe("Topics", () => {
   it("lists General and one Topic per Session before anything uses them", () => {
     const topics = feedback().listTopics(courseId);
     expect(topics.map((x) => [x.kind, x.name, x.sessionId])).toEqual([
-      ["session", "Session 1", session.id],
+      ["session", "Today 10:00", session.id],
       ["general", "General", null],
     ]);
   });
@@ -49,13 +49,31 @@ describe("Topics", () => {
     expect(first("12:15")).toBe(lab.id);
     expect(first("20:00")).toBe(lab.id);
   });
+  it("names Sessions by date and start, and lists them today, upcoming soonest first, then earlier newest first", () => {
+    const today = t.modules.course.today();
+    const day = (offset: number) => {
+      const d = new Date(`${today}T12:00:00Z`);
+      d.setUTCDate(d.getUTCDate() + offset);
+      return d.toISOString().slice(0, 10);
+    };
+    const later = aSession(t, courseId, { date: day(7), start: "09:00", end: "10:00" });
+    const next = aSession(t, courseId, { date: day(1), start: "14:00", end: "15:00" });
+    const old = aSession(t, courseId, { date: day(-7), start: "09:00", end: "10:00" });
+    const last = aSession(t, courseId, { date: day(-1), start: "09:00", end: "10:00" });
+    feedback().addTopic(courseId, "Midterm");
+    const topics = feedback().listTopics(courseId);
+    expect(topics.map((x) => x.sessionId ?? x.name)).toEqual([session.id, next.id, later.id, last.id, old.id, "General", "Midterm"]);
+    expect(topics[0]!.name).toBe("Today 10:00");
+    expect(topics[1]!.name).toMatch(/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2} 14:00$/);
+    expect(topics.map((x) => x.name).join()).not.toMatch(/Session \d/);
+  });
 });
 
 describe("Named Topics", () => {
   it("adds named Topics after General, renames and archives them", () => {
     const a2 = feedback().addTopic(courseId, "  Assignment 2 ");
     feedback().addTopic(courseId, "Midterm");
-    expect(feedback().listTopics(courseId).map((x) => x.name)).toEqual(["Session 1", "General", "Assignment 2", "Midterm"]);
+    expect(feedback().listTopics(courseId).map((x) => x.name)).toEqual(["Today 10:00", "General", "Assignment 2", "Midterm"]);
 
     feedback().renameTopic(courseId, a2.id, "Assignment two");
     expect(feedback().listTopics(courseId).map((x) => x.name)).toContain("Assignment two");
@@ -320,7 +338,7 @@ describe("The console's Comments column", () => {
     feedback().setStatus(courseId, [p.id], "pinned");
     feedback().setStatus(courseId, [x.id], "ignored");
     expect(feedback().inbox(session.id).topics.map((x) => [x.name, x.open])).toEqual([
-      ["Session 1", 1],
+      ["Today 10:00", 1],
       ["General", 0],
       ["Midterm", 1],
     ]);

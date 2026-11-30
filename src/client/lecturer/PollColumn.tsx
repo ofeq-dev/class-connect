@@ -1,12 +1,14 @@
 import { Time } from "../Time";
 import { escapeTo } from "../ui/fields";
 import { TimeField } from "../ui/TimeField";
+import { TopicSelect } from "../ui/TopicSelect";
+import { defaultTopic } from "../../shared/topics";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { api, ok } from "../api";
 import { useToast } from "../ui/toast";
 import { useConfirm } from "../ui/confirm";
-import { currentPoll, useProjector, useSessionPolls, useTopics, type LecturerPoll } from "./queries";
+import { currentPoll, useProjector, useSessionPolls, useSessions, useTopics, type LecturerPoll } from "./queries";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -343,12 +345,13 @@ function PollForm(props: {
   const { courseId, sessionId } = props;
   const client = useQueryClient();
   const topics = useTopics(courseId);
+  const sessions = useSessions(courseId);
   const [f, setF] = useState(props.initial);
   const confirm = useConfirm();
   const set = (patch: Partial<FormState>) => setF((prev) => ({ ...prev, ...patch }));
   // Default Topic: this Session's.
   const sessionTopic = topics.data?.find((x) => x.kind === "session" && x.sessionId === Number(sessionId))?.id;
-  const topicId = f.topicId ?? sessionTopic ?? topics.data?.[0]?.id;
+  const topicId = f.topicId ?? sessionTopic ?? defaultTopic(topics.data ?? [], sessions.data?.today ?? "")?.id;
 
   const save = useMutation({
     mutationFn: async (clearVotes: boolean) => {
@@ -400,7 +403,7 @@ function PollForm(props: {
           type="text"
           dir="auto"
           value={f.question}
-          placeholder="Ready for the exercise?"
+          placeholder="Ready to move on?"
           onChange={(e) => set({ question: e.target.value })}
           autoFocus
         />
@@ -431,11 +434,12 @@ function PollForm(props: {
         {topics.data && topics.data.length > 1 && (
           <label className="field">
             <span>Topic</span>
-            <select value={topicId} onChange={(e) => set({ topicId: Number(e.target.value) })}>
-              {topics.data.map((x) => (
-                <option key={x.id} value={x.id}>{x.name}</option>
-              ))}
-            </select>
+            <TopicSelect
+              topics={topics.data}
+              today={sessions.data?.today ?? ""}
+              value={topicId ?? ""}
+              onPick={(id) => id !== "" && set({ topicId: id })}
+            />
           </label>
         )}
         <div className="field">

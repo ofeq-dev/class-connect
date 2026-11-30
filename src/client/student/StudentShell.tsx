@@ -22,7 +22,7 @@ const TABS = [
   { path: "/", key: "today", label: "Today" },
   { path: "/polls", key: "polls", label: "Polls" },
   { path: "/comment", key: "comment", label: "Comment" },
-  { path: "/mine", key: "mine", label: "Mine" },
+  { path: "/mine", key: "mine", label: "My comments" },
 ] as const;
 
 type Me = Extract<NonNullable<ReturnType<typeof useStudentMe>["data"]>, { claimed: true }>;
@@ -57,7 +57,7 @@ export function StudentShell() {
         <Routes>
           <Route index element={<Today me={me.data} />} />
           <Route path="polls" element={<PollsTab />} />
-          <Route path="comment" element={<CommentTab myName={me.data.me.name} />} />
+          <Route path="comment" element={<CommentTab myName={me.data.me.name} today={me.data.today} />} />
           <Route path="mine" element={<MineTab />} />
           <Route path="assignments/:assignmentId" element={<AssignmentPage />} />
           <Route path="summaries/:sessionId" element={<SummaryRead />} />
@@ -69,7 +69,7 @@ export function StudentShell() {
           <NavLink key={t.key} to={t.path} end className="tab" data-k={t.key}>
             {t.label}
             {t.key === "polls" && badge > 0 && (
-              <CountBadge count={badge} noun="Poll waiting for your vote" plural="Polls waiting for your vote" />
+              <CountBadge count={badge} noun="Poll to vote on" plural="Polls to vote on" />
             )}
           </NavLink>
         ))}
@@ -104,7 +104,7 @@ function Today({ me }: { me: Me }) {
       <div className="quick">
         <OpenPolls />
         <Link className="qa" to="/comment">
-          <b>Message the Lecturer</b>
+          <b>{me.session ? "Comment on today’s Session" : "Comment to the Lecturer"}</b>
           <span>With your name or anonymously</span>
         </Link>
       </div>
@@ -125,7 +125,7 @@ function OpenPolls() {
   return (
     <Link className="qa" to="/polls">
       <b>{open === 1 ? "1 open poll" : `${open} open polls`}</b>
-      <span>{waiting ? "Waiting for your vote" : "You’ve voted"}</span>
+      <span>{waiting ? "Not voted yet" : "You’ve voted"}</span>
     </Link>
   );
 }
@@ -234,7 +234,7 @@ function Welcome() {
   return (
     <main className="flow">
       <p className="eyebrow">Class Connect</p>
-      <h1>Scan the code on the board</h1>
+      <h1>Scan the QR code on the board</h1>
       <p>
         <b>Student?</b> Scan your Lecturer’s QR code with your phone camera. The first time, you’ll enter your student
         ID; after that, one scan checks you in.

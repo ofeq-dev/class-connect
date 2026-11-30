@@ -391,6 +391,8 @@ span.chip { display: inline-block; min-block-size: 0; font-size: 13px; font-weig
 .filters button { display: inline-flex; align-items: center; min-block-size: var(--target); border: 2px solid var(--ink); background: var(--paper); padding-inline: 10px; font-size: 15px; font-weight: 700; }
 .filters button:hover:not(.on) { background: var(--tint); }
 .filters button.on { background: var(--ink); color: var(--paper); }
+.filter-group { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.filter-label { font-size: 13px; font-weight: 800; color: var(--muted); margin-inline-start: 6px; }
 .cm { flex-direction: row; flex-wrap: wrap; gap: 6px 10px; align-items: flex-start; padding: 10px 12px; }
 .cm .body { flex: 1 1 220px; min-inline-size: 0; display: flex; flex-direction: column; gap: 3px; }
 .cm .icons { margin-inline-start: auto; align-items: center; }

@@ -148,15 +148,8 @@
 .hw-mistakes li::before { content: "• "; color: var(--muted); }
 .hw-help { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 
-/* Comment and Mine tabs */
+/* Comment and My comments tabs */
 .cm-form { display: flex; flex-direction: column; gap: 12px; }
-.topics { display: flex; flex-direction: column; border: 2px solid var(--ink); background: var(--card); }
-.trow { border: 0; border-block-start: 1px solid var(--hair); background: none; text-align: start; min-block-size: 48px; padding-inline: 14px; display: flex; gap: 10px; align-items: center; color: inherit; }
-.trow:first-child { border-block-start: 0; }
-.trow:hover { background: var(--tint); }
-.trow .radio { inline-size: 20px; block-size: 20px; border-radius: 50%; border: 2px solid var(--ink); flex: none; }
-.trow[aria-checked="true"] { font-weight: 700; background: var(--tint); }
-.trow[aria-checked="true"] .radio { box-shadow: inset 0 0 0 4px var(--card); background: var(--ink); }
 .reactions { display: flex; flex-wrap: wrap; gap: 8px; }
 .reaction { border: 2px solid var(--ink); background: var(--card); color: var(--ink); min-block-size: 44px; padding-inline: 14px; font-weight: 700; font-size: 15px; }
 .reaction:hover, .reaction:active { background: var(--tint); }

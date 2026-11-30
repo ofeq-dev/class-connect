@@ -18,6 +18,7 @@ import { Menu } from "../ui/Menu";
 import { useProjectorLink, useProjectorWindow } from "./projectorWindow";
 import { useConfirm } from "../ui/confirm";
 import { CountBadge } from "../ui/marks";
+import { topicGroups } from "../ui/TopicSelect";
 import {
   ASSIGNMENT_STATE_LABEL,
   formatDate,
@@ -29,6 +30,7 @@ import {
   useRoster,
   useSessions,
   useSummaries,
+  useTopics,
 } from "./queries";
 
 interface Session {
@@ -122,7 +124,7 @@ function SessionsSection({ courseId }: { courseId: string }) {
       {todays.map((s) => <TodaySession key={s.id} courseId={courseId} session={s} />)}
 
       {data && data.sessions.length === 0 && !adding && (
-        <p className="empty">No Sessions yet. Add one for each meeting of the Course.</p>
+        <p className="empty">No Sessions yet. Add one for each time the Course meets.</p>
       )}
 
       {upcoming.length > 0 && (
@@ -153,7 +155,12 @@ function CommentsSection({ courseId }: { courseId: string }) {
   const setStatus = useSetStatus(courseId);
   const open = comments.data?.filter((c) => isOpen(c.status)) ?? [];
   const pinned = open.filter((c) => c.status === "pinned");
-  const perTopic = openByTopic(open);
+  const topics = useTopics(courseId, true);
+  // Open Comments per Topic, in the Topics' group order (Sessions, then Course & other Topics).
+  const order = new Map(topics.data?.map((x, i) => [x.id, { i, kind: x.kind }]));
+  const perTopic = openByTopic(open)
+    .map((t) => ({ ...t, kind: order.get(t.topicId)?.kind ?? "named", i: order.get(t.topicId)?.i ?? Infinity }))
+    .sort((a, b) => a.i - b.i);
   const shown = [...pinned, ...open.filter((c) => c.status !== "pinned")].slice(0, 5);
   const isNew = useArrivals(comments.data && shown.map((c) => c.id));
   return (
@@ -173,10 +180,15 @@ function CommentsSection({ courseId }: { courseId: string }) {
       )}
       {perTopic.length > 0 && (
         <p className="row" aria-label="Open Comments per Topic">
-          {perTopic.map((t) => (
-            <span key={t.topicId} className="chip c-mute">
-              {t.name}
-              <CountBadge count={t.open} noun="open Comment" />
+          {topicGroups(perTopic).map((g) => (
+            <span key={g.label} className="filter-group" role="group" aria-label={g.label}>
+              <span className="filter-label" aria-hidden="true">{g.label}</span>
+              {g.items.map((t) => (
+                <span key={t.topicId} className="chip c-mute">
+                  {t.name}
+                  <CountBadge count={t.open} noun="open Comment" />
+                </span>
+              ))}
             </span>
           ))}
         </p>

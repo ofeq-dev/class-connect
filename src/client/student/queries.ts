@@ -85,7 +85,7 @@ export function useStudentTopics() {
   });
 }
 
-/** This Student's own Comments with their status (the Mine tab). */
+/** This Student's own Comments with their status (My comments). */
 export function useMyComments() {
   return useQuery({
     queryKey: ["student", "mine"],

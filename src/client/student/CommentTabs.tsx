@@ -7,6 +7,8 @@ import { Time, useAgeStyle } from "../Time";
 import { useToast } from "../toast";
 import { useMyComments, useStudentTopics } from "./queries";
 import { usePageTitle } from "../ui/Page";
+import { TopicSelect } from "../ui/TopicSelect";
+import { defaultTopic } from "../../shared/topics";
 
 const STATUS = { new: "New", pinned: "Pinned", addressed: "Addressed", ignored: "Ignored" } as const;
 
@@ -19,9 +21,9 @@ function useDelete() {
   });
 }
 
-/** The Comment tab: Topic list, one-tap quick reactions, a text box, the anonymous switch and Send. */
-export function CommentTab({ myName }: { myName: string }) {
-  usePageTitle("Message the Lecturer");
+/** The Comment tab: a compact Topic picker, one-tap quick reactions, a text box, the anonymous switch and Send. */
+export function CommentTab({ myName, today }: { myName: string; today: string }) {
+  usePageTitle("Comment to the Lecturer");
   const topics = useStudentTopics();
   const client = useQueryClient();
   const toast = useToast();
@@ -29,7 +31,8 @@ export function CommentTab({ myName }: { myName: string }) {
   const [chosen, setChosen] = useState<number | null>(null);
   const [text, setText] = useState("");
   const [anonymous, setAnonymous] = useState(false);
-  const topicId = chosen ?? topics.data?.[0]?.id ?? null;
+  // Today's Session unless chosen, else General; future Sessions stay open for slides sent ahead.
+  const topicId = chosen ?? defaultTopic(topics.data ?? [], today)?.id ?? null;
 
   const send = useMutation({
     mutationFn: async (input: { text?: string; reaction?: string }) =>
@@ -50,25 +53,13 @@ export function CommentTab({ myName }: { myName: string }) {
   return (
     <>
       <h1 className="tab-title">
-        <span className="hl">Message the Lecturer</span>
+        <span className="hl">Comment to the Lecturer</span>
       </h1>
       <form className="cm-form" noValidate onSubmit={submit}>
-        <span className="lbl" id="about">About</span>
-        <div className="topics" role="radiogroup" aria-labelledby="about">
-          {topics.data?.map((x) => (
-            <button
-              key={x.id}
-              type="button"
-              role="radio"
-              aria-checked={topicId === x.id}
-              className="trow"
-              onClick={() => setChosen(x.id)}
-            >
-              <span className="radio" aria-hidden="true" />
-              <span dir="auto">{x.name}</span>
-            </button>
-          ))}
-        </div>
+        <label className="field about">
+          <span className="lbl">About</span>
+          <TopicSelect topics={topics.data ?? []} today={today} value={topicId ?? ""} onPick={(id) => id !== "" && setChosen(id)} />
+        </label>
         <div className="reactions" role="group" aria-label="Quick reactions">
           {REACTIONS.map((r) => (
             <button
@@ -115,16 +106,16 @@ export function CommentTab({ myName }: { myName: string }) {
   );
 }
 
-/** The Mine tab: this Student's own Comments with their status; delete while still New. */
+/** My comments: this Student's own Comments with their status; delete while still New. */
 export function MineTab() {
-  usePageTitle("Your comments");
+  usePageTitle("My comments");
   const mine = useMyComments();
   const remove = useDelete();
   const isNew = useArrivals(mine.data?.map((c) => c.id));
   return (
     <>
       <h1 className="tab-title">
-        <span className="hl">Your comments</span>
+        <span className="hl">My comments</span>
       </h1>
       <p className="empty">Only you and the Lecturer see these. You can delete one until the Lecturer deals with it.</p>
       {mine.data?.length === 0 && <p className="empty">Nothing sent yet.</p>}

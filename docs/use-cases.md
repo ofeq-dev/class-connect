@@ -6,7 +6,7 @@ The main use cases and client stories for Class Connect. Terms follow [`GLOSSARY
 
 | Actor | Kind | Description |
 |---|---|---|
-| **Lecturer** | Primary | Runs Courses and Sessions from the Lecturer console on a laptop. One account. |
+| **Lecturer** | Primary | Runs Courses and Sessions from the Lecturer screens on a laptop. One account. |
 | **Student** | Primary | On a Course's Roster; uses the Student phone app. No account: recognised by the phone they Claimed from. |
 | **Classroom audience** | Secondary | Sees the Projector window. |
 | **Clock** | System | Scheduled moments: a Poll opening or closing, the Check-in window closing at midnight, the Help match deadline. |
@@ -98,7 +98,7 @@ The brief's features as stories, each pointing at its use case.
 1. The Lecturer follows the Lecturer sign-in link on the landing page and signs in with their Lecturer ID and the configured password.
 2. The Lecturer creates a Course and imports a Roster CSV of names and student IDs.
 3. The app shows one Roster entry per row and reports any bad rows.
-4. The Lecturer creates the Course's Sessions, each with a date and a start and end time. Each Session gets its QR code and its own Topic.
+4. The Lecturer creates the Course's Sessions, each with a date and a start and end time. Each Session gets its QR code and its own Topic, named by its date and start time ("Tue 1 Dec 09:00"), never numbered.
 
 **Alternative flows**
 - 3a. A Student is missing from the CSV: the Lecturer adds them by hand.
@@ -146,7 +146,7 @@ The brief's features as stories, each pointing at its use case.
 4. Today shows "Checked in at 10:18". The Lecturer's count goes up live.
 
 **Alternative flows**
-- 3a. The Student is on another network (mobile data, another Wi-Fi): the Check-in is a Pending check-in and Today shows "Checked in — waiting for your Lecturer to confirm". It becomes Present on a Network approval (UC-4), or reads as Absent if the window closes first.
+- 3a. The Student is on another network (mobile data, another Wi-Fi): the Check-in is a Pending check-in and Today shows "Pending check-in: your Lecturer will confirm it". It becomes Present on a Network approval (UC-4), or reads as Absent if the window closes first.
 - 2a. The window is closed: the Check-in is refused, and Today tells the Student to ask the Lecturer to mark them present (UC-5).
 
 ### UC-4 Approve a network
@@ -177,14 +177,14 @@ The brief's features as stories, each pointing at its use case.
 | **Requirements** | FR-ATT-2, FR-ATT-3, FR-ATT-9, FR-ATT-11, FR-ATT-13, FR-LC-1 – FR-LC-3, FR-LC-7 |
 
 **Main flow**
-1. On the classroom Wi-Fi, the Lecturer opens the Session in the console and opens the Check-in window. The browser reports the Lecturer's public addresses.
+1. On the classroom Wi-Fi, the Lecturer opens the Session’s live screen and opens the Check-in window. The browser reports the Lecturer's public addresses.
 2. The Lecturer shows the QR code and live count on the Projector window, opened from the Course's projector link on the laptop's second display or on a classroom PC.
-3. Students check in (UC-3); the console shows "19 of 32 present" and the lists live.
+3. Students check in (UC-3); the live screen shows "19 of 32 present" and the lists live.
 4. The Lecturer closes the window (or leaves it; it closes at midnight).
 
 **Alternative flows**
 - *Any time.* A Student can't check in (dead phone, late, window closed): the Lecturer expands "Who's here" and taps ✓ to Manual mark them present. ✕ marks a Student absent, even one who checked in. Undo is offered.
-- *Any time after a ✕.* The Student scans anyway: their Check-in is a Held scan. They stay Absent, their phone shows "Checked in — waiting for your Lecturer to confirm", and a popup on the console names them with **Allow** and **Keep absent**. Allow makes them Present from the time they scanned; Keep absent leaves the ✕, and their phone tells them to ask the Lecturer. If the Lecturer closes the popup or ignores it, the Student stays listed beside the Pending check-ins, and can still be allowed after class.
+- *Any time after a ✕.* The Student scans anyway: their Check-in is a Held check-in. They stay Absent, their phone shows "Held check-in: your Lecturer will confirm it", and a popup on the live screen names them with **Allow** and **Keep absent**. Allow makes them Present from the time they scanned; Keep absent leaves the ✕, and their phone tells them to ask the Lecturer. If the Lecturer closes the popup or ignores it, the Student stays listed beside the Pending check-ins, and can still be allowed after class.
 - 4a. The Lecturer reopens the window later: earlier Check-ins are kept and the addresses are captured again.
 
 ### UC-6 Download the Attendance sheet
@@ -226,9 +226,9 @@ The brief's features as stories, each pointing at its use case.
 | **Requirements** | FR-FB-2 – FR-FB-5, FR-FB-8, FR-FB-9, FR-SA-1 |
 
 **Main flow**
-1. On the Comment tab, the Student picks a Topic (the current Session by default).
+1. On the Comment tab, the Student picks a Topic from the compact picker: Sessions (today's by default, then upcoming, then earlier), or Course & other Topics. Upcoming Sessions are there too, for slides sent in advance.
 2. They tap a quick reaction ("Too fast"). It is sent at once, with Undo.
-3. The Comment appears on the Mine tab with status New.
+3. The Comment appears on My comments with status New.
 
 **Alternative flows**
 - 2a. The Student types a Comment and taps Send.
@@ -247,7 +247,7 @@ The brief's features as stories, each pointing at its use case.
 
 **Main flow**
 1. The Lecturer taps **+ New poll**, types a question and 2–6 options, and chooses "Opens now".
-2. The Lecturer taps **Show on projector**. Live totals appear on the console only.
+2. The Lecturer taps **Show on projector**. Live totals appear on the live screen only.
 3. The Lecturer taps **Close poll**. Voting ends; only the Lecturer sees the totals.
 4. The Lecturer taps **Share results**. The projector (if the Poll is on it) and the phones show the totals.
 
