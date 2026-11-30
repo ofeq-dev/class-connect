@@ -626,3 +626,94 @@ details.past[open] summary svg { transform: rotate(180deg); }
   .dep .e { grid-column: 1; grid-row: 3; font-size: 14px; }
   .dep .tools { grid-column: 2; grid-row: 1 / span 3; }
 }
+
+/* ── Roster, Topics, All comments, Course settings, Session summary (#87) ─────── */
+.lede { font-size: 18px; }
+/* A wide main column and a 360px side column (the Roster). */
+.side-page { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--s4); align-items: start; }
+.side-col { display: flex; flex-direction: column; gap: var(--s4); min-inline-size: 0; }
+@media (max-width: 1000px) { .side-page { grid-template-columns: minmax(0, 1fr); } }
+.cols2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s4); align-items: start; }
+@media (max-width: 900px) { .cols2 { grid-template-columns: minmax(0, 1fr); } }
+.rack > details.past { border-block-start: 0; }
+.rack > details.past > .pad { padding-block-start: 0; }
+
+/* Segmented buttons: one pressed at a time. */
+.segs { display: inline-flex; flex-wrap: wrap; border: 2px solid var(--ink); background: var(--ink); gap: 2px; inline-size: fit-content; max-inline-size: 100%; }
+.segs button { border: 0; background: var(--paper); color: var(--ink); min-block-size: 40px; padding-inline: 14px; padding-block-start: 2px; font-size: 15px; font-weight: 700; flex: 1 0 auto; }
+.segs button:hover { background: var(--tint); }
+.segs button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.segs button:focus-visible { position: relative; z-index: 1; outline-offset: 2px; }
+
+/* The file drop zone: the real input is visually hidden, its label is the button. */
+.drop { position: relative; display: grid; justify-items: start; gap: 8px; padding: 16px; border: 2px dashed var(--ink); background: var(--paper); }
+.drop input.vh { inline-size: 1px; block-size: 1px; padding: 0; border: 0; inset-block-start: 0; inset-inline-start: 0; }
+.drop.over { background: var(--tint); border-style: solid; }
+.drop.off { border-color: var(--hair); }
+.drop input:focus-visible + label { outline: 3px solid var(--ink); outline-offset: 3px; }
+.drop input:disabled + label { background: var(--dis-bg); border-color: var(--dis-bg); color: var(--dis-ink); cursor: not-allowed; }
+.drop-or { color: var(--soft); font-size: 15px; }
+.drop .hint { font-size: 14px; }
+.drop-sample { display: grid; gap: 2px; font-size: 14px; }
+.drop-sample code { font: 14px var(--mono); background: var(--tint); padding: 2px 6px; inline-size: fit-content; }
+
+/* Roster: the filters, then a grid with fixed columns: name | ID | Claim | actions. */
+.roster-filters { display: flex; flex-wrap: wrap; gap: var(--s3) var(--s4); align-items: flex-end; }
+.roster-filters .grow { flex: 1 1 240px; }
+.roster { inline-size: 100%; border-collapse: collapse; table-layout: fixed; }
+.roster th { text-align: start; color: var(--soft); font-size: 14px; font-weight: 700; padding-block: 0 6px; padding-inline: 0 12px; border-block-end: 2px solid var(--ink); }
+.roster th:nth-child(2) { inline-size: 8.5em; }
+.roster th:nth-child(3) { inline-size: 8.5em; }
+.roster th:nth-child(4) { inline-size: 148px; }
+.roster td { padding-block: 6px; padding-inline: 0 12px; border-block-end: 1px solid var(--hair); vertical-align: middle; overflow-wrap: anywhere; }
+.roster .r-act { padding-inline-end: 0; }
+.roster .r-act .tools { justify-content: flex-end; }
+.roster tbody tr:hover td { background: var(--tint); }
+@media (max-width: 640px) {
+  .roster thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .roster, .roster tbody, .roster tr, .roster td { display: block; }
+  .roster tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--s3); padding-block: 8px; border-block-end: 1px solid var(--hair); }
+  .roster td { border: 0; padding: 0; }
+  .roster .r-name { grid-column: 1; grid-row: 1; }
+  .roster .r-id { grid-column: 1; grid-row: 2; color: var(--soft); }
+  .roster .r-claim { grid-column: 1; grid-row: 3; }
+  .roster .r-act { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+}
+
+/* Topics */
+.topic-list li { min-block-size: 44px; }
+
+/* All comments: the four filters in a row, wrapping. */
+.cm-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: var(--s3) var(--s4); }
+
+/* Course settings */
+.settings { display: grid; gap: var(--s4); max-inline-size: 720px; }
+fieldset.checks { display: grid; gap: 0; padding-block: 8px 8px; }
+fieldset.checks .hint { margin-block-end: 6px; }
+.check-row { display: flex; align-items: center; gap: 12px; min-block-size: 48px; padding-inline: 8px; margin-inline: -8px; font-weight: 600; cursor: pointer; border-block-start: 1px solid var(--hair); }
+.check-row:hover { background: var(--tint); }
+.check-row:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 0; }
+.check-row input:focus-visible { outline: 0; }
+.linkbox { inline-size: 100%; }
+
+/* Session summary: the Markdown editor with its formatting toolbar, and the Versions list. */
+.md-box { display: grid; border: 2px solid var(--ink); background: var(--paper); min-inline-size: 0; }
+.md-tools { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-block-end: 2px solid var(--ink); background: var(--tint); }
+.md-tool { min-block-size: var(--target); padding-inline: 10px; padding-block-start: 2px; border: 2px solid transparent; background: transparent; color: var(--ink); font-size: 15px; font-weight: 600; }
+.md-tool:hover { border-color: var(--ink); background: var(--paper); }
+.md-heading { font-family: var(--display); font-weight: 800; }
+.md-bold { font-weight: 900; }
+.md-timestamp { font-family: var(--mono); font-size: 14px; }
+.md-box textarea { border: 0; }
+.md-box textarea:focus-visible { outline-offset: -3px; }
+.editor-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s3); }
+.preview:focus-visible { outline-offset: 3px; }
+.versions { list-style: none; margin: 0; padding: 0; }
+.versions li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding-block: 10px; border-block-start: 1px solid var(--hair); }
+.versions li:first-child { border-block-start: 0; padding-block-start: 0; }
+.v-what { display: flex; flex-direction: column; gap: 2px; }
+.v-act { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; }
+.v-act:empty { display: none; }
+.transcript-box summary { min-block-size: 44px; display: flex; align-items: center; cursor: pointer; }
+.cols2 .plate { flex-wrap: wrap; }
+.cols2 .plate :is(h2, h3) { white-space: normal; }

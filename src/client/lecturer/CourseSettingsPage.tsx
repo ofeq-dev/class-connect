@@ -1,10 +1,12 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
-import { Page } from "../ui/Page";
+import { Actions } from "../ui/Dialog";
+import { Plate } from "../ui/marks";
+import { ErrorPage, Page } from "../ui/Page";
 import { api, ok } from "../api";
 import { useCourse, useCourseLive } from "./queries";
-import { Field, useFormErrors } from "../ui/fields";
+import { ErrorMessage, Field, useFormErrors } from "../ui/fields";
 import { useProjectorLink } from "./projectorWindow";
 import { AccountMenu, CourseMenu } from "./menus";
 
@@ -52,6 +54,7 @@ export function CourseSettingsPage() {
     if (check({ name: !name.trim() && "Enter the Course’s name." })) save.mutate();
   }
 
+  if (course.error) return <ErrorPage error={course.error} backTo="/lecturer" backLabel="Your Courses" />;
   return (
     <Page title={["Course settings", course.data?.name]}>
       <header className="top">
@@ -62,46 +65,58 @@ export function CourseSettingsPage() {
         <CourseMenu courseId={courseId} />
         <AccountMenu />
       </header>
-      <form className="sec" style={{ maxInlineSize: 560 }} noValidate onSubmit={submit}>
-        <Field label="Course name" id={fieldId("name")} error={errors.name}>
-          {(a11y) => (
-            <input
-              {...a11y}
-              type="text"
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                clear("name");
-              }}
-            />
+      <div className="settings">
+      <section className="rack" aria-labelledby="course-h">
+        <Plate title={<span id="course-h">Course</span>} />
+        <form className="pad stack-form" noValidate onSubmit={submit}>
+          <Field label="Course name" id={fieldId("name")} error={errors.name}>
+            {(a11y) => (
+              <input
+                {...a11y}
+                type="text"
+                dir="auto"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setSaved(false);
+                  clear("name");
+                }}
+              />
+            )}
+          </Field>
+          <fieldset className="field checks" aria-describedby="languages-hint">
+            <legend>Translations of Session summaries</legend>
+            <small className="hint" id="languages-hint">Each shared Session summary is translated into the languages ticked here.</small>
+            {/* Any other code set earlier stays listed, so it can be unticked. */}
+            {[...LANGUAGES, ...languages.filter((c) => !LANGUAGES.some((l) => l.code === c)).map((code) => ({ code, name: code }))].map(
+              (l) => (
+                <label key={l.code} className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={languages.includes(l.code)}
+                    onChange={(e) => {
+                      setSaved(false);
+                      setLanguages(e.target.checked ? [...languages, l.code] : languages.filter((c) => c !== l.code));
+                    }}
+                  />
+                  <span dir="auto">{l.name}</span>
+                </label>
+              ),
+            )}
+          </fieldset>
+          {save.error && (
+            <p role="alert">
+              <ErrorMessage>{save.error.message}</ErrorMessage>
+            </p>
           )}
-        </Field>
-        <fieldset className="field">
-          <legend>Translation languages for Session summaries</legend>
-          {/* Any other code set earlier stays listed, so it can be unticked. */}
-          {[...LANGUAGES, ...languages.filter((c) => !LANGUAGES.some((l) => l.code === c)).map((code) => ({ code, name: code }))].map(
-            (l) => (
-              <label key={l.code} className="row">
-                <input
-                  type="checkbox"
-                  checked={languages.includes(l.code)}
-                  onChange={(e) =>
-                    setLanguages(e.target.checked ? [...languages, l.code] : languages.filter((c) => c !== l.code))
-                  }
-                />
-                <span dir="auto">{l.name}</span>
-              </label>
-            ),
-          )}
-        </fieldset>
-        <p className="notice">Each published Session summary is translated into the languages ticked here.</p>
-        {save.error && <p className="error">{save.error.message}</p>}
-        <div className="row">
-          <button className="btn primary" type="submit" disabled={save.isPending}>Save</button>
-          {saved && <span className="muted" role="status">Saved.</span>}
-        </div>
-      </form>
+          <Actions>
+            <span className="meta" role="status">{saved ? "Saved." : ""}</span>
+            <button className="btn primary" type="submit" disabled={save.isPending}>Save settings</button>
+          </Actions>
+        </form>
+      </section>
       <ProjectorSettings courseId={courseId} />
+      </div>
     </Page>
   );
 }
@@ -113,31 +128,31 @@ export function CourseSettingsPage() {
 function ProjectorSettings({ courseId }: { courseId: string }) {
   const { projector, url, copied, copy, renew, makeNew } = useProjectorLink(courseId);
   return (
-    <section className="sec" style={{ maxInlineSize: 560 }} aria-labelledby="projector-h">
-      <div className="sec-head">
-        <h2 id="projector-h">Projector</h2>
+    <section className="rack" aria-labelledby="projector-h">
+      <Plate title={<span id="projector-h">Projector</span>} />
+      <div className="pad stack">
+        <p>
+          Start Session opens the projector screen on this laptop. To run it on a classroom PC instead, open this link in
+          that PC’s browser once and leave it there: it needs no sign-in and follows each Session by itself.
+        </p>
+        <p className="meta">Anyone with the link sees what the projector shows. If it gets shared, make a new one.</p>
+        {projector.error && <p className="error" role="alert">{projector.error.message}</p>}
+        {projector.data && (
+          <>
+            <input className="linkbox" type="text" readOnly value={url} aria-label="Projector link" onFocus={(e) => e.target.select()} />
+            <Actions start>
+              <button type="button" className="btn primary" onClick={() => void copy()}>
+                {copied ? "Copied" : "Copy link"}
+              </button>
+              <button type="button" className="btn" disabled={renew.isPending} onClick={makeNew}>
+                {renew.isPending ? "Making…" : "New link"}
+              </button>
+              <span role="status" className="vh">{copied ? "Projector link copied." : ""}</span>
+            </Actions>
+          </>
+        )}
+        {renew.error && <p className="error" role="alert">{renew.error.message}</p>}
       </div>
-      <p>
-        Start Session opens the projector screen on this laptop. To run it on a classroom PC instead, open this link in
-        that PC’s browser once and leave it there: it needs no sign-in and follows each Session by itself.
-      </p>
-      <p className="notice">Anyone with the link sees what the projector shows. If it gets shared, make a new one.</p>
-      {projector.error && <p className="error" role="alert">{projector.error.message}</p>}
-      {projector.data && (
-        <>
-          <input className="linkbox" type="text" readOnly value={url} aria-label="Projector link" onFocus={(e) => e.target.select()} />
-          <div className="row">
-            <button type="button" className="btn primary" onClick={() => void copy()}>
-              {copied ? "Copied" : "Copy link"}
-            </button>
-            <button type="button" className="btn" disabled={renew.isPending} onClick={makeNew}>
-              {renew.isPending ? "Making…" : "New link"}
-            </button>
-            <span role="status" className="vh">{copied ? "Projector link copied." : ""}</span>
-          </div>
-        </>
-      )}
-      {renew.error && <p className="error" role="alert">{renew.error.message}</p>}
     </section>
   );
 }
