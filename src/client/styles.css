@@ -485,3 +485,52 @@ span.chip { display: inline-block; min-block-size: 0; font-size: 13px; font-weig
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+/* Assignment (#85): Submissions wide in the main column; Share reviews, the Criteria and the
+   instructions in a side column, in the same place in every state. */
+.nowrap { white-space: nowrap; }
+.page.hw-new { max-inline-size: 820px; }
+.hw-page { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--s4); align-items: start; }
+.hw-main, .hw-side { display: flex; flex-direction: column; gap: var(--s4); min-inline-size: 0; }
+@media (max-width: 1000px) { .hw-page { grid-template-columns: minmax(0, 1fr); } }
+.rack .plate :is(h2, h3) { white-space: nowrap; }
+.rack h3 { font-size: 19px; font-weight: 800; }
+.table-wrap { overflow-x: auto; }
+.hw-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s4); }
+.hw-checked { display: grid; gap: 6px; flex: 1 1 220px; min-inline-size: 0; max-inline-size: 360px; font-weight: 700; }
+.hw-run { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.hw-subs td { vertical-align: middle; }
+.hw-subs tr.is-open td { background: var(--tint); }
+.hw-act { text-align: end; white-space: nowrap; }
+.hw-act .btn + .btn { margin-inline-start: 6px; }
+.hw-editor-row > td { padding: 0; }
+.hw-editor { display: grid; gap: var(--s4); padding: var(--s4); border: var(--rule-w) solid var(--ink); background: var(--paper); margin-block: 6px var(--s3); }
+.hw-editor-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3); }
+.hw-editor-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s4); align-items: start; }
+@media (max-width: 800px) { .hw-editor-body { grid-template-columns: minmax(0, 1fr); } }
+.hw-editor-sub { position: sticky; inset-block-start: 0; display: grid; gap: 6px; min-inline-size: 0; }
+.hw-editor-sub h4 { margin: 0; font-size: 16px; }
+.hw-editor-sub .transcript { max-block-size: 70vh; font: 15px/1.55 var(--font); margin: 0; }
+.hw-editor-criteria { display: grid; gap: var(--s3); min-inline-size: 0; }
+.hw-editor-criteria legend { font-family: var(--display); font-size: 18px; }
+.hw-instructions { white-space: pre-wrap; }
+.hw-criteria-panel { display: grid; gap: var(--s2); }
+.hw-criteria-list { margin: 0; padding-inline-start: 1.6em; display: grid; gap: 6px; font-weight: 700; }
+.hw-criteria-edit { display: grid; gap: var(--s3); }
+.hw-criteria-edit legend .hint { font-weight: 400; }
+.hw-criteria-inputs li { border-block-start: 0; padding-block: 2px; }
+.hw-form .dt-input { inline-size: 100%; }
+/* The visually hidden Student name inside a row's button stays inside the button. */
+.hw-act .btn { position: relative; }
+/* On a phone each Submission is a block: name and time, its state, then the buttons; the
+   editor takes the full width under it. */
+@media (max-width: 640px) {
+  .hw-subs thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .hw-subs, .hw-subs tbody, .hw-subs tr, .hw-subs td { display: block; }
+  .hw-subs tr:not(.hw-editor-row) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px var(--s3); padding-block: 10px; border-block-start: 1px solid var(--hair); }
+  .hw-subs tr:not(.hw-editor-row) td { border: 0; padding: 0; }
+  .hw-subs .hw-act { grid-column: 2; grid-row: 1 / span 3; align-self: center; display: flex; flex-direction: column; gap: 6px; }
+  .hw-act .btn + .btn { margin-inline-start: 0; }
+  .hw-editor { padding: var(--s3); }
+  .hw-editor-sub { position: static; }
+}

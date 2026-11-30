@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, lt } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt } from "drizzle-orm";
 import type { Clock } from "../clock";
 import type { CourseModule } from "../course";
 import type { Db } from "../db";
@@ -58,20 +58,19 @@ export interface Assignment {
   criteria: Criterion[];
 }
 
-/** What a Student sees: open until the due date, due after it. */
-export type AssignmentState = "open" | "due";
-
-/** A Student's states add Release, after which their Review and the class summary show. */
-export type StudentAssignmentState = AssignmentState | "released";
-
 /**
- * The Lecturer's states add the review run (reviewing while it works, reviewed once it settles),
- * then Release and the Help matching pass.
+ * Open until the due date, then Past due. Ready to share once every on-time Submission has a
+ * Review and no review run is going, then Reviews shared (Help matching doesn't change it).
  */
-export type LecturerAssignmentState = AssignmentState | "reviewing" | "reviewed" | "released" | "matched";
+export type AssignmentState = "open" | "past-due" | "ready-to-share" | "shared";
+
+/** A Student never sees Ready to share: for them it's still Past due until Share reviews. */
+export type StudentAssignmentState = Exclude<AssignmentState, "ready-to-share">;
+
+export type LecturerAssignmentState = AssignmentState;
 
 export { MAX_MATCHES_PER_HELPER } from "./help";
-/** Two days after Release, unless the Lecturer picks another match deadline. */
+/** Two days after Share reviews, unless the Lecturer picks another match deadline. */
 export const DEFAULT_MATCH_DELAY_MS = 2 * 24 * 60 * 60 * 1000;
 /** Students see the class summary only when at least this many Reviews went into it. */
 export const MIN_CLASS_SUMMARY_REVIEWS = 5;
@@ -96,7 +95,9 @@ export interface LecturerReview {
   /** Who wrote the Review first; null without one. */
   author: "ai" | "lecturer" | null;
   editedAt: string | null;
-  /** When the Student could first see it: at Release, or on its own for a Late one after it. */
+  /** When the Lecturer saved it or clicked Looks right; null while it's an automatic draft. */
+  checkedAt: string | null;
+  /** When the Student could first see it: at Share reviews, or on its own for a Late one after it. */
   releasedAt: string | null;
   /** One per Criterion, in the Criteria's order; empty without a Review. */
   levels: ReviewLevel[];
@@ -129,7 +130,7 @@ export interface SimilarPair {
 
 /**
  * Anonymised: counts per Criterion and common mistakes. The counts are from the Reviews when the
- * run wrote it, then from the Reviews released at Release, after which it stays as it is.
+ * run wrote it, then from the Reviews shared at Share reviews, after which it stays as it is.
  */
 export interface ClassSummary {
   reviewCount: number;
@@ -175,7 +176,7 @@ export interface LecturerHelp {
 
 /**
  * A Student's Help on one Criterion. Before matching they can ask (Not yet / Partly) or offer
- * (Secure); after it they see who they're paired with, "No Helper this time", or a thank-you.
+ * (Got it); after it they see who they're paired with, "No Helper this time", or a thank-you.
  * Nobody else's level is ever in it.
  */
 export type HelpState =
@@ -188,8 +189,24 @@ export type HelpState =
   | { kind: "thanks" }
   | { kind: "closed" };
 
+/** Reviews the Lecturer has checked, of every Submission (reviewed or not). */
+export interface CheckedCount {
+  checked: number;
+  of: number;
+}
+
 export interface LecturerAssignment extends Assignment {
   state: LecturerAssignmentState;
+  /** A review run's drafts, comparison or class summary are still going. */
+  reviewing: boolean;
+  checked: CheckedCount;
+  /** Reviews that are still unchecked automatic drafts; Share reviews asks first when there are any. */
+  unchecked: number;
+  /**
+   * Once the first review run starts (or a Review is written by hand) the Criteria can't change;
+   * discardReviews unlocks them until Share reviews, after which they're locked for good.
+   */
+  criteriaLocked: boolean;
   /** Oldest first. */
   submissions: LecturerSubmission[];
   /** The latest review run, or null before the first. */
@@ -200,7 +217,7 @@ export interface LecturerAssignment extends Assignment {
   releasedAt: string | null;
   matchDeadline: string | null;
   matchedAt: string | null;
-  /** Why Release is refused right now; null when it can go ahead, or once Released. */
+  /** Why Share reviews is refused right now; null when it can go ahead, or once shared. */
   releaseBlocker: string | null;
   help: LecturerHelp;
 }
@@ -210,7 +227,9 @@ export interface AssignmentRow {
   title: string;
   dueAt: string;
   state: LecturerAssignmentState;
+  reviewing: boolean;
   submissionCount: number;
+  checked: CheckedCount;
   /** The latest review run's `n of m`, or null before the first. */
   reviewRun: { done: number; total: number } | null;
 }
@@ -227,7 +246,7 @@ export interface StudentSubmission {
   late: boolean;
 }
 
-/** The Student's own released Review. */
+/** The Student's own shared Review. */
 export interface StudentReview {
   levels: (ReviewLevel & { label: string })[];
 }
@@ -237,15 +256,15 @@ export interface StudentAssignment extends Assignment {
   submission: StudentSubmission | null;
   /** Until the due date a Student can hand in or replace; after it only a first, Late, Submission. */
   canReplace: boolean;
-  /** Their own Review once released; never anyone else's. */
+  /** Their own Review once shared; never anyone else's. */
   review: StudentReview | null;
-  /** After Release, when at least MIN_CLASS_SUMMARY_REVIEWS Reviews went into it. */
+  /** After Share reviews, when at least MIN_CLASS_SUMMARY_REVIEWS Reviews went into it. */
   classSummary: Omit<ClassSummary, "reviewCount"> | null;
-  /** True after Release when the class summary is held back for having too few Reviews. */
+  /** True after Share reviews when the class summary is held back for having too few Reviews. */
   classSummaryHidden: boolean;
-  /** One per Criterion once the Student's own Review is released; empty before. */
+  /** One per Criterion once the Student's own Review is shared; empty before. */
   help: { criterionId: number; label: string; state: HelpState }[];
-  /** When matching runs unless the Lecturer matches first; null before Release. */
+  /** When matching runs unless the Lecturer matches first; null before Share reviews. */
   matchDeadline: string | null;
 }
 
@@ -259,7 +278,10 @@ export interface StudentAssignmentRow {
 }
 
 export interface HomeworkModule {
-  /** Creates an Assignment, or edits the given one. 3–5 Criteria, else refused. */
+  /**
+   * Creates an Assignment, or edits the given one. 3–5 Criteria, else refused. Once the Criteria
+   * are locked their wording, number and order can't change; after Share reviews nothing can.
+   */
   setAssignment(courseId: number, input: AssignmentInput, assignmentId?: number): LecturerAssignment;
   /** Asks the LLM to propose 3–5 Criteria from the instructions, for the Lecturer to edit. Saves nothing. */
   draftCriteria(input: { title: string; instructions: string }): Promise<string[]>;
@@ -272,6 +294,8 @@ export interface HomeworkModule {
    */
   submit(assignmentId: number, rosterEntryId: number, input: SubmissionInput): Promise<StudentSubmission>;
   studentView(assignmentId: number, rosterEntryId: number): StudentAssignment;
+  /** The PDF a Student handed in, for them to open again; 404 for pasted text. */
+  submissionFile(assignmentId: number, rosterEntryId: number): Promise<{ fileName: string; bytes: Uint8Array }>;
   /** The Course's Assignments for the Student app's Today list, by due date. */
   forStudent(courseId: number, rosterEntryId: number): StudentAssignmentRow[];
   /**
@@ -288,19 +312,28 @@ export interface HomeworkModule {
    * Edits a draft, or writes one by hand (e.g. for a failed draft).
    */
   editReview(assignmentId: number, submissionId: number, levels: ReviewLevelInput[]): LecturerAssignment;
+  /** Looks right: marks an automatic draft Checked as it is. */
+  checkReview(assignmentId: number, submissionId: number): LecturerAssignment;
   /**
-   * Publishes every Review and the class summary at once and opens Help until the match
-   * deadline (an instant; default two days on), when `help.match` runs. Refused before the due
-   * date, while a run is going, while an on-time Submission has no Review, and a second time.
+   * Edit Criteria: deletes every Review, review run, similarity pair and the class summary, which
+   * unlocks the Criteria so they can change and be reviewed again. Refused while a run is going
+   * and after Share reviews.
    */
-  release(assignmentId: number, matchDeadline?: string): LecturerAssignment;
-  /** After Release, a Late Submission's Review goes to its Student on its own. */
+  discardReviews(assignmentId: number): LecturerAssignment;
+  /**
+   * Share reviews: publishes every Review and the class summary at once and opens Help until the
+   * match deadline (an instant; default two days on), when `help.match` runs. Refused before the
+   * due date, while a run is going, while an on-time Submission has no Review, and a second time.
+   * With unchecked automatic drafts it's refused (`share.unchecked`) unless `shareUnchecked`.
+   */
+  release(assignmentId: number, matchDeadline?: string, options?: { shareUnchecked?: boolean }): LecturerAssignment;
+  /** After Share reviews, a Late Submission's Review goes to its Student on its own. */
   releaseReview(assignmentId: number, submissionId: number): LecturerAssignment;
-  /** A Help request on a Criterion where the Student's released level is Not yet or Partly, until matching. */
+  /** A Help request on a Criterion where the Student's shared level is Not yet or Partly, until matching. */
   requestHelp(assignmentId: number, criterionId: number, rosterEntryId: number): StudentAssignment;
-  /** A Helper's offer on a Criterion where the Student's released level is Secure, until matching. */
+  /** A Helper's offer on a Criterion where the Student's shared level is Got it, until matching. */
   offerHelp(assignmentId: number, criterionId: number, rosterEntryId: number): StudentAssignment;
-  /** Queues `help.match` now; the deadline job then does nothing. Refused before Release and after matching. */
+  /** Queues `help.match` now; the deadline job then does nothing. Refused before Share reviews and after matching. */
   matchNow(assignmentId: number): LecturerAssignment;
   /**
    * Deletes the Course's Assignments with everything under them and their jobs, and the
@@ -329,7 +362,7 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
   const changed = (courseId: number, assignmentId: number, audience: "all" | "lecturer" = "all") =>
     events.publish(courseId, audience, { type: "assignment.changed", id: assignmentId });
 
-  const stateOf = (dueAt: Date): AssignmentState => (clock.now() < dueAt ? "open" : "due");
+  const stateOf = (dueAt: Date): "open" | "past-due" => (clock.now() < dueAt ? "open" : "past-due");
 
   function assignmentRow(assignmentId: number) {
     const row = db.select().from(assignmentTable).where(eq(assignmentTable.id, assignmentId)).get();
@@ -457,22 +490,19 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
     return "reviewed";
   }
 
-  function lecturerStateOf(
-    row: typeof assignmentTable.$inferSelect,
-    run = latestRun(row.id),
-  ): LecturerAssignmentState {
-    if (row.matchedAt) return "matched";
-    if (row.releasedAt) return "released";
-    return runState(run) ?? stateOf(row.dueAt);
+  function lecturerStateOf(row: typeof assignmentTable.$inferSelect): LecturerAssignmentState {
+    if (row.releasedAt) return "shared";
+    if (stateOf(row.dueAt) === "open") return "open";
+    return releaseBlocker(row) === null ? "ready-to-share" : "past-due";
   }
 
   const studentStateOf = (row: typeof assignmentTable.$inferSelect): StudentAssignmentState =>
-    row.releasedAt ? "released" : stateOf(row.dueAt);
+    row.releasedAt ? "shared" : stateOf(row.dueAt);
 
-  /** Why Release can't go ahead now, or null when it can (and once it has). */
+  /** Why Share reviews can't go ahead now, or null when it can (and once it has). */
   function releaseBlocker(row: typeof assignmentTable.$inferSelect): string | null {
     if (row.releasedAt) return null;
-    if (stateOf(row.dueAt) === "open") return "Release opens after the due date.";
+    if (stateOf(row.dueAt) === "open") return "Reviews can be shared after the due date.";
     if (runState(latestRun(row.id)) === "reviewing") return "Wait for the review run to finish.";
     const missing = db
       .select({ id: submissionTable.id })
@@ -492,7 +522,7 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
       : `${missing} Submissions handed in on time have no Review yet. Retry them or write them by hand.`;
   }
 
-  /** Not yet / Partly / Secure counts per Criterion over the given Reviews' levels. */
+  /** Not yet / Partly / Got it counts per Criterion over the given Reviews' levels. */
   function countLevels(criteria: Criterion[], reviews: ReviewLevel[][]) {
     return criteria.map((c) => {
       const count = { criterionId: c.id, notYet: 0, partly: 0, secure: 0 };
@@ -568,6 +598,7 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
             error: null,
             author: written.review.author as "ai" | "lecturer",
             editedAt: written.review.editedAt?.toISOString() ?? null,
+            checkedAt: written.review.checkedAt?.toISOString() ?? null,
             releasedAt: written.review.releasedAt?.toISOString() ?? null,
             levels: written.levels,
           }
@@ -576,6 +607,7 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
             error: job?.status === "failed" ? job.error : null,
             author: null,
             editedAt: null,
+            checkedAt: null,
             releasedAt: null,
             levels: [],
           };
@@ -622,9 +654,15 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
         embeddingSimilarity: p.embeddingSimilarity,
         passages: JSON.parse(p.passages) as SimilarPair["passages"],
       }));
+    const drafts = submissions.filter((s) => s.review.status === "drafted");
+    const checked = drafts.filter((s) => s.review.checkedAt !== null).length;
     return {
       ...assignment,
-      state: lecturerStateOf(row, run),
+      state: lecturerStateOf(row),
+      reviewing: runState(run) === "reviewing",
+      checked: { checked, of: submissions.length },
+      unchecked: drafts.length - checked,
+      criteriaLocked: criteriaLocked(row, run),
       submissions,
       reviewRun: reviewRunView,
       similarPairs,
@@ -660,20 +698,34 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
     events.publish(courseId, "lecturer", { type: "job.progress", id: assignmentId, progress: { done, total } });
   }
 
-  /** Replaces a Submission's Review levels, making the Review if there is none. */
+  /**
+   * Replaces a Submission's Review levels, making the Review if there is none. The Lecturer's
+   * save checks it; an automatic draft is unchecked.
+   */
   function writeReview(submissionId: number, levels: ReviewLevel[], author: "ai" | "lecturer") {
     const now = clock.now();
+    const checkedAt = author === "lecturer" ? now : null;
     const existing = db.select().from(reviewTable).where(eq(reviewTable.submissionId, submissionId)).get();
     const reviewId = existing
       ? db
           .update(reviewTable)
-          .set(author === "lecturer" ? { editedAt: now } : { author, createdAt: now, editedAt: null })
+          .set(author === "lecturer" ? { editedAt: now, checkedAt } : { author, createdAt: now, editedAt: null, checkedAt })
           .where(eq(reviewTable.id, existing.id))
           .returning({ id: reviewTable.id })
           .get().id
-      : db.insert(reviewTable).values({ submissionId, author, createdAt: now }).returning({ id: reviewTable.id }).get().id;
+      : db
+          .insert(reviewTable)
+          .values({ submissionId, author, createdAt: now, checkedAt })
+          .returning({ id: reviewTable.id })
+          .get().id;
     db.delete(reviewLevel).where(eq(reviewLevel.reviewId, reviewId)).run();
     for (const l of levels) db.insert(reviewLevel).values({ reviewId, ...l }).run();
+  }
+
+  /** Locked once a review run has started or any Review exists, and for good after Share reviews. */
+  function criteriaLocked(row: typeof assignmentTable.$inferSelect, run = latestRun(row.id)) {
+    if (row.releasedAt || run) return true;
+    return reviewedSubmissions(row.id).length > 0;
   }
 
   /** The Assignment's Submissions that have a Review: compare and the class summary run on these. */
@@ -735,7 +787,7 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
     return criteria.map((c) => {
       const l = given.get(c.id)!;
       if (!isLevel(l.level)) {
-        throw new DomainError("review.level", `Pick Not yet, Partly or Secure for "${c.label}".`);
+        throw new DomainError("review.level", `Pick Not yet, Partly or Got it for "${c.label}".`);
       }
       const feedback = (l.feedback ?? "").trim();
       if (!feedback) throw new DomainError("review.no-feedback", `Write feedback for "${c.label}".`);
@@ -759,7 +811,15 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
           const existing = tx.select().from(assignmentTable).where(eq(assignmentTable.id, assignmentId)).get();
           if (!existing || existing.courseId !== courseId) throw new NotFoundError("Assignment");
           if (existing.releasedAt) {
-            throw new DomainError("assignment.released", "This Assignment is Released, so it can't be edited.");
+            throw new DomainError("assignment.released", "Reviews are shared, so this Assignment can't be edited.");
+          }
+          const before = criteriaOf(existing.id).map((c) => c.label);
+          const same = before.length === labels.length && before.every((l, i) => l === labels[i]);
+          if (!same && criteriaLocked(existing)) {
+            throw new DomainError(
+              "assignment.criteria-locked",
+              "The Criteria are locked once reviewing starts. Edit Criteria discards the Reviews first.",
+            );
           }
           id = existing.id;
           tx.update(assignmentTable).set({ title, instructions, dueAt }).where(eq(assignmentTable.id, id)).run();
@@ -925,6 +985,15 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
       };
     },
 
+    async submissionFile(assignmentId, rosterEntryId) {
+      const row = assignmentRow(assignmentId);
+      studentOn(row.courseId, rosterEntryId);
+      const mine = submissionRow(assignmentId, rosterEntryId);
+      const bytes = mine?.fileHash ? await files.get(mine.fileHash) : null;
+      if (!mine?.fileHash || !bytes) throw new NotFoundError("Submission file");
+      return { fileName: mine.fileName ?? "submission.pdf", bytes };
+    },
+
     forStudent(courseId, rosterEntryId) {
       studentOn(courseId, rosterEntryId);
       const rows = db
@@ -1042,11 +1111,72 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
       return lecturerView(assignmentId);
     },
 
-    release(assignmentId, matchDeadline) {
+    checkReview(assignmentId, submissionId) {
       const row = assignmentRow(assignmentId);
-      if (row.releasedAt) throw new DomainError("release.done", "This Assignment is already Released.");
+      submissionOf(assignmentId, submissionId);
+      const existing = db.select().from(reviewTable).where(eq(reviewTable.submissionId, submissionId)).get();
+      if (!existing) throw new DomainError("review.none", "This Submission has no Review to check yet.");
+      if (!existing.checkedAt) {
+        db.update(reviewTable).set({ checkedAt: clock.now() }).where(eq(reviewTable.id, existing.id)).run();
+        lecturerChanged(row.courseId, assignmentId);
+      }
+      return lecturerView(assignmentId);
+    },
+
+    discardReviews(assignmentId) {
+      const row = assignmentRow(assignmentId);
+      if (row.releasedAt) {
+        throw new DomainError("assignment.released", "Reviews are shared, so the Criteria are locked for good.");
+      }
+      if (runState(latestRun(assignmentId)) === "reviewing") {
+        throw new DomainError("review.running", "Wait for the review run to finish.");
+      }
+      const runs = new Set(
+        db
+          .select({ id: reviewRun.id })
+          .from(reviewRun)
+          .where(eq(reviewRun.assignmentId, assignmentId))
+          .all()
+          .map((r) => r.id),
+      );
+      db.transaction((tx) => {
+        jobs.discard(
+          (job) =>
+            (job.kind === "review.submission" || job.kind === "review.compare" || job.kind === "review.classSummary") &&
+            runs.has(job.payload.runId),
+        );
+        const submissionIds = tx
+          .select({ id: submissionTable.id })
+          .from(submissionTable)
+          .where(eq(submissionTable.assignmentId, assignmentId))
+          .all()
+          .map((r) => r.id);
+        // Levels go with their Review, review_job rows with their run (on delete cascade).
+        if (submissionIds.length) tx.delete(reviewTable).where(inArray(reviewTable.submissionId, submissionIds)).run();
+        tx.delete(reviewRun).where(eq(reviewRun.assignmentId, assignmentId)).run();
+        tx.delete(similarityPair).where(eq(similarityPair.assignmentId, assignmentId)).run();
+        tx.delete(classSummaryTable).where(eq(classSummaryTable.assignmentId, assignmentId)).run();
+      });
+      lecturerChanged(row.courseId, assignmentId);
+      return lecturerView(assignmentId);
+    },
+
+    release(assignmentId, matchDeadline, options = {}) {
+      const row = assignmentRow(assignmentId);
+      if (row.releasedAt) throw new DomainError("release.done", "These Reviews are already shared.");
       const blocker = releaseBlocker(row);
       if (blocker) throw new DomainError("release.blocked", blocker);
+      if (!options.shareUnchecked) {
+        const unchecked = lecturerView(assignmentId).unchecked;
+        if (unchecked > 0) {
+          throw new DomainError(
+            "share.unchecked",
+            unchecked === 1
+              ? "1 Review is an unchecked automatic draft. Share anyway?"
+              : `${unchecked} Reviews are unchecked automatic drafts. Share anyway?`,
+          );
+        }
+      }
       const now = clock.now();
       const deadline = matchDeadline ? new Date(matchDeadline) : new Date(now.getTime() + DEFAULT_MATCH_DELAY_MS);
       if (Number.isNaN(deadline.getTime()) || deadline <= now) {
@@ -1087,11 +1217,11 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
       const row = assignmentRow(assignmentId);
       submissionOf(assignmentId, submissionId);
       if (!row.releasedAt) {
-        throw new DomainError("release.not-released", "Release the Assignment first; this Review then goes with it.");
+        throw new DomainError("release.not-released", "Share reviews first; this Review then goes with them.");
       }
       const existing = db.select().from(reviewTable).where(eq(reviewTable.submissionId, submissionId)).get();
-      if (!existing) throw new DomainError("release.no-review", "This Submission has no Review to release yet.");
-      if (existing.releasedAt) throw new DomainError("release.review-done", "This Review is already released.");
+      if (!existing) throw new DomainError("release.no-review", "This Submission has no Review to share yet.");
+      if (existing.releasedAt) throw new DomainError("release.review-done", "This Review is already shared.");
       db.update(reviewTable).set({ releasedAt: clock.now() }).where(eq(reviewTable.id, existing.id)).run();
       changed(row.courseId, assignmentId);
       return lecturerView(assignmentId);
@@ -1100,7 +1230,7 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
     requestHelp(assignmentId, criterionId, rosterEntryId) {
       const { row, level } = helpLevel(assignmentId, criterionId, rosterEntryId);
       if (level === "secure") {
-        throw new DomainError("help.secure", "You're Secure on this Criterion, so you can offer help instead.");
+        throw new DomainError("help.secure", "You've got this Criterion, so you can offer help instead.");
       }
       db.insert(helpRequest)
         .values({ criterionId, rosterEntryId, level, createdAt: clock.now() })
@@ -1113,7 +1243,7 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
     offerHelp(assignmentId, criterionId, rosterEntryId) {
       const { row, level } = helpLevel(assignmentId, criterionId, rosterEntryId);
       if (level !== "secure") {
-        throw new DomainError("help.not-secure", "You can offer help on a Criterion where you reached Secure.");
+        throw new DomainError("help.not-secure", "You can offer help on a Criterion where you reached Got it.");
       }
       db.insert(helpOffer).values({ criterionId, rosterEntryId, createdAt: clock.now() }).onConflictDoNothing().run();
       lecturerChanged(row.courseId, assignmentId);
@@ -1122,7 +1252,7 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
 
     matchNow(assignmentId) {
       const row = assignmentRow(assignmentId);
-      if (!row.releasedAt) throw new DomainError("help.not-released", "Release the Assignment before matching.");
+      if (!row.releasedAt) throw new DomainError("help.not-released", "Share reviews before matching.");
       if (row.matchedAt) throw new DomainError("help.matched", "Help matching has already run.");
       jobs.enqueue("help.match", { assignmentId });
       lecturerChanged(row.courseId, assignmentId);
@@ -1145,6 +1275,15 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
         .all()) {
         counts.set(s.assignmentId, (counts.get(s.assignmentId) ?? 0) + 1);
       }
+      const checked = new Map<number, number>();
+      for (const s of db
+        .select({ assignmentId: submissionTable.assignmentId })
+        .from(reviewTable)
+        .innerJoin(submissionTable, eq(submissionTable.id, reviewTable.submissionId))
+        .where(and(inArray(submissionTable.assignmentId, rows.map((r) => r.id)), isNotNull(reviewTable.checkedAt)))
+        .all()) {
+        checked.set(s.assignmentId, (checked.get(s.assignmentId) ?? 0) + 1);
+      }
       return rows.map((r) => {
         const run = latestRun(r.id);
         const progress = run ? runProgress(run.id) : null;
@@ -1153,7 +1292,9 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
           title: r.title,
           dueAt: r.dueAt.toISOString(),
           state: lecturerStateOf(r),
+          reviewing: runState(run) === "reviewing",
           submissionCount: counts.get(r.id) ?? 0,
+          checked: { checked: checked.get(r.id) ?? 0, of: counts.get(r.id) ?? 0 },
           reviewRun: progress ? { done: progress.done, total: progress.total } : null,
         };
       });

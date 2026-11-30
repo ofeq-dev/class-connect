@@ -22,7 +22,8 @@ export interface ReviewDraft {
   levels: DraftLevel[];
 }
 
-const LEVEL_WORDS: Record<string, Level> = { "not yet": "not-yet", partly: "partly", secure: "secure" };
+/** "Secure" was the old name for Got it; a reply using it is still read. */
+const LEVEL_WORDS: Record<string, Level> = { "not yet": "not-yet", partly: "partly", "got it": "secure", secure: "secure" };
 
 /**
  * The `reviewSubmission` task (#9): drafts a Review of one Submission, a level, an evidence quote
@@ -38,7 +39,7 @@ export function reviewSubmission(criteriaCount: number): LlmTask<ReviewSubmissio
       [
         "You help a university Lecturer review one Student's homework Submission against the Criteria below.",
         "For every Criterion give:",
-        '- level: exactly one of "Not yet", "Partly" or "Secure";',
+        '- level: exactly one of "Not yet", "Partly" or "Got it";',
         "- evidence: a short quote copied word for word from the Submission that supports the level",
         '  (an empty string if the Submission says nothing on it);',
         "- feedback: one or two sentences to the Student on what to keep or improve.",
@@ -68,7 +69,7 @@ export function reviewSubmission(criteriaCount: number): LlmTask<ReviewSubmissio
         }
         if (levels[n - 1]) throw new Error(`Criterion ${n} appears twice`);
         const level = typeof o.level === "string" ? LEVEL_WORDS[o.level.trim().toLowerCase()] : undefined;
-        if (!level) throw new Error(`criteria[${i}].level must be "Not yet", "Partly" or "Secure"`);
+        if (!level) throw new Error(`criteria[${i}].level must be "Not yet", "Partly" or "Got it"`);
         if (typeof o.evidence !== "string") throw new Error(`criteria[${i}].evidence must be a string`);
         if (typeof o.feedback !== "string" || !o.feedback.trim()) {
           throw new Error(`criteria[${i}].feedback must be a non-empty string`);

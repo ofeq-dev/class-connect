@@ -45,27 +45,49 @@ export function AssignmentPage() {
             </ul>
           </div>
 
-          {a.submission && (
-            <div className="hw-handed" role="status">
-              <b>Handed in <Time at={a.submission.submittedAt} format="instant" /></b>
-              {a.submission.late && <span className="hw-late">Late</span>}
-              <span>{a.submission.fileName ?? "Pasted text"}</span>
-            </div>
-          )}
+          {a.submission && <HandedIn assignmentId={assignmentId} submission={a.submission} />}
           {a.canReplace ? (
             <SubmissionForm assignmentId={assignmentId} replacing={!!a.submission} late={a.state !== "open"} />
           ) : (
             <p className="empty">The due date has passed, so your Submission can’t be replaced.</p>
           )}
-          {a.review && <ReviewSection levels={a.review.levels} />}
+          {a.review ? (
+            <ReviewSection levels={a.review.levels} />
+          ) : (
+            a.submission && <p className="empty">Your Review will appear here when your Lecturer shares it.</p>
+          )}
           {a.classSummary && <ClassSummarySection summary={a.classSummary} />}
           {a.classSummaryHidden && (
             <p className="empty">The class summary is hidden: fewer than 5 Submissions went into it.</p>
           )}
-          {a.help.length > 0 && <HelpSection assignmentId={assignmentId} help={a.help} matchDeadline={a.matchDeadline} />}
+          {a.help.length > 0 && (
+            <HelpSection assignmentId={assignmentId} help={a.help} levels={a.review?.levels ?? []} matchDeadline={a.matchDeadline} />
+          )}
         </>
       )}
     </>
+  );
+}
+
+/** What the Student handed in: when, Late, and the work itself, as text or a link to the PDF. */
+function HandedIn({ assignmentId, submission }: { assignmentId: string; submission: NonNullable<StudentAssignmentView["submission"]> }) {
+  return (
+    <div className="hw-handed">
+      <p role="status">
+        <b>Handed in <Time at={submission.submittedAt} format="instant" /></b>
+        {submission.late && <span className="hw-late">Late</span>}
+      </p>
+      {submission.fileName ? (
+        <a href={`/api/student/assignments/${assignmentId}/submission/file`} target="_blank" rel="noreferrer">
+          Open your PDF: {submission.fileName}
+        </a>
+      ) : (
+        <details className="hw-mine">
+          <summary>See what you handed in</summary>
+          <p dir="auto">{submission.text}</p>
+        </details>
+      )}
+    </div>
   );
 }
 
@@ -149,7 +171,7 @@ function SubmissionForm({ assignmentId, replacing, late }: { assignmentId: strin
 }
 
 
-/** The Student's own released Review: a level, evidence and feedback per Criterion. */
+/** The Student's own shared Review: a level, evidence and feedback per Criterion. */
 function ReviewSection({ levels }: { levels: NonNullable<StudentAssignmentView["review"]>["levels"] }) {
   return (
     <section className="hw-review" aria-label="Your Review">
@@ -177,7 +199,7 @@ function ClassSummarySection({ summary }: { summary: NonNullable<StudentAssignme
           <li key={c.criterionId}>
             <b dir="auto">{c.label}</b>
             <span className="hw-counts">
-              Not yet {c.notYet} · Partly {c.partly} · Secure {c.secure}
+              {LEVEL_LABEL["not-yet"]} {c.notYet} · {LEVEL_LABEL.partly} {c.partly} · {LEVEL_LABEL.secure} {c.secure}
             </span>
           </li>
         ))}
@@ -194,16 +216,22 @@ function ClassSummarySection({ summary }: { summary: NonNullable<StudentAssignme
   );
 }
 
-/** Ask for or offer help per Criterion, then the outcome of the matching pass. */
+/**
+ * Ask for or offer help per Criterion (named, with the Student's own level), then the outcome
+ * of the Help match.
+ */
 function HelpSection({
   assignmentId,
   help,
+  levels,
   matchDeadline,
 }: {
   assignmentId: string;
   help: StudentAssignmentView["help"];
+  levels: NonNullable<StudentAssignmentView["review"]>["levels"];
   matchDeadline: string | null;
 }) {
+  const levelOf = new Map(levels.map((l) => [l.criterionId, l.level]));
   const client = useQueryClient();
   const act = useMutation({
     mutationFn: async ({ criterionId, kind }: { criterionId: number; kind: "request" | "offer" }) => {
@@ -216,15 +244,15 @@ function HelpSection({
     <section className="hw-review" aria-label="Help">
       <p className="lbl">Help</p>
       {matchDeadline && help.some((h) => ["can-ask", "can-offer", "asked", "offered"].includes(h.state.kind)) && (
-        <p className="bd-when">Pairs are made by <Time at={matchDeadline} format="instant" />. Nobody sees anyone’s level.</p>
+        <p className="bd-when">You’ll be matched by <Time at={matchDeadline} format="weekday" />. Nobody sees anyone’s level.</p>
       )}
       <ul>
-        {help.map((h, i) => {
-          const q = `Q${i + 1}`;
+        {help.map((h) => {
           const s = h.state;
+          const level = levelOf.get(h.criterionId);
           return (
             <li key={h.criterionId} className="hw-help">
-              <b dir="auto">{q} · {h.label}</b>
+              <b dir="auto">{h.label}{level && ` · ${LEVEL_LABEL[level]}`}</b>
               {s.kind === "can-ask" && (
                 <button className="btn primary" disabled={act.isPending} onClick={() => act.mutate({ criterionId: h.criterionId, kind: "request" })}>
                   Ask for help
@@ -235,11 +263,11 @@ function HelpSection({
                   Offer to help
                 </button>
               )}
-              {s.kind === "asked" && <span>Asked. You’ll hear who can help once pairs are made.</span>}
-              {s.kind === "offered" && <span>Offered. You’ll hear who you’re helping once pairs are made.</span>}
-              {s.kind === "paired" && <span role="status">You and {s.with.join(" and ")} are paired for {q}.</span>}
-              {s.kind === "no-helper" && <span role="status">No Helper this time — ask your Lecturer.</span>}
-              {s.kind === "thanks" && <span role="status">Thank you for offering. Nobody needed a Helper for {q} this time.</span>}
+              {s.kind === "asked" && <span>Asked. You’ll hear who can help after the match.</span>}
+              {s.kind === "offered" && <span>Offered. You’ll hear who you’re helping after the match.</span>}
+              {s.kind === "paired" && <span role="status" dir="auto">You and {s.with.join(" and ")} are matched for {h.label}.</span>}
+              {s.kind === "no-helper" && <span role="status">No Helper this time. Ask your Lecturer.</span>}
+              {s.kind === "thanks" && <span role="status" dir="auto">Thank you for offering. Nobody needed a Helper for {h.label} this time.</span>}
             </li>
           );
         })}

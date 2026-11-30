@@ -107,8 +107,13 @@ describe("Assignments and Submissions over HTTP", () => {
       canReplace: false,
       submission: { text: "Actors: a librarian." },
     });
+    // A Student can open the PDF they handed in, and only their own.
+    expect((await call("GET", `/student/assignments/${assignmentId}/submission/file`, undefined, phone)).status).toBe(404);
+    const file = await call("GET", `/student/assignments/${assignmentId}/submission/file`, undefined, omar);
+    expect(file.headers.get("content-type")).toBe("application/pdf");
+    expect(Buffer.from(await file.arrayBuffer()).toString("base64")).toBe(pdf);
     expect(await (await call("GET", `/lecturer/courses/${courseId}/assignments/${assignmentId}`)).json()).toMatchObject({
-      state: "due",
+      state: "past-due",
       submissions: [
         { studentName: "Dana Levi", late: false },
         { studentName: "Omar Haddad", late: true, fileName: "uc.pdf" },
@@ -148,7 +153,7 @@ describe("The review run over HTTP", () => {
 
     const base = `/lecturer/courses/${courseId}/assignments/${assignmentId}`;
     const started = await call("POST", `${base}/review-run`);
-    expect(await started.json()).toMatchObject({ state: "reviewing", reviewRun: { done: 0, total: 2 } });
+    expect(await started.json()).toMatchObject({ reviewing: true, reviewRun: { done: 0, total: 2 } });
     expect(await lecturerStream.nextMessage()).toEqual({
       type: "job.progress",
       id: assignmentId,
@@ -163,7 +168,7 @@ describe("The review run over HTTP", () => {
       submissions: { id: number }[];
       similarPairs: unknown[];
     };
-    expect(v).toMatchObject({ state: "reviewed", similarPairs: [{}] });
+    expect(v).toMatchObject({ reviewing: false, state: "ready-to-share", similarPairs: [{}] });
 
     const levels = v.criteria.map((c) => ({ criterionId: c.id, level: "secure", evidence: "lend a book", feedback: "Good." }));
     const edited = await call("PUT", `${base}/submissions/${v.submissions[0]!.id}/review`, { levels });
@@ -180,6 +185,54 @@ describe("The review run over HTTP", () => {
     await expect(studentStream.nextMessage(100)).rejects.toThrow(/timed out/);
     lecturerStream.close();
     studentStream.close();
+  });
+});
+
+describe("Checked, Edit Criteria and Share reviews over HTTP", () => {
+  it("asks before sharing unchecked drafts, checks with Looks right and discards Reviews for Edit Criteria", async () => {
+    const assignmentId = anAssignmentWithCriteria(t, courseId).id;
+    for (const id of ["1001", "1002"]) {
+      const phone = `cc_device=${aClaimedStudent(t, courseId, id).deviceToken}`;
+      await call("POST", `/student/assignments/${assignmentId}/submission`, { text: `Use cases by ${id}.` }, phone);
+    }
+    t.fakes.clock.set("2026-12-08T08:00:00.000Z");
+    t.fakes.llm.reply("reviewSubmission", (input: { criteria: string[] }) => ({
+      criteria: input.criteria.map((_, i) => ({ criterion: i + 1, level: "Got it", evidence: "", feedback: "Good." })),
+    }));
+    t.fakes.llm.reply("classSummary", { commonMistakes: [] });
+    const base = `/lecturer/courses/${courseId}/assignments/${assignmentId}`;
+    await call("POST", `${base}/review-run`);
+    await t.jobs.runDue();
+    type View = { submissions: { id: number }[]; criteria: { label: string }[]; checked: unknown; criteriaLocked: boolean };
+    const v = (await (await call("GET", base)).json()) as View;
+    expect(v).toMatchObject({ checked: { checked: 0, of: 2 }, criteriaLocked: true, unchecked: 2 });
+
+    const locked = await call("PUT", base, {
+      title: "Assignment 2",
+      instructions: "",
+      dueAt: "2026-12-07T21:59:00.000Z",
+      criteria: ["Actors", "Goals", "Flows"],
+    });
+    expect(await locked.json()).toMatchObject({ error: "assignment.criteria-locked" });
+
+    const checked = await call("POST", `${base}/submissions/${v.submissions[0]!.id}/review/check`);
+    expect(await checked.json()).toMatchObject({ checked: { checked: 1, of: 2 }, unchecked: 1 });
+
+    const refused = await call("POST", `${base}/release`, {});
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({
+      error: "share.unchecked",
+      message: "1 Review is an unchecked automatic draft. Share anyway?",
+    });
+
+    const discarded = await call("POST", `${base}/discard-reviews`);
+    expect(await discarded.json()).toMatchObject({ criteriaLocked: false, reviewRun: null, checked: { checked: 0, of: 2 } });
+
+    await call("POST", `${base}/review-run`);
+    await t.jobs.runDue();
+    const shared = await call("POST", `${base}/release`, { shareUnchecked: true });
+    expect(await shared.json()).toMatchObject({ state: "shared" });
+    expect((await call("POST", `${base}/discard-reviews`)).status).toBe(400);
   });
 });
 
@@ -208,7 +261,7 @@ describe("Release and Help over HTTP", () => {
 
     const studentStream = await openSse(`${server.url}/api/student/events`, dana);
     const released = await call("POST", `${base}/release`, { matchDeadline: "2026-12-09T08:00:00.000Z" });
-    expect(await released.json()).toMatchObject({ state: "released", matchDeadline: "2026-12-09T08:00:00.000Z" });
+    expect(await released.json()).toMatchObject({ state: "shared", matchDeadline: "2026-12-09T08:00:00.000Z" });
     expect(await studentStream.nextMessage()).toEqual({ type: "assignment.changed", id: assignmentId });
 
     const q1 = v.criteria[0]!.id;
@@ -228,7 +281,8 @@ describe("Release and Help over HTTP", () => {
     expect(omars).toContain("Dana Levi");
     expect(omars).not.toContain("not-yet");
     expect(await (await call("GET", base)).json()).toMatchObject({
-      state: "matched",
+      state: "shared",
+      matchedAt: expect.any(String),
       help: { matches: [{ student: { name: "Dana Levi" }, helper: { name: "Omar Haddad" } }] },
     });
     studentStream.close();

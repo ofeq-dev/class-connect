@@ -4,7 +4,7 @@ The main components of Class Connect, how they fit together and where they run. 
 
 This page is the overview. The detail lives in:
 - [Class diagram](diagrams/class-diagram.md): every module operation, the infrastructure interfaces with their real and fake adapters, and the tables each module owns.
-- [Sequence diagrams](diagrams/sequence-diagrams.md): Claim → Check-in, a live Poll, Transcript → Session summary, review run → Release → Help matching.
+- [Sequence diagrams](diagrams/sequence-diagrams.md): Claim → Check-in, a live Poll, Transcript → Session summary, review run → Share reviews → Help matching.
 - [Testing strategy](testing-strategy.md): what each component is tested through.
 
 ## Shape
@@ -39,7 +39,7 @@ flowchart TB
       AT[Attendance<br/>Check-in window, Check-ins,<br/>Network approval, Manual marks,<br/>Attendance sheet]
       FB[Feedback<br/>Topics, Comments, Polls, Votes]
       SU[Summaries<br/>Transcripts, Session summaries,<br/>versions, translations]
-      HW[Homework<br/>Assignments, Submissions, Reviews,<br/>similarity, Release, Help matching]
+      HW[Homework<br/>Assignments, Submissions, Reviews,<br/>similarity, Share reviews, Help matching]
       WL[Word links<br/>three-word links to<br/>Sessions and Polls]
     end
 
@@ -93,7 +93,7 @@ Each is a deep module: a small interface over the rules and the tables it owns. 
 | **Feedback** | Topics (each Session's own Topic worked out from Course's Sessions, stored on first use), Comments with status and timing tags, Polls and Votes | `addTopic`, `renameTopic`, `archiveTopic`, `comment`, `setStatus`, `listComments`, `createPoll`, `openPoll`, `closePoll`, `vote`, `results(poll, viewer)`, `nextMoment` | FR-FB-* |
 | **Summaries** | Transcripts, Session summaries with version history, publishing and translations | `uploadTranscript`, `generate`, `saveEdit`, `restore`, `publish`, `forStudent` | FR-SUM-* |
 | **Word links** | Easy-to-type links (`cc.ofeq.dev/amber-otter-lamp`) to a Session's Check-in page or a Poll, from a curated word list; each made on first use | `forSession`, `forPoll`, `destination(words)` | FR-ATT-1, FR-LC-7 |
-| **Homework** | Assignments and Criteria, Submissions, the review run, similarity, Release and Help matching | `setAssignment`, `submit`, `startReviewRun`, `retryReview`, `editReview`, `release`, `releaseReview`, `requestHelp`, `offerHelp`, `matchNow`, Lecturer and Student read models | FR-HW-* |
+| **Homework** | Assignments and Criteria, Submissions, the review run, Checked, similarity, Share reviews and Help matching | `setAssignment`, `submit`, `startReviewRun`, `retryReview`, `editReview`, `checkReview`, `discardReviews`, `release` (Share reviews), `releaseReview`, `requestHelp`, `offerHelp`, `matchNow`, Lecturer and Student read models | FR-HW-* |
 
 LLM prompts are **task** definitions that live in the feature module that uses them (`summarise`, `translate`, `reviewSubmission`, `classSummary`, `draftCriteria`).
 

@@ -111,7 +111,7 @@ export function createHelp(ctx: HelpContext) {
     };
   }
 
-  /** The Student's Help per Criterion; needs their own released Review. */
+  /** The Student's Help per Criterion; needs their own shared Review. */
   function studentHelp(
     row: typeof assignmentTable.$inferSelect,
     assignment: Assignment,
@@ -151,20 +151,20 @@ export function createHelp(ctx: HelpContext) {
   }
 
   /**
-   * Checks the Student may ask or offer on the Criterion now, and returns their released level on it:
-   * after Release, before matching, with their own Review released.
+   * Checks the Student may ask or offer on the Criterion now, and returns their shared level on it:
+   * after Share reviews, before matching, with their own Review shared.
    */
   function helpLevel(assignmentId: number, criterionId: number, rosterEntryId: number) {
     const row = assignmentRow(assignmentId);
     studentOn(row.courseId, rosterEntryId);
-    if (!row.releasedAt) throw new DomainError("help.not-released", "Help opens once the Assignment is Released.");
+    if (!row.releasedAt) throw new DomainError("help.not-released", "Help opens once your Lecturer shares the Reviews.");
     if (row.matchedAt) throw new DomainError("help.matched", "Help matching has run, so Help is closed.");
     const criteria = criteriaOf(assignmentId);
     if (!criteria.some((c) => c.id === criterionId)) throw new NotFoundError("Criterion");
     const mine = submissionRow(assignmentId, rosterEntryId);
     const written = mine ? reviewsOf([mine.id], criteria).get(mine.id) : undefined;
     if (!written?.review.releasedAt) {
-      throw new DomainError("help.no-review", "Help opens once your Review is released.");
+      throw new DomainError("help.no-review", "Help opens once your Review is shared.");
     }
     return { row, level: written.levels.find((l) => l.criterionId === criterionId)!.level };
   }

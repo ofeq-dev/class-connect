@@ -19,8 +19,8 @@ import { useProjectorLink, useProjectorWindow } from "./projectorWindow";
 import { useConfirm } from "../ui/confirm";
 import { CountBadge } from "../ui/marks";
 import { topicGroups } from "../ui/TopicSelect";
+import { AssignmentStateTag } from "./AssignmentStateTag";
 import {
-  ASSIGNMENT_STATE_LABEL,
   formatDate,
   SUMMARY_STATE_LABEL,
   useAssignments,
@@ -283,11 +283,13 @@ function AssignmentsSection({ courseId }: { courseId: string }) {
               <b>{a.title}</b> <span className="muted">due <Time className="num" at={a.dueAt} format="instant" /></span>
             </Link>
             <span className="muted small num">
-              {a.state === "reviewing" && a.reviewRun
-                ? `review run ${a.reviewRun.done} of ${a.reviewRun.total}`
-                : `${a.submissionCount} handed in`}
+              {a.reviewing && a.reviewRun
+                ? `Drafting Reviews ${a.reviewRun.done} of ${a.reviewRun.total}`
+                : a.state === "ready-to-share"
+                  ? `${a.checked.checked} of ${a.checked.of} checked`
+                  : `${a.submissionCount} handed in`}
             </span>
-            <span className={`chip ${a.state === "open" ? "c-ok" : "c-mute"}`}>{ASSIGNMENT_STATE_LABEL[a.state]}</span>
+            <AssignmentStateTag state={a.state} />
           </li>
         ))}
       </ul>

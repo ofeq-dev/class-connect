@@ -150,7 +150,7 @@ describe("seed:demo on a fresh database", () => {
     const byLevel = (level: string) =>
       view.submissions.filter((s) => !s.late && s.review.levels[3]!.level === level).map((s) => s.rosterEntryId);
     const criterionId = view.criteria[3]!.id;
-    homework.release(seeded.assignmentId);
+    homework.release(seeded.assignmentId, undefined, { shareUnchecked: true });
     homework.requestHelp(seeded.assignmentId, criterionId, byLevel("not-yet")[0]!);
     homework.offerHelp(seeded.assignmentId, criterionId, byLevel("secure")[0]!);
     homework.matchNow(seeded.assignmentId);

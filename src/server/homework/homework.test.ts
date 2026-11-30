@@ -148,7 +148,7 @@ describe("Submissions", () => {
 
     expect(homework().studentView(assignmentId, dana)).toMatchObject({ canReplace: false, submission: { text: "On time." } });
     expect(homework().lecturerView(assignmentId)).toMatchObject({
-      state: "due",
+      state: "past-due",
       submissions: [
         { rosterEntryId: dana, late: false },
         { rosterEntryId: omar, late: true },

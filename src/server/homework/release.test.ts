@@ -77,7 +77,7 @@ describe("Release", () => {
     review(students[0]!, "NPSS");
     review(students[1]!, "SSSS");
     const released = homework().release(assignmentId);
-    expect(released.state).toBe("released");
+    expect(released.state).toBe("shared");
     expect(released.releasedAt).toBe(AFTER_DUE);
     expect(released.matchDeadline).toBe("2026-12-10T08:00:00.000Z");
     expect(released.submissions.every((s) => s.review.releasedAt === AFTER_DUE)).toBe(true);
@@ -97,9 +97,9 @@ describe("Release", () => {
     review(students[0]!, "NPSS");
     review(students[1]!, "SSSS");
     expect(homework().studentView(assignmentId, students[0]!).review).toBeNull();
-    homework().release(assignmentId);
+    homework().release(assignmentId, undefined, { shareUnchecked: true });
     const mine = homework().studentView(assignmentId, students[0]!);
-    expect(mine.state).toBe("released");
+    expect(mine.state).toBe("shared");
     expect(mine.review!.levels.map((l) => l.level)).toEqual(["not-yet", "partly", "secure", "secure"]);
     expect(mine.review!.levels[0]).toMatchObject({ label: "Actors", feedback: "On Actors." });
     expect(JSON.stringify(mine)).not.toContain(submissionOf(students[1]!).studentName);
@@ -109,7 +109,7 @@ describe("Release", () => {
     review(students[0]!, "NPSS");
     review(students[1]!, "SSSS");
     t.fakes.events.clear();
-    homework().release(assignmentId);
+    homework().release(assignmentId, undefined, { shareUnchecked: true });
     expect(t.fakes.events.published).toContainEqual({
       courseId,
       audience: "all",
@@ -120,7 +120,7 @@ describe("Release", () => {
   it("freezes the Assignment's Criteria", () => {
     review(students[0]!, "NPSS");
     review(students[1]!, "SSSS");
-    homework().release(assignmentId);
+    homework().release(assignmentId, undefined, { shareUnchecked: true });
     const a = view();
     expect(() =>
       homework().setAssignment(courseId, { ...a, criteria: ["One", "Two", "Three"] }, assignmentId),
@@ -141,7 +141,7 @@ describe("The released class summary", () => {
     await t.jobs.runDue();
     review(students[0]!, "SPPP"); // edited after the run: the released counts follow it
 
-    homework().release(assignmentId);
+    homework().release(assignmentId, undefined, { shareUnchecked: true });
     const summary = homework().studentView(assignmentId, students[1]!).classSummary!;
     expect(summary.counts[0]).toEqual({ criterionId: criteria()[0]!.id, label: "Actors", notYet: 0, partly: 4, secure: 1 });
     expect(summary.commonMistakes).toEqual(["Actors named as systems."]);
@@ -153,7 +153,7 @@ describe("The released class summary", () => {
     await handIn(...students.slice(0, 4));
     t.fakes.clock.set(AFTER_DUE);
     for (const s of students.slice(0, 4)) review(s, "PPPP");
-    homework().release(assignmentId);
+    homework().release(assignmentId, undefined, { shareUnchecked: true });
     const mine = homework().studentView(assignmentId, students[0]!);
     expect(mine.classSummary).toBeNull();
     expect(mine.classSummaryHidden).toBe(true);
@@ -175,7 +175,7 @@ async function released(levels: Record<string, string>) {
   await handIn(...Object.keys(levels).map(student));
   t.fakes.clock.set(AFTER_DUE);
   for (const [l, lv] of Object.entries(levels)) review(student(l), lv);
-  homework().release(assignmentId);
+  homework().release(assignmentId, undefined, { shareUnchecked: true });
 }
 
 /** "A1" is Student A on Criterion 1. Each one is a minute after the one before. */
@@ -360,7 +360,7 @@ describe("Help matching", () => {
     t.fakes.clock.set("2026-12-10T08:00:00.000Z");
     await t.jobs.runDue();
     expect(matches()).toEqual(["A1<B"]);
-    expect(view().state).toBe("matched");
+    expect(view().state).toBe("shared");
   });
 
   it("does nothing more a second time: the deadline job after Match now, or Match now again", async () => {
@@ -419,7 +419,7 @@ describe("A Late Submission after Release", () => {
     expect(v.reviewRun).toMatchObject({ done: 1, total: 1, compare: "done", classSummary: null });
     expect(v.classSummary).toEqual(before);
     expect(t.fakes.llm.calls.filter((c) => c.task === "classSummary")).toHaveLength(0);
-    expect(v.state).toBe("released");
+    expect(v.state).toBe("shared");
   });
 
   it("is seen by its Student only once released on its own", async () => {

@@ -231,14 +231,14 @@ sequenceDiagram
   SM-->>S: translation if present, else source language
 ```
 
-## 4. Homework review run through Release and Help matching
+## 4. Homework review run through Share reviews and Help matching
 
 ```mermaid
 sequenceDiagram
   autonumber
   actor L as Lecturer console
   actor SA as Student A (Not yet)
-  actor SB as Student B (Secure)
+  actor SB as Student B (Got it)
   participant R as Routes
   participant H as Homework
   participant J as Jobs
@@ -287,24 +287,31 @@ sequenceDiagram
     Note over H,J: on success the same settle check re-queues review.compare, then review.classSummary
   end
 
-  L->>R: edit any draft Review
-  R->>H: editReview(review, levels)
+  Note over L,H: the first run locks the Criteria; Edit Criteria (before sharing) calls discardReviews
+  alt Lecturer edits a draft Review
+    L->>R: Save Review
+    R->>H: editReview(review, levels) — sets checked_at
+  else it's right as drafted
+    L->>R: Looks right
+    R->>H: checkReview(review) — sets checked_at
+  end
 
-  L->>R: Release {match deadline, default Release + 2 days}
-  R->>H: release(assignment, matchDeadline)
+  L->>R: Share reviews {match deadline, default + 2 days}
+  R->>H: release(assignment, matchDeadline, shareUnchecked?)
   H->>H: refuse while any on-time Submission has no Review (Retry or write it by hand)
+  H->>H: refuse with share.unchecked while drafts are unchecked, unless the Lecturer confirmed "Share anyway?"
   H->>H: set released_at on assignment and its Reviews
   H->>J: enqueue(help.match, {assignment}, runAt = matchDeadline)
   H->>E: publish(course, student, homework.changed)
   E-->>SA: refetch → own Review + class summary
   E-->>SB: refetch → own Review + class summary
 
-  SA->>R: ask for help on Q2
-  R->>H: requestHelp(Q2, A)
-  H->>H: check A is Not yet / Partly on Q2, store help_request
-  SB->>R: offer help on Q2
-  R->>H: offerHelp(Q2, B)
-  H->>H: check B is Secure on Q2, store help_offer
+  SA->>R: ask for help on Main flow
+  R->>H: requestHelp(Main flow, A)
+  H->>H: check A is Not yet / Partly on Main flow, store help_request
+  SB->>R: offer help on Main flow
+  R->>H: offerHelp(Main flow, B)
+  H->>H: check B is Got it on Main flow, store help_offer
   H->>E: publish(course, lecturer, homework.changed)
 
   alt Lecturer presses Match now
@@ -319,13 +326,13 @@ sequenceDiagram
   H->>H: one pass: Not yet before Partly, earliest first, each to the Helper with fewest matches (max 2 per Criterion)
   H->>H: store help_match rows, set matched_at
   H->>E: publish(course, all, homework.changed)
-  E-->>SA: "You and B are paired for Q2"
-  E-->>SB: "You and A are paired for Q2"
-  Note over SA,SB: unmatched request: "No Helper this time — ask your Lecturer". Unmatched offer: thanked.<br/>Help requests and offers close for good once matched_at is set.
+  E-->>SA: "You and B are matched for Main flow"
+  E-->>SB: "You and A are matched for Main flow"
+  Note over SA,SB: unmatched request: "No Helper this time. Ask your Lecturer.". Unmatched offer: thanked.<br/>Help requests and offers close for good once matched_at is set.
 
-  opt Late Submission after Release
-    Note over H,G: its own review.submission job, then its fingerprints and embedding join similarity.<br/>The released class summary stays frozen
-    L->>R: release this Review
+  opt Late Submission after Share reviews
+    Note over H,G: its own review.submission job, then its fingerprints and embedding join similarity.<br/>The shared class summary stays frozen
+    L->>R: Share this Review
     R->>H: releaseReview(review)
     H->>E: publish(course, student, homework.changed)
   end
