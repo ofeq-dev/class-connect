@@ -69,12 +69,16 @@ describe("What the projector shows", () => {
     expect(view().checkIn).toBeNull();
   });
 
-  it("shows the QR of the Session whose Check-in window opened last, when two are open", () => {
+  it("shows only the QR of the Session whose Check-in opened last: opening one closes the other", () => {
     const later = aSession(t, courseId, { start: "12:00", end: "13:30" });
     openCheckIn(later);
     t.fakes.clock.advance(MIN);
     openCheckIn(session);
     expect(onScreen().qr).toBe(session.id);
+    expect(t.modules.attendance.forLecturer(later.id).window.state).toBe("closed");
+
+    t.modules.attendance.closeWindow(session.id);
+    expect(onScreen().qr).toBeNull(); // the earlier Session's QR doesn't come back
   });
 
   it("puts a Poll up as soon as it opens, over the QR (which moves to the corner)", () => {
@@ -156,12 +160,12 @@ describe("What the projector shows", () => {
   });
 });
 
-describe("Take off screen", () => {
+describe("Clear screen", () => {
   it("clears the Poll or its results but leaves the QR while Check-in is open", () => {
     openCheckIn();
     const poll = aPoll();
     t.fakes.clock.advance(MIN);
-    projector().takeOffScreen(courseId);
+    projector().clearScreen(courseId);
     expect(onScreen()).toEqual({ qr: session.id, poll: null });
 
     t.modules.feedback.closePoll(courseId, poll.id); // closing isn't something new to show
@@ -170,21 +174,21 @@ describe("Take off screen", () => {
     t.modules.feedback.shareResults(courseId, poll.id);
     expect(onScreen().poll).toBe("results: Ready?");
     t.fakes.clock.advance(MIN);
-    projector().takeOffScreen(courseId);
+    projector().clearScreen(courseId);
     expect(onScreen()).toEqual({ qr: session.id, poll: null });
   });
 
   it("lets the next Poll that opens go up again", () => {
     aPoll("First?");
     t.fakes.clock.advance(1);
-    projector().takeOffScreen(courseId);
+    projector().clearScreen(courseId);
     t.fakes.clock.advance(1);
     aPoll("Second?");
     expect(onScreen().poll).toBe("poll: Second?");
   });
 
   it("tells the projector and the Lecturer's screens", () => {
-    projector().takeOffScreen(courseId);
+    projector().clearScreen(courseId);
     expect(t.fakes.events.published).toEqual([
       { courseId, audience: "projector", notice: { type: "projector.changed", id: courseId } },
       { courseId, audience: "lecturer", notice: { type: "projector.changed", id: courseId } },
@@ -194,8 +198,67 @@ describe("Take off screen", () => {
   it("is only for this Course's projector", () => {
     const other = aCourse(t, "Algorithms").id;
     aPoll();
-    projector().takeOffScreen(other);
+    projector().clearScreen(other);
     expect(onScreen().poll).toBe("poll: Ready?");
+  });
+});
+
+describe("Show on screen", () => {
+  it("puts a cleared Poll back up, and its results once shared", () => {
+    const poll = aPoll();
+    t.fakes.clock.advance(MIN);
+    projector().clearScreen(courseId);
+    t.fakes.clock.advance(MIN);
+    projector().showPoll(courseId, poll.id);
+    expect(onScreen().poll).toBe("poll: Ready?");
+
+    t.modules.feedback.closePoll(courseId, poll.id);
+    t.modules.feedback.shareResults(courseId, poll.id);
+    t.fakes.clock.advance(MIN);
+    projector().clearScreen(courseId);
+    t.fakes.clock.advance(MIN);
+    projector().showPoll(courseId, poll.id);
+    expect(onScreen().poll).toBe("results: Ready?");
+  });
+
+  it("puts back a Poll that another Poll replaced, until something newer goes up", () => {
+    const first = aPoll("First?");
+    t.fakes.clock.advance(MIN);
+    aPoll("Second?");
+    t.fakes.clock.advance(MIN);
+    projector().showPoll(courseId, first.id);
+    expect(onScreen().poll).toBe("poll: First?");
+    t.fakes.clock.advance(MIN);
+    aPoll("Third?");
+    expect(onScreen().poll).toBe("poll: Third?");
+  });
+
+  it("refuses a Poll that hasn't opened, and another Course's Poll", () => {
+    const draft = aPoll("Later?", null);
+    expect(() => projector().showPoll(courseId, draft.id)).toThrow("Open the Poll before putting it on screen.");
+    const other = aCourse(t, "Algorithms").id;
+    const open = aPoll();
+    expect(() => projector().showPoll(other, open.id)).toThrow();
+  });
+
+  it("lasts until midnight, so the next day starts with a clear projector", () => {
+    const poll = aPoll();
+    t.fakes.clock.advance(MIN);
+    projector().clearScreen(courseId);
+    projector().showPoll(courseId, poll.id); // the same millisecond: it still goes up
+    expect(onScreen().poll).toBe("poll: Ready?");
+    t.fakes.clock.set("2026-11-30T22:00:01.000Z"); // past midnight in Jerusalem
+    expect(onScreen().poll).toBeNull();
+  });
+
+  it("tells the projector and the Lecturer's screens", () => {
+    const poll = aPoll();
+    t.fakes.events.clear();
+    projector().showPoll(courseId, poll.id);
+    expect(t.fakes.events.published).toEqual([
+      { courseId, audience: "projector", notice: { type: "projector.changed", id: courseId } },
+      { courseId, audience: "lecturer", notice: { type: "projector.changed", id: courseId } },
+    ]);
   });
 });
 

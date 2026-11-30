@@ -37,8 +37,8 @@ describe("Word links", () => {
     expect(await redirectOf(`/${words}`)).toEqual({ status: 302, location: "/polls" });
   });
 
-  it("sends an unknown word link to the app's start, not an error", async () => {
-    expect(await redirectOf("/amber-otter-lamp")).toEqual({ status: 302, location: "/" });
+  it("sends an unknown word link to the app's start, which says so, not an error", async () => {
+    expect(await redirectOf("/amber-otter-lamp")).toEqual({ status: 302, location: "/?link=unknown" });
   });
 
   it("keeps the old code link working", async () => {

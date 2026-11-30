@@ -30,6 +30,7 @@
     "drizzle-orm": "^0.45.4",
     "exceljs": "^4.4.0",
     "hono": "^4.13.22",
+    "jsqr": "^1.4.0",
     "marked": "^18.3.0",
     "qrcode-generator": "^2.0.4",
     "react": "^19.3.1",

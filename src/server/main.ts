@@ -87,7 +87,7 @@ const files = createDiskFileStore(config.filesDir);
 const summaries = createSummariesModule({ db: database.db, clock: systemClock, course, llm, jobs, files, events });
 const homework = createHomeworkModule({ db: database.db, clock: systemClock, course, llm, files, events, jobs });
 const wordLinks = createWordLinksModule({ db: database.db, course });
-const projector = createProjectorModule({ db: database.db, clock: systemClock, events, course, attendance, feedback, wordLinks });
+const projector = createProjectorModule({ db: database.db, clock: systemClock, events, course, attendance, feedback, wordLinks, timeZone: config.timeZone });
 const sha = commitSha();
 
 const app = createApp({

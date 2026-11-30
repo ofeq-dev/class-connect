@@ -1,7 +1,8 @@
 import { clockTime } from "../time";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { useConfirm } from "../ui/confirm";
 import { ErrorPage, Page } from "../ui/Page";
 import { api, ok } from "../api";
 import { AttendanceColumn } from "./AttendanceColumn";
@@ -68,6 +69,7 @@ export function LiveConsole() {
     <Page title={[s ? `${formatDate(s.date)} ${s.start}` : "Live Session", course.data?.name]} className="wide live-page">
       <nav className="live-top" aria-label="Course">
         <Link className="crumb" to={`/lecturer/courses/${courseId}`}>← {course.data?.name ?? "Course"}</Link>
+        {s && <EndSession courseId={courseId} sessionId={sessionId} name={`${formatDate(s.date)} ${s.start}`} />}
         <CourseMenu courseId={courseId} />
         <AccountMenu />
       </nav>
@@ -97,5 +99,47 @@ export function LiveConsole() {
         <PollColumn key={sessionId} courseId={courseId} sessionId={sessionId} />
       </div>
     </Page>
+  );
+}
+
+/**
+ * End Session: closes the Check-in window and the open Poll and clears the projector, then goes
+ * back to the Course page. Nothing is deleted; Check-in can be reopened from the live screen.
+ */
+function EndSession({ courseId, sessionId, name }: { courseId: string; sessionId: string; name: string }) {
+  const confirm = useConfirm();
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const end = useMutation({
+    mutationFn: async () =>
+      ok(await api.api.lecturer.courses[":courseId"].sessions[":sessionId"].end.$post({ param: { courseId, sessionId } })),
+    onSuccess: async () => {
+      await client.invalidateQueries();
+      void navigate(`/lecturer/courses/${courseId}`);
+    },
+  });
+  return (
+    <>
+      <button
+        type="button"
+        className="btn del"
+        disabled={end.isPending}
+        onClick={async () => {
+          const yes = await confirm({
+            title: `End ${name}?`,
+            body: "This closes Check-in and the open Poll and clears the projector. Nothing is deleted, and you can reopen Check-in later.",
+            action: "End Session",
+          });
+          if (yes) end.mutate();
+        }}
+      >
+        End Session
+      </button>
+      {end.error && (
+        <p className="error" role="alert">
+          {end.error.message}
+        </p>
+      )}
+    </>
   );
 }

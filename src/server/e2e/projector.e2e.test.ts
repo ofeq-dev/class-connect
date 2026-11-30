@@ -79,7 +79,7 @@ describe("The projector link", () => {
     expect(await shown()).toMatchObject({ checkIn: null });
   });
 
-  it("puts a Poll up when it opens, its results when shared, and Take off screen clears them but not the QR", async () => {
+  it("puts a Poll up when it opens, its results when shared, and Clear screen clears them but not the QR", async () => {
     await openCheckIn();
     const topicId = t.modules.feedback.listTopics(courseId)[0]!.id;
     const poll = (await (
@@ -112,10 +112,44 @@ describe("The projector link", () => {
     expect(JSON.stringify(shared)).not.toMatch(/Dana|1001/);
 
     t.fakes.clock.advance(1000);
-    const res = await send("POST", `${coursePath()}/projector/take-off-screen`, {}, lecturer);
+    const res = await send("POST", `${coursePath()}/projector/clear-screen`, {}, lecturer);
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ view: { checkIn: { sessionId: session.id }, poll: null } });
     expect(await shown()).toMatchObject({ checkIn: { sessionId: session.id }, poll: null });
+  });
+
+  it("puts a cleared Poll back up with Show on screen", async () => {
+    const topicId = t.modules.feedback.listTopics(courseId)[0]!.id;
+    const poll = (await (
+      await send("POST", `${coursePath()}/polls`, { topicId, question: "Ready?", options: ["Yes", "No"], opensAt: "now" }, lecturer)
+    ).json()) as { id: number };
+    t.fakes.clock.advance(1000);
+    await send("POST", `${coursePath()}/projector/clear-screen`, {}, lecturer);
+    expect(await shown()).toMatchObject({ poll: null });
+
+    t.fakes.clock.advance(1000);
+    const res = await send("POST", `${coursePath()}/projector/show-poll/${poll.id}`, {}, lecturer);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ view: { poll: { id: poll.id } } });
+    expect(await shown()).toMatchObject({ poll: { id: poll.id, question: "Ready?" } });
+    expect((await send("POST", `${coursePath()}/projector/show-poll/${poll.id}`, {})).status).toBe(401);
+  });
+
+  it("clears everything when the Lecturer ends the Session: Check-in, the open Poll and the screen", async () => {
+    await openCheckIn();
+    const topicId = t.modules.feedback.listTopics(courseId)[0]!.id;
+    const poll = (await (
+      await send("POST", `${coursePath()}/polls`, { topicId, question: "Ready?", options: ["Yes", "No"], opensAt: "now" }, lecturer)
+    ).json()) as { id: number };
+    expect(await shown()).toMatchObject({ checkIn: { sessionId: session.id }, poll: { id: poll.id } });
+
+    t.fakes.clock.advance(1000);
+    const res = await send("POST", `${sessionPath()}/end`, {}, lecturer);
+    expect(res.status).toBe(200);
+    expect(await shown()).toMatchObject({ checkIn: null, poll: null });
+    expect(t.modules.attendance.forLecturer(session.id).window.state).toBe("closed");
+    expect(t.modules.feedback.sessionPolls(session.id).find((p) => p.id === poll.id)!.status).toBe("closed");
+    expect((await send("POST", `${sessionPath()}/end`, {})).status).toBe(401);
   });
 
   it("refuses an old secret once the Lecturer makes a new link", async () => {
@@ -132,7 +166,7 @@ describe("The projector link", () => {
   it("keeps the link and the controls to the Lecturer", async () => {
     expect((await get(`${coursePath()}/projector`)).status).toBe(401);
     expect((await send("POST", `${coursePath()}/projector/new-link`, {})).status).toBe(401);
-    expect((await send("POST", `${coursePath()}/projector/take-off-screen`, {})).status).toBe(401);
+    expect((await send("POST", `${coursePath()}/projector/clear-screen`, {})).status).toBe(401);
   });
 });
 
@@ -165,7 +199,7 @@ describe("The projector's stream", () => {
     await scan(omar, "2.54.1.1"); // Pending
     await scan(dana, CLASSROOM); // Present
     await send("PATCH", sessionPath(), { end: "12:00" }, lecturer);
-    await send("POST", `${coursePath()}/projector/take-off-screen`, {}, lecturer);
+    await send("POST", `${coursePath()}/projector/clear-screen`, {}, lecturer);
 
     const heard = [];
     for (let i = 0; i < 3; i++) heard.push(await projector.nextMessage());

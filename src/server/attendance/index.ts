@@ -127,7 +127,10 @@ export interface StudentCheckIn {
 }
 
 export interface AttendanceModule {
-  /** Opens (or reopens) the window with the Lecturer's addresses; one row per opening. */
+  /**
+   * Opens (or reopens) the window with the Lecturer's addresses; one row per opening. One window is
+   * open per Course: opening one closes any other Session's, so the projector's QR is this one's.
+   */
   openWindow(sessionId: number, lecturer: LecturerAddresses): void;
   closeWindow(sessionId: number): void;
   /** The Course's Session whose Check-in window is open (the last opened, if several are), or null. */
@@ -423,14 +426,20 @@ export function createAttendanceModule({
 
     openWindow(sessionId, lecturer) {
       const values = { ipv4: address(lecturer.ipv4, 4), ipv6: address(lecturer.ipv6, 6) };
-      course.readSession(sessionId);
+      const { courseId } = course.readSession(sessionId);
+      const others = course
+        .listSessions(courseId)
+        .flatMap((s) => (s.id === sessionId ? [] : [openWindowRow(s.id)]))
+        .filter((w): w is WindowRow => w !== null);
       db.transaction(() => {
         const current = openWindowRow(sessionId);
         if (current) closeRow(current);
+        for (const w of others) closeRow(w);
         db.insert(checkInWindow)
           .values({ sessionId, openedAt: clock.now(), lecturerIpv4: values.ipv4, lecturerIpv6: values.ipv6 })
           .run();
       });
+      for (const w of others) changed(w.sessionId, "all", true);
       changed(sessionId, "all", true);
       scheduleChanged();
     },

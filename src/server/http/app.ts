@@ -46,7 +46,11 @@ export function createApp(deps: AppDeps) {
     .get("/healthz", (c) => c.json(deps.health()))
     // A Word link, cc.ofeq.dev/amber-otter-lamp, opens the same page as its code link would. Any
     // top-level path of three lowercase hyphenated words is taken: give client pages other shapes.
-    .get("/:words{[a-z]+-[a-z]+-[a-z]+}", (c) => c.redirect(deps.wordLinks.destination(c.req.param("words"))))
+    // Words that lead nowhere go to the welcome page, which says so.
+    .get("/:words{[a-z]+-[a-z]+-[a-z]+}", (c) => {
+      const to = deps.wordLinks.destination(c.req.param("words"));
+      return c.redirect(to === "/" ? "/?link=unknown" : to);
+    })
     .route("/api/lecturer", lecturerRoutes(deps))
     .route("/api/student", studentRoutes(deps))
     .route("/api/projector", projectorRoutes(deps));

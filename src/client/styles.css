@@ -115,6 +115,9 @@ svg.i { inline-size: 20px; block-size: 20px; flex: none; }
 .btn.primary:hover { background: var(--ink-dk); border-color: var(--ink-dk); box-shadow: none; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
 .btn.danger { background: var(--stop); border-color: var(--stop); color: var(--paper); }
 .btn.danger:hover { background: var(--stop-dk); border-color: var(--stop-dk); box-shadow: none; text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; }
+/* Destructive but not final (Restart a Poll, End Session): red outline, red fill on hover. */
+.btn.del { border-color: var(--stop); color: var(--stop); }
+.btn.del:hover { background: var(--stop); color: var(--paper); box-shadow: none; }
 .btn.inv, .plate .btn:not(.primary), .sec-head .btn:not(.primary) { background: transparent; border-color: var(--paper); color: var(--paper); }
 .btn.inv:hover, .plate .btn:not(.primary):hover, .sec-head .btn:not(.primary):hover { background: var(--paper); color: var(--ink); box-shadow: none; }
 .btn:disabled, .btn[aria-disabled="true"] { background: var(--dis-bg); border-color: var(--dis-bg); color: var(--dis-ink); box-shadow: none; text-decoration: none; cursor: not-allowed; }
@@ -189,6 +192,7 @@ button.link { min-block-size: var(--target); }
 .page.wide { max-inline-size: 1440px; }
 .page.narrow { max-inline-size: 640px; }
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; background: var(--paper); border: var(--rule-w) solid var(--ink); padding: 10px 20px; }
+.top > .tag { align-self: center; }
 .top .title { font-family: var(--display); font-weight: 800; font-stretch: 88%; font-size: 28px; line-height: 1.15; letter-spacing: -.015em; flex: 1; min-inline-size: 0; }
 .top-stack { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-inline-size: 0; }
 @media (max-width: 640px) { .top { padding: 8px 12px; } .top-stack { flex-basis: 100%; } .top .title { font-size: 24px; } }
@@ -350,7 +354,8 @@ span.chip { display: inline-block; min-block-size: 0; font-size: 13px; font-weig
 /* ---------- live Session screen (#83): the departure board, then Attendance | Comments | Poll ---------- */
 .nowrap { white-space: nowrap; }
 .live-page { gap: var(--s2); }
-.live-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.live-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.live-top .crumb { margin-inline-end: auto; align-self: center; }
 .departures { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px 28px; align-items: center; padding: 16px 20px; background: var(--ink); color: var(--paper); }
 .departures .clock { font-size: 72px; line-height: .8; padding-block-start: 10px; }
 .departures h1 { display: flex; flex-direction: column; gap: 2px; font-size: inherit; }
@@ -374,6 +379,11 @@ span.chip { display: inline-block; min-block-size: 0; font-size: 13px; font-weig
 .who-body { display: flex; flex-direction: column; gap: 10px; }
 .who-filter .input { font-size: 17px; font-weight: 600; min-block-size: 44px; }
 @media (max-width: 1100px) { .split.live { grid-template-columns: minmax(0, 1fr); } }
+/* Below this the projector part takes its own row under the time and the Course, so nothing overlaps. */
+@media (max-width: 1000px) {
+  .departures { grid-template-columns: auto minmax(0, 1fr); }
+  .projector { grid-column: 1 / -1; max-inline-size: none; }
+}
 @media (max-width: 640px) {
   .departures { grid-template-columns: auto minmax(0, 1fr); padding: 14px; gap: 12px 16px; }
   .departures .clock { font-size: 52px; }
@@ -593,10 +603,15 @@ span.chip { display: inline-block; min-block-size: 0; font-size: 13px; font-weig
 .tools { display: flex; gap: 4px; }
 .list-h { font-family: var(--font); font-weight: 800; font-size: 15px; padding: 14px 20px 6px; }
 .dep { list-style: none; margin: 0; padding: 0; }
-.dep li { display: grid; grid-template-columns: 112px 88px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 6px 20px; border-block-start: 1px solid var(--hair); }
+.dep li { display: grid; grid-template-columns: 112px 88px minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 6px 20px; border-block-start: 1px solid var(--hair); }
 .dep .d { font-weight: 700; }
 .dep .tm { font-size: 30px; font-weight: 900; line-height: 1; letter-spacing: -.02em; padding-block-start: 4px; }
 .dep .e { color: var(--soft); }
+.sm-cell { justify-self: end; }
+.sum-link { display: inline-flex; align-items: center; min-block-size: 44px; color: var(--ink); font-weight: 600; text-underline-offset: 4px; }
+.sum-link .stamp { margin-inline: 4px; }
+.today .what .sum-link { min-block-size: 32px; }
+details.past summary .tag { margin-inline-start: auto; }
 details.past { border-block-start: var(--rule-w) solid var(--ink); }
 details.past summary { display: flex; align-items: center; gap: 10px; min-block-size: 52px; padding-inline: 20px; font-weight: 800; cursor: pointer; list-style: none; }
 details.past summary::-webkit-details-marker { display: none; }
@@ -624,7 +639,8 @@ details.past[open] summary svg { transform: rotate(180deg); }
   .dep .d { grid-row: 1; }
   .dep .tm { grid-row: 2; }
   .dep .e { grid-column: 1; grid-row: 3; font-size: 14px; }
-  .dep .tools { grid-column: 2; grid-row: 1 / span 3; }
+  .sm-cell { grid-column: 1; grid-row: 4; justify-self: start; }
+  .dep .tools { grid-column: 2; grid-row: 1 / span 4; }
 }
 
 /* ── Roster, Topics, All comments, Course settings, Session summary (#87) ─────── */
@@ -698,8 +714,8 @@ fieldset.checks .hint { margin-block-end: 6px; }
 
 /* Session summary: the Markdown editor with its formatting toolbar, and the Versions list. */
 .md-box { display: grid; border: 2px solid var(--ink); background: var(--paper); min-inline-size: 0; }
-.md-tools { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-block-end: 2px solid var(--ink); background: var(--tint); }
-.md-tool { min-block-size: var(--target); padding-inline: 10px; padding-block-start: 2px; border: 2px solid transparent; background: transparent; color: var(--ink); font-size: 15px; font-weight: 600; }
+.md-tools { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px; padding: 4px; border-block-end: 2px solid var(--ink); background: var(--tint); }
+.md-tool { min-block-size: var(--target); padding-inline: 10px; padding-block: 6px 4px; line-height: 1; border: 2px solid transparent; background: transparent; color: var(--ink); font-size: 15px; font-weight: 600; }
 .md-tool:hover { border-color: var(--ink); background: var(--paper); }
 .md-heading { font-family: var(--display); font-weight: 800; }
 .md-bold { font-weight: 900; }
