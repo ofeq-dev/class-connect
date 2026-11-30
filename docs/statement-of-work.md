@@ -65,9 +65,11 @@ flowchart LR
 | D7 | Sequence diagrams | [`diagrams/sequence-diagrams.md`](diagrams/sequence-diagrams.md) | Done |
 | D8 | Testing strategy, addressing the classes | [`testing-strategy.md`](testing-strategy.md) | Done |
 | D9 | Glossary and decision records | [`GLOSSARY.md`](../GLOSSARY.md), [`adr/`](adr/) | Done, kept current |
-| D10 | Demo spec | GitHub issue, from the map | In progress |
-| D11 | Working demo at `cc.ofeq.dev` | `src/`, deployed from `master` | After D10 |
-| D12 | Live demo in the classroom | on classmates' phones | After D11 |
+| D10 | Demo spec | [GitHub issue #20](https://github.com/ofeq-dev/class-connect/issues/20) | Done |
+| D11 | Working demo at `cc.ofeq.dev` | `src/`, deployed from `master` | Done |
+| D12 | Live demo in the classroom | on classmates' phones; [demo script](../README.md#the-demo-script) | Rehearsed; live demo to come |
+| D13 | Technical tools report | [`tools-report.md`](tools-report.md), [`research/`](research/) | Done |
+| D14 | Results and conclusion | [`results.md`](results.md) | Done |
 
 ## 5. Milestones
 
