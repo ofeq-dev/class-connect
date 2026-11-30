@@ -22,7 +22,7 @@ Open `http://localhost:5173/lecturer` and sign in with the Lecturer ID and passw
 | `npm start` | Runs the built server (migrations apply at startup, then it listens on `127.0.0.1`). |
 | `npm run backup -- --kind nightly\|pre-deploy` | Consistent copy of `DATABASE_PATH` into `BACKUP_DIR` (default `/mnt/d/class-connect-backups`), pruned to 14 nightly and 5 pre-deploy. Needs `npm run build` first. |
 | `npm run deploy -- <sha>` | Runs `scripts/deploy.sh <sha>` on the home server over `ssh wsl` (the manual fallback). |
-| `npm run seed:demo -- --date <YYYY-MM-DD> --start <HH:MM> --end <HH:MM> [--replace]` | Builds the demo Courses in `DATABASE_PATH` through module operations, with the canned fake LLM (README, Rehearsing the demo). |
+| `npm run seed:demo -- --date <YYYY-MM-DD> --start <HH:MM> --end <HH:MM> [--replace]` | Builds the demo Courses in `DATABASE_PATH` through module operations, with the canned fake LLM (see Rehearsing the demo below). |
 | `npm run db:generate -- --name <name>` | Generates a migration from the module schema files. Migrations are additive only. |
 | `npm run db:rebase [-- <base>]` | After merging `dev` (or `<base>`) in: keeps its migrations, regenerates this branch's on top with the next free number, refuses if the SQL changed, and checks fresh and upgrade migration. Use it whenever two branches took the same migration number. |
 
@@ -54,3 +54,29 @@ A failure in steps 1–3 leaves the running release alone. The last 5 releases a
 Paths, the service name, the health URL and the commands are overridable with `CC_*` variables (listed at the top of the script); `scripts/deploy.test.ts` uses them to run the script on a temp directory with fakes.
 
 `deploy/` holds the systemd units: `class-connect.service` and the nightly `class-connect-backup.timer` + `.service`. Installing them, the runner, `/etc/class-connect.env` and the sudoers rule for `systemctl` is #23.
+
+## Operating `cc.ofeq.dev`
+
+The production instance runs on the author's home server. The generic self-hosting guide is in the [README](README.md#deploy-it-on-your-own-server); these are the specifics for this machine.
+
+### Setting up the home server (`cc.ofeq.dev`)
+
+The app runs on the home server behind the Cloudflare Tunnel at `cc.ofeq.dev` ([ADR 0003](docs/adr/0003-home-server-behind-cloudflare-tunnel.md)); every merge to `master` deploys there. To install it, or rebuild it later, run the wizard from a laptop checkout with `ssh wsl` and `gh` working:
+
+```sh
+deploy/setup-home-server.sh
+```
+
+It walks through each step: directories, the sudoers rule for restarts, `/etc/class-connect.env`, the systemd units, the GitHub runner and the tunnel route. It finishes with the acceptance checks from #23: a deploy, a rollback drill and a backup. It is safe to rerun. The values you enter include the Lecturer ID (`LECTURER_ID_NUMBER`), which the server requires and asks for at sign-in. An install from before it must add `LECTURER_ID_NUMBER` to `/etc/class-connect.env` (or rerun the wizard) before deploying this version, or the service won't start. The values are kept outside the repo in `~/.local/state/class-connect/server.env`. Backups cover the database only, not the uploaded files under `FILES_DIR`.
+
+### Rehearsing the demo on `cc.ofeq.dev`
+
+The full plan is [Rehearsing the live demo](docs/testing-strategy.md#rehearsing-the-live-demo). In short, on the home server, from `/srv/class-connect/current`:
+
+1. Set `LLM_ADAPTER=fake` in `/etc/class-connect.env` and restart the service. Every LLM task now answers from the canned replies in [`fixtures/`](fixtures/) after `FAKE_LLM_DELAY_MS` (1500 ms), still counting in `llm_usage`.
+2. Seed the demo Courses for the day you rehearse (re-enacted history never runs ahead of now, so Assignment 2 is only due, and the review run only possible, once its date has passed):
+   `DATABASE_PATH=/var/lib/class-connect/app.db FILES_DIR=/var/lib/class-connect/files npm run seed:demo -- --date <YYYY-MM-DD> --start <HH:MM> --end <HH:MM> --replace`
+   It builds "Software Engineering (demo)", where the demo runs (the demo Session and a lab after it today, so the Course page shows two today cards, plus two upcoming Sessions), and two lighter demo Courses with a Session each today; all translate summaries into en, he, ar and ru. It prints the Lecturer ID to sign in with (`LECTURER_ID_NUMBER`; set it to `123456789` for the demo), the demo Session's QR link and the demo IDs that have a Submission. `--replace` deletes the old demo Courses and everything they own (their Rosters and Claims, Sessions, attendance, Comments, Polls, summaries, Assignments, Submissions, their jobs and their files in `FILES_DIR`), including any copies an older seed renamed "… (replaced …)"; other Courses are never touched. The old ones are deleted before the new ones are built, so if the seed then fails there are no demo Courses until it is run again. Without `--replace` the seed refuses to run over any of them.
+3. Walk the demo script on an iPhone, an Android phone and the laptop (testing strategy, step 2): claim and check in, a Pending check-in and Network approval, a quick reaction, the "How is the pace so far?" Poll, generate and publish the clip's summary and switch language, a review run, Share reviews, a Help request and Match now, the Attendance sheet, and a phone left idle for two minutes.
+4. The day before class: one real-LLM dry run (`LLM_ADAPTER=openrouter`) on the 5-minute clip and a small review run.
+5. On the day: reseed with the demo's date and times and `--replace`, switch back to `LLM_ADAPTER=openrouter`, check the `llm_usage` count in the console and that the nightly backup ran.

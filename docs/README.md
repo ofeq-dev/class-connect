@@ -71,6 +71,7 @@ The two key departures from the brief's examples are recorded as decisions:
 
 | Document | What it covers |
 |---|---|
+| [Tools report](tools-report.md) | Every tool used or considered, how it was tested, and the [research](research/) behind it |
 | [Statement of Work](statement-of-work.md) | Deliverables, approach, milestones, roles, assumptions and risks |
 | [Software Requirements Specification](srs.md) | Functional and non-functional requirements, numbered for tracing |
 | [Use cases](use-cases.md) | Actors, the use-case map and the main client stories |
@@ -78,6 +79,7 @@ The two key departures from the brief's examples are recorded as decisions:
 | [Class diagram](diagrams/class-diagram.md) | Module interfaces and the tables each module owns |
 | [Sequence diagrams](diagrams/sequence-diagrams.md) | Claim → Check-in, a live Poll, Transcript → Session summary, review run → Share reviews → Help matching |
 | [Testing strategy](testing-strategy.md) | What each module is tested through, end-to-end coverage and the demo rehearsal |
+| [Results and conclusion](results.md) | What was built, how, and what we learned |
 | [`GLOSSARY.md`](../GLOSSARY.md) | The project's vocabulary |
 | [`adr/`](adr/) | Architecture decision records |
 
