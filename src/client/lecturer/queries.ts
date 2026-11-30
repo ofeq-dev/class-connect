@@ -176,7 +176,7 @@ export interface CommentQuery {
   timing?: string;
 }
 
-/** The all-comments screen and the Course desk's section. */
+/** The all-comments screen and the Course page's section. */
 export function useComments(courseId: string, filter: CommentQuery = {}) {
   const query = {
     topicId: filter.topicId || undefined,

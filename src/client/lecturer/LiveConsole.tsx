@@ -7,11 +7,9 @@ import { api, ok } from "../api";
 import { AttendanceColumn } from "./AttendanceColumn";
 import { AttendanceSheetItem } from "./AttendanceSheetItem";
 import { CommentsColumn } from "./CommentsColumn";
-import { DiagnosticsItem } from "./DiagnosticsItem";
-import { LlmUsage } from "./LlmUsage";
 import { Menu } from "../ui/Menu";
 import { PollColumn } from "./PollColumn";
-import { SignedInAs } from "./SignedInAs";
+import { AccountMenu } from "./menus";
 import { ProjectorControl } from "./ProjectorControl";
 import { formatDate, useCourse, useCourseLive } from "./queries";
 
@@ -52,10 +50,8 @@ export function LiveConsole() {
           <Link to={`/lecturer/courses/${courseId}/roster`}>Roster</Link>
           <Link to={`/lecturer/courses/${courseId}/topics`}>Topics</Link>
           <AttendanceSheetItem courseId={courseId} />
-          <DiagnosticsItem />
-          <LlmUsage />
-          <SignedInAs />
         </Menu>
+        <AccountMenu />
       </header>
       <div className="console">
         <AttendanceColumn key={sessionId} courseId={courseId} sessionId={sessionId} />

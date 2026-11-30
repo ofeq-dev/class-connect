@@ -7,6 +7,7 @@ import { EditIcon, ResetIcon, TrashIcon } from "./icons";
 import { useCourse, useCourseLive, useRoster } from "./queries";
 import { useConfirm } from "../ui/confirm";
 import { escapeTo, Field, useFormErrors } from "../ui/fields";
+import { AccountMenu, CourseMenu } from "./menus";
 
 type Report = { added: number; alreadyOnRoster: number; problems: { line: number; reason: string; raw: string }[] };
 
@@ -74,6 +75,8 @@ export function RosterPage() {
           <Link className="crumb" to={`/lecturer/courses/${courseId}`}>← {course.data?.name ?? "Course"}</Link>
           <h1 className="title">Roster</h1>
         </div>
+        <CourseMenu courseId={courseId} />
+        <AccountMenu />
       </header>
 
       <div className="desk">

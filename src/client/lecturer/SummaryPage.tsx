@@ -7,6 +7,7 @@ import { Time } from "../Time";
 import { SummaryView } from "../markdown/SummaryView";
 import { formatDate, SUMMARY_STATE_LABEL, useCourse, useCourseLive, useSummary } from "./queries";
 import { useConfirm } from "../ui/confirm";
+import { AccountMenu, CourseMenu } from "./menus";
 
 /**
  * The Session summary screen (lavender), minimal: Transcript upload, Generate, the
@@ -95,6 +96,8 @@ export function SummaryPage() {
           </h1>
         </div>
         {data && <span className="chip c-mute">{SUMMARY_STATE_LABEL[data.state]}</span>}
+        <CourseMenu courseId={courseId} />
+        <AccountMenu />
       </header>
       {summary.error && <p className="error">{summary.error.message}</p>}
 

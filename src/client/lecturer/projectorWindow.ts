@@ -6,7 +6,7 @@ import { projectorUrl, useProjector } from "./queries";
 import { useConfirm } from "../ui/confirm";
 
 /**
- * The Projector window this tab opened, shared by the Course desk and the console so either can
+ * The Projector window this tab opened, shared by the Course page and the console so either can
  * bring it forward. Opened without noopener on purpose: a noopener window can't be found by name
  * again, so the next open made a second window (#68).
  */

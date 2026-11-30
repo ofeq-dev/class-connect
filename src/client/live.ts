@@ -22,14 +22,14 @@ export const noticeQueryKeys: { [T in NoticeType]: (id: number) => QueryKey[] } 
   // checked-in count on the Projector window.
   "attendance.changed": (sessionId) => [
     ["attendance", sessionId],
-    ["sessions"], // the Course desk's headcounts
+    ["sessions"], // the Course page's headcounts
     ["student", "me"],
     ["student", "entry"],
     ["projector"],
   ],
   // Topic lists (the Student's Comment tab too) and the Comments that show Topic names.
   "topic.changed": () => [["topics"], ["comments"], ["student", "topics"]],
-  // Lecturer scope only: the console's column, the Course desk section, the all-comments screen.
+  // Lecturer scope only: the console's column, the Course page section, the all-comments screen.
   "comment.changed": () => [["comments"]],
   "assignment.changed": (id) => [["assignment", id], ["assignments"], ["student", "assignment", id], ["student", "assignments"]],
   // Lecturer only: a review run moved on (and may have spent LLM requests).

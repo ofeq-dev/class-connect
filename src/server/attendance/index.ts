@@ -161,7 +161,7 @@ export interface AttendanceModule {
    * dated after today), each cell Present, Manual or Absent, with totals and headcounts.
    */
   sheet(courseId: number): AttendanceSheet;
-  /** Each held Session's headcount (as on the sheet), by Session id, for the Course desk. */
+  /** Each held Session's headcount (as on the sheet), by Session id, for the Course page. */
   headcounts(courseId: number): Record<number, number>;
   /** The Attendance sheet as an xlsx file. */
   exportXlsx(courseId: number): Promise<Uint8Array<ArrayBuffer>>;

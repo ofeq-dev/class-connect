@@ -5,6 +5,8 @@ import { Page } from "../ui/Page";
 import { api, ok } from "../api";
 import { useCourse, useCourseLive } from "./queries";
 import { Field, useFormErrors } from "../ui/fields";
+import { useProjectorLink } from "./projectorWindow";
+import { AccountMenu, CourseMenu } from "./menus";
 
 /** The translation languages offered for Session summaries. */
 const LANGUAGES = [
@@ -57,6 +59,8 @@ export function CourseSettingsPage() {
           <Link className="crumb" to={`/lecturer/courses/${courseId}`}>← {course.data?.name ?? "Course"}</Link>
           <h1 className="title">Course settings</h1>
         </div>
+        <CourseMenu courseId={courseId} />
+        <AccountMenu />
       </header>
       <form className="sec" style={{ maxInlineSize: 560 }} noValidate onSubmit={submit}>
         <Field label="Course name" id={fieldId("name")} error={errors.name}>
@@ -97,6 +101,43 @@ export function CourseSettingsPage() {
           {saved && <span className="muted" role="status">Saved.</span>}
         </div>
       </form>
+      <ProjectorSettings courseId={courseId} />
     </Page>
+  );
+}
+
+/**
+ * The Course's projector link. Opening it on any browser shows the projector screen with no
+ * sign-in, so a classroom PC can keep it open all term. New link replaces it; the old one stops.
+ */
+function ProjectorSettings({ courseId }: { courseId: string }) {
+  const { projector, url, copied, copy, renew, makeNew } = useProjectorLink(courseId);
+  return (
+    <section className="sec" style={{ maxInlineSize: 560 }} aria-labelledby="projector-h">
+      <div className="sec-head">
+        <h2 id="projector-h">Projector</h2>
+      </div>
+      <p>
+        Start Session opens the projector screen on this laptop. To run it on a classroom PC instead, open this link in
+        that PC’s browser once and leave it there: it needs no sign-in and follows each Session by itself.
+      </p>
+      <p className="notice">Anyone with the link sees what the projector shows. If it gets shared, make a new one.</p>
+      {projector.error && <p className="error" role="alert">{projector.error.message}</p>}
+      {projector.data && (
+        <>
+          <input className="linkbox" type="text" readOnly value={url} aria-label="Projector link" onFocus={(e) => e.target.select()} />
+          <div className="row">
+            <button type="button" className="btn primary" onClick={() => void copy()}>
+              {copied ? "Copied" : "Copy link"}
+            </button>
+            <button type="button" className="btn" disabled={renew.isPending} onClick={makeNew}>
+              {renew.isPending ? "Making…" : "New link"}
+            </button>
+            <span role="status" className="vh">{copied ? "Projector link copied." : ""}</span>
+          </div>
+        </>
+      )}
+      {renew.error && <p className="error" role="alert">{renew.error.message}</p>}
+    </section>
   );
 }

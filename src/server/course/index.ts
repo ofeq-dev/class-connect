@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
-import { localDate, type Clock } from "../clock";
+import { localDate, localInstant, type Clock } from "../clock";
 import type { Db } from "../db";
 import { DomainError, NotFoundError } from "../errors";
 import type { LiveEvents } from "../live-events";
@@ -10,7 +10,7 @@ import { course, lecturer, rosterEntry, session } from "./schema";
 export interface Lecturer {
   id: number;
   name: string;
-  /** The Lecturer ID: shown beside their name and asked for at sign-in. Null only before the first start sets it. */
+  /** The Lecturer ID: asked for at sign-in and never shown after it. Null only before the first start sets it. */
   idNumber: string | null;
 }
 
@@ -90,7 +90,7 @@ export interface CourseModule {
   /** The one Lecturer (real accounts are v2). Creates the row on first start. */
   ensureLecturer(name: string): Lecturer;
   readLecturer(lecturerId: number): Lecturer;
-  /** Sets the Lecturer ID: shown beside the Lecturer's name, and asked for at sign-in. */
+  /** Sets the Lecturer ID the Lecturer signs in with. */
   setLecturerIdNumber(lecturerId: number, idNumber: string): Lecturer;
 
   createCourse(lecturerId: number, name: string): Course;
@@ -140,6 +140,8 @@ export interface CourseModule {
   updateSession(sessionId: number, changes: SessionChanges): Session;
   deleteSession(sessionId: number): void;
   listSessions(courseId: number): Session[];
+  /** The first Session, by date and start, that hasn't ended yet (one under way counts), or null. */
+  nextSession(courseId: number): Session | null;
   /** The secret in the Course's Projector window link, /p/<secret>. */
   projectorSecret(courseId: number): string;
   /** The Course whose current projector link has this secret, or null (an old link resolves nothing). */
@@ -237,6 +239,15 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
     projectorMode: row.projectorMode === "poll" ? "blank" : row.projectorMode,
     projectedPollId: row.projectedPollId,
   });
+
+  const listSessions = (courseId: number) =>
+    db
+      .select()
+      .from(session)
+      .where(eq(session.courseId, courseId))
+      .orderBy(asc(session.date), asc(session.start))
+      .all()
+      .map(toSession);
 
   const courseChanged = (id: number) => events.publish(null, "lecturer", { type: "course.changed", id });
   const rosterChanged = (courseId: number) =>
@@ -559,14 +570,11 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
       if (row.projectorMode !== null) projectorChanged(row.courseId);
     },
 
-    listSessions(courseId) {
-      return db
-        .select()
-        .from(session)
-        .where(eq(session.courseId, courseId))
-        .orderBy(asc(session.date), asc(session.start))
-        .all()
-        .map(toSession);
+    listSessions,
+
+    nextSession(courseId) {
+      const now = clock.now().getTime();
+      return listSessions(courseId).find((s) => localInstant(s.date, s.end, timeZone).getTime() > now) ?? null;
     },
 
     projectorSecret(courseId) {

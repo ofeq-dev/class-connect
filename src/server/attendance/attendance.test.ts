@@ -691,7 +691,7 @@ describe("The Attendance sheet", () => {
     expect(sheet().headcount).toEqual([2, 0, 1]);
   });
 
-  it("gives the Course desk each held Session's headcount, and none for a Session still to come", () => {
+  it("gives the Course page each held Session's headcount, and none for a Session still to come", () => {
     attendance().mark(monday.id, dana.id, true);
     attendance().mark(monday.id, irina.id, true);
     const next = aSession(t, courseId, { date: "2026-12-01" });

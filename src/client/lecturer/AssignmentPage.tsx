@@ -15,6 +15,7 @@ import { TrashIcon } from "./icons";
 import { useAssignment, useCourse, useCourseLive } from "./queries";
 import { ReviewRun } from "./ReviewRun";
 import { HelpTables, SharePanel } from "./SharePanel";
+import { AccountMenu, CourseMenu } from "./menus";
 
 const MIN = 3;
 const MAX = 5;
@@ -54,6 +55,8 @@ function NewAssignment() {
           <Link className="crumb" to={back}>← {course.data?.name ?? "Course"}</Link>
           <h1 className="title">New Assignment</h1>
         </div>
+        <CourseMenu courseId={courseId} />
+        <AccountMenu />
       </header>
       <section className="rack">
         <div className="pad">

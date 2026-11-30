@@ -241,14 +241,14 @@ export function StatusSelect({ status, onChange }: { status: CommentStatus; onCh
 }
 
 /**
- * One Comment with its actions, on the all-comments screen and the Course desk: pin, Addressed
- * and Ignore while open, Back to the list once dealt with, and the status select always.
+ * One Comment with its actions, on the all-comments screen and the Course page: pin, Addressed
+ * and Ignore while open, Back to the list once dealt with (one set of controls, as on the live screen).
  */
 export function CommentCard(props: {
   c: LecturerComment;
   act: (status: CommentStatus) => void;
   showDate?: boolean;
-  /** Grey out with age, as in a live list (the Course desk); off for the history screen. */
+  /** Grey out with age, as in a live list (the Course page); off for the history screen. */
   aged?: boolean;
   /** Arrived over Live events after the list loaded: animate it in. */
   fresh?: boolean;
@@ -294,7 +294,6 @@ export function CommentCard(props: {
             <BackIcon />
           </button>
         )}
-        <StatusSelect status={c.status} onChange={act} />
       </span>
     </div>
   );

@@ -286,7 +286,7 @@ export interface HomeworkModule {
   /** Asks the LLM to propose 3–5 Criteria from the instructions, for the Lecturer to edit. Saves nothing. */
   draftCriteria(input: { title: string; instructions: string }): Promise<string[]>;
   lecturerView(assignmentId: number): LecturerAssignment;
-  /** One row per Assignment of the Course, by due date, for the Course desk. */
+  /** One row per Assignment of the Course, by due date, for the Course page. */
   forCourse(courseId: number): AssignmentRow[];
   /**
    * A Student's one Submission, replaceable until the due date. After it a first Submission is

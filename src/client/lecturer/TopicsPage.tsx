@@ -8,6 +8,7 @@ import { useCourse, useCourseLive, useSessions, useTopics } from "./queries";
 import { groupTopics, TOPIC_GROUPS } from "../../shared/topics";
 import { useConfirm } from "../ui/confirm";
 import { escapeTo } from "../ui/fields";
+import { AccountMenu, CourseMenu } from "./menus";
 
 /** The two Topic groups: Sessions (today, upcoming, Earlier folded), then General and the named Topics the Lecturer adds, renames and archives. */
 export function TopicsPage() {
@@ -54,6 +55,8 @@ export function TopicsPage() {
           <Link className="crumb" to={`/lecturer/courses/${courseId}`}>← {course.data?.name ?? "Course"}</Link>
           <h1 className="title">Topics</h1>
         </div>
+        <CourseMenu courseId={courseId} />
+        <AccountMenu />
       </header>
       <section className="sec" data-s="att">
         <div className="sec-head"><h2><span className="hl">{TOPIC_GROUPS.sessions}</span></h2></div>

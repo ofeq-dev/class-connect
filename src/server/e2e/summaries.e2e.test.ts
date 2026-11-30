@@ -32,7 +32,7 @@ const call = (method: string, path: string, json?: unknown) =>
   });
 
 describe("Session summaries over HTTP", () => {
-  it("uploads a Transcript, generates a draft and notifies the Course desk", async () => {
+  it("uploads a Transcript, generates a draft and notifies the Course page", async () => {
     const courseId = aCourse(t).id;
     const sessionId = aSession(t, courseId).id;
     const base = `/courses/${courseId}/sessions/${sessionId}/summary`;

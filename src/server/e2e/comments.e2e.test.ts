@@ -102,7 +102,7 @@ describe("Comments, from the phone to the console", () => {
   });
 });
 
-describe("Topics, from the Course desk", () => {
+describe("Topics, from the Course page", () => {
   it("adds, renames and archives a named Topic; Students stop seeing it once archived", async () => {
     const created = (await (await send("POST", lecturerPath("/topics"), { name: "Midterm" }, lecturer)).json()) as { id: number };
     await send("PATCH", lecturerPath(`/topics/${created.id}`), { name: "Final exam" }, lecturer);

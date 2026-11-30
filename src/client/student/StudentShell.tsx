@@ -236,11 +236,8 @@ function Welcome() {
       <p className="eyebrow">Class Connect</p>
       <h1>Scan the QR code on the board</h1>
       <p>
-        <b>Student?</b> Scan your Lecturer’s QR code with your phone camera. The first time, you’ll enter your student
+        Scan your Lecturer’s QR code with your phone camera. The first time, you’ll enter your student
         ID; after that, one scan checks you in.
-      </p>
-      <p>
-        <b>Lecturer?</b> <a href="/lecturer">Sign in to Class Connect</a>
       </p>
       <span className="grow" />
       {/* A full page load: the Lecturer app is its own route tree. */}

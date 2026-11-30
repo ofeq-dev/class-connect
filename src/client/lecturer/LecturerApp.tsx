@@ -3,7 +3,7 @@ import { ApiError } from "../api";
 import { ErrorPage, NotFound } from "../ui/Page";
 import { AssignmentPage } from "./AssignmentPage";
 import { CommentsPage } from "./CommentsPage";
-import { CourseDesk } from "./CourseDesk";
+import { CoursePage } from "./CoursePage";
 import { CourseSettingsPage } from "./CourseSettingsPage";
 import { CoursesPage } from "./CoursesPage";
 import { LiveConsole } from "./LiveConsole";
@@ -22,7 +22,7 @@ export function LecturerApp() {
   return (
     <Routes>
       <Route index element={<CoursesPage />} />
-      <Route path="courses/:courseId" element={<CourseDesk />} />
+      <Route path="courses/:courseId" element={<CoursePage />} />
       <Route path="courses/:courseId/roster" element={<RosterPage />} />
       <Route path="courses/:courseId/settings" element={<CourseSettingsPage />} />
       <Route path="courses/:courseId/comments" element={<CommentsPage />} />

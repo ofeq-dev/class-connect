@@ -4,7 +4,7 @@ import { createMiddleware } from "hono/factory";
 import { validator } from "hono/validator";
 import type { ProjectorMode, SessionChanges } from "../course";
 import { NotFoundError } from "../errors";
-import { COMMENT_STATUSES, TIMINGS, type CommentStatus, type Timing } from "../../shared/feedback";
+import { COMMENT_STATUSES, isOpen, TIMINGS, type CommentStatus, type Timing } from "../../shared/feedback";
 import type { CommentFilter, PollInput } from "../feedback";
 import { verifyPassword } from "../lecturer-auth";
 import { streamLiveEvents } from "../live-events";
@@ -164,10 +164,26 @@ export function lecturerRoutes(deps: AppDeps) {
       deleteCookie(c, LECTURER_COOKIE, { path: "/", secure: true });
       return c.json({ ok: true });
     })
-    .get("/me", requireLecturer, (c) => c.json(deps.course.readLecturer(c.var.lecturerId)))
+    // Who is signed in: the name only. The Lecturer ID is for signing in and never shown after it.
+    .get("/me", requireLecturer, (c) => {
+      const { id, name } = deps.course.readLecturer(c.var.lecturerId);
+      return c.json({ id, name });
+    })
 
-    // Courses
-    .get("/courses", requireLecturer, (c) => c.json(deps.course.listCourses(c.var.lecturerId)))
+    // Courses, each with the facts its card shows on the Courses page.
+    .get("/courses", requireLecturer, (c) =>
+      c.json(
+        deps.course.listCourses(c.var.lecturerId).map((course) => {
+          const next = deps.course.nextSession(course.id);
+          return {
+            ...course,
+            nextSession: next && { id: next.id, date: next.date, start: next.start, end: next.end },
+            students: deps.course.listRoster(course.id).length,
+            openComments: deps.feedback.listComments(course.id).filter((x) => isOpen(x.status)).length,
+          };
+        }),
+      ),
+    )
     .post("/courses", requireLecturer, json((b) => ({ name: str(b.name) })), (c) => {
       const created = deps.course.createCourse(c.var.lecturerId, c.req.valid("json").name);
       return c.json(created, 201);
@@ -235,8 +251,15 @@ export function lecturerRoutes(deps: AppDeps) {
     .get("/courses/:courseId/sessions", requireLecturer, (c) => {
       const course = ownCourse(c);
       const headcounts = deps.attendance.headcounts(course.id);
-      const sessions = deps.course.listSessions(course.id).map((s) => ({ ...s, headcount: headcounts[s.id] ?? null }));
-      return c.json({ today: deps.course.today(), sessions });
+      const today = deps.course.today();
+      const sessions = deps.course.listSessions(course.id).map((s) => ({
+        ...s,
+        headcount: headcounts[s.id] ?? null,
+        // Today's Sessions only: whether the Check-in window has been opened, so the Course page
+        // offers Start Session or Return to Session.
+        checkIn: s.date === today ? deps.attendance.forLecturer(s.id).window.state : null,
+      }));
+      return c.json({ today, sessions });
     })
     .post("/courses/:courseId/sessions", requireLecturer, json(sessionTimes), (c) =>
       c.json(deps.course.createSession(ownCourse(c).id, c.req.valid("json")), 201),
