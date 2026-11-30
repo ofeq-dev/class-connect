@@ -249,9 +249,14 @@ export function lecturerRoutes(deps: AppDeps) {
       deps.course.newProjectorLink(course.id);
       return c.json(projectorState(course.id));
     })
-    .post("/courses/:courseId/projector/take-off-screen", requireLecturer, (c) => {
+    .post("/courses/:courseId/projector/clear-screen", requireLecturer, (c) => {
       const course = ownCourse(c);
-      deps.projector.takeOffScreen(course.id);
+      deps.projector.clearScreen(course.id);
+      return c.json(projectorState(course.id));
+    })
+    .post("/courses/:courseId/projector/show-poll/:pollId", requireLecturer, (c) => {
+      const course = ownCourse(c);
+      deps.projector.showPoll(course.id, idParam(c, "pollId"));
       return c.json(projectorState(course.id));
     })
 
@@ -283,6 +288,17 @@ export function lecturerRoutes(deps: AppDeps) {
       })),
       (c) => c.json(deps.course.updateSession(ownSession(c).id, c.req.valid("json"))),
     )
+    // End Session: closes the Check-in window and the open Poll, and clears the projector.
+    .post("/courses/:courseId/sessions/:sessionId/end", requireLecturer, (c) => {
+      const course = ownCourse(c);
+      const { id } = ownSession(c);
+      deps.attendance.closeWindow(id);
+      for (const poll of deps.feedback.sessionPolls(id)) {
+        if (poll.status === "open") deps.feedback.closePoll(course.id, poll.id);
+      }
+      deps.projector.clearScreen(course.id);
+      return c.json({ ok: true });
+    })
     .delete("/courses/:courseId/sessions/:sessionId", requireLecturer, (c) => {
       const { id } = ownSession(c);
       deps.summaries.deleteSummary(id);

@@ -39,7 +39,7 @@ A Student scanning the Session's QR code to say they are here. On the Classroom 
 _Avoid_: Sign-in, registration, attendance mark
 
 **Check-in window**:
-The time when a Session takes Check-ins. The Lecturer opens and closes it, and can open it again; it closes by itself at midnight. While it is open, and only then, the QR code is on the projector. Manual marks work whether it is open or not.
+The time when a Session takes Check-ins. The Lecturer opens and closes it, and can open it again; it closes by itself at midnight, or when the Lecturer ends the Session. Only one is open per Course: opening one closes any other Session's. While it is open, and only then, the QR code is on the projector. Manual marks work whether it is open or not.
 _Avoid_: Attendance period, registration window
 
 **Word link**:

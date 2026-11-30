@@ -28,7 +28,7 @@ async function setUp(page: Page, courseName: string) {
   const { secret } = (await (await page.request.get(`${base}/projector`)).json()) as { secret: string };
   // Start from a closed Check-in window and nothing on the projector.
   await page.request.post(`${base}/sessions/${session.id}/attendance/window/close`);
-  await page.request.post(`${base}/projector/take-off-screen`);
+  await page.request.post(`${base}/projector/clear-screen`);
   return { base, live: `/lecturer/courses/${course.id}/sessions/${session.id}/live`, secret };
 }
 
@@ -73,7 +73,7 @@ test("Prepare, Start Session and a projector that follows what's happening", asy
   await expect(projector.getByRole("heading", { name: "Scan to check in" })).toBeVisible();
   await expect(header).toContainText("Projector connected");
   await expect(header).toContainText("On screen: QR code and count");
-  await expect(page.getByRole("button", { name: "Take off screen" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Clear screen" })).toBeDisabled();
   await axe(page);
   await axe(projector);
 
@@ -97,8 +97,8 @@ test("Prepare, Start Session and a projector that follows what's happening", asy
   await expect(header).toContainText(`On screen: Results: “${question}”`);
   await axe(projector);
 
-  // Take off screen clears the results but not the QR while Check-in is open.
-  await page.getByRole("button", { name: "Take off screen" }).click();
+  // Clear screen clears the results but not the QR while Check-in is open.
+  await page.getByRole("button", { name: "Clear screen" }).click();
   await expect(projector.getByRole("heading", { name: "Scan to check in" })).toBeVisible();
   await expect(header).toContainText("On screen: QR code and count");
 

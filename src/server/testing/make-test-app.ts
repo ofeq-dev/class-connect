@@ -66,7 +66,7 @@ export function makeTestApp(options: TestAppOptions = {}) {
   const summaries = createSummariesModule({ db: database.db, clock, course, llm, jobs, files, events });
   const homework = createHomeworkModule({ db: database.db, clock, course, llm, files, events, jobs });
   const wordLinks = createWordLinksModule({ db: database.db, course });
-  const projector = createProjectorModule({ db: database.db, clock, events, course, attendance, feedback, wordLinks });
+  const projector = createProjectorModule({ db: database.db, clock, events, course, attendance, feedback, wordLinks, timeZone: DEFAULT_TIME_ZONE });
 
   const app = createApp({
     course,

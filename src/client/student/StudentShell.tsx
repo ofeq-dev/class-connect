@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Time, wallClock } from "../Time";
-import { Link, NavLink, Route, Routes, useLocation, useParams } from "react-router";
+import { Link, NavLink, Route, Routes, useLocation, useParams, useSearchParams } from "react-router";
 import { checkInLine } from "../attendance";
 import { ClockIcon, HourglassIcon, NextIcon, QrIcon, StopIcon, TickIcon } from "../ui/icons";
 import { CountBadge } from "../ui/marks";
@@ -11,6 +11,7 @@ import { AssignmentPage } from "./AssignmentPage";
 import { BackLink } from "./BackLink";
 import { CommentTab, MineTab } from "./CommentTabs";
 import { NewPollBanner, PollsTab, unvoted, useNewPollBanner } from "./PollsTab";
+import { QrScanner } from "./QrScanner";
 import {
   longDate,
   useStudentAssignments,
@@ -272,8 +273,41 @@ function SummaryRead() {
   );
 }
 
+/**
+ * The three words under a QR code, however they were typed: "Amber otter lamp", "amber-otter-lamp"
+ * or the whole link. Null when it isn't three words.
+ */
+export function wordLinkFrom(typed: string): string | null {
+  const words = typed
+    .trim()
+    .toLowerCase()
+    .replace(/^(https?:\/\/)?[^/\s]+\//, "") // a pasted link: keep the path
+    .split(/[^a-z]+/)
+    .filter(Boolean);
+  return words.length === 3 ? words.join("-") : null;
+}
+
+/**
+ * The start page for a phone that isn't set up: scan the QR code (with the camera app, or the
+ * scanner here), or type the three words under it.
+ */
 function Welcome() {
   usePageTitle("Welcome");
+  const [search] = useSearchParams();
+  const [scanning, setScanning] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [error, setError] = useState<string | null>(() =>
+    search.get("link") === "unknown" ? "Those words don’t open a Session or a Poll. Check them on the board and try again." : null,
+  );
+
+  function go(e: FormEvent) {
+    e.preventDefault();
+    const words = wordLinkFrom(typed);
+    if (!words) return setError("Type the three words under the QR code, such as amber otter lamp.");
+    // A full page load: the server sends the words on to their Check-in or Poll.
+    window.location.assign(`/${words}`);
+  }
+
   return (
     <main className="flow">
       <p className="eyebrow">Class Connect</p>
@@ -282,6 +316,40 @@ function Welcome() {
         Scan your Lecturer’s QR code with your phone camera. The first time, you’ll enter your student
         ID; after that, one scan checks you in.
       </p>
+      <button type="button" className="btn primary big" onClick={() => setScanning(true)}>
+        <QrIcon /> Scan QR code
+      </button>
+      <QrScanner open={scanning} onClose={() => setScanning(false)} />
+      <form noValidate onSubmit={go} className="word-form">
+        <label className="lbl" htmlFor="word-link">
+          Or type the three words under the QR code
+        </label>
+        <div className="word-row">
+          <input
+            id="word-link"
+            className="word-input"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="amber otter lamp"
+            value={typed}
+            onChange={(e) => {
+              setTyped(e.target.value);
+              setError(null);
+            }}
+            aria-invalid={!!error}
+            aria-describedby={error ? "word-err" : undefined}
+          />
+          <button className="btn big" type="submit">
+            Go
+          </button>
+        </div>
+        {error && (
+          <p className="err" id="word-err" role="alert">
+            {error}
+          </p>
+        )}
+      </form>
       <span className="grow" />
       {/* A full page load: the Lecturer app is its own route tree. */}
       <a className="lecturer-link" href="/lecturer">

@@ -47,6 +47,16 @@
 .flow .grow { flex: 1; }
 .flow .lecturer-link { align-self: flex-start; color: var(--ink); font-size: 15px; font-weight: 700; min-block-size: 44px; display: inline-flex; align-items: center; gap: 6px; }
 .st .lbl { font-size: 14px; font-weight: 700; }
+.flow .word-form { margin-block-start: 10px; }
+.word-row { display: flex; gap: 8px; }
+.word-row .btn.big { inline-size: auto; flex: none; }
+.st .word-input { flex: 1; min-inline-size: 0; font-size: 20px; padding: 10px 14px; border: 2px solid var(--ink); border-radius: 0; background: var(--card); }
+.flow .btn.big svg { inline-size: 22px; block-size: 22px; }
+/* The in-app QR scanner: the camera picture, square, with a frame to aim at. */
+.scan { display: grid; gap: 12px; }
+.scan-view { position: relative; aspect-ratio: 1; background: var(--ink); overflow: hidden; }
+.scan-view video { inline-size: 100%; block-size: 100%; object-fit: cover; display: block; }
+.scan-frame { position: absolute; inset: 15%; border: 4px solid var(--mark); }
 .st .id-input {
   inline-size: 100%;
   font-size: 24px;

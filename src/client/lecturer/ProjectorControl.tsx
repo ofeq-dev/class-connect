@@ -16,7 +16,7 @@ export function onScreen(view: ProjectorView | undefined): string {
 /**
  * The live header's projector part. It only reports: whether a projector is connected (from the
  * server, through the projector's own live connection, so a classroom PC counts), and what is on
- * screen, which follows Check-in and the Polls. Take off screen is the one control; Open window opens
+ * screen, which follows Check-in and the Polls. Clear screen is the one control; Open window opens
  * (or brings forward) the projector window in this browser. `openOnArrival` opens it once the link
  * has loaded, for Start Session (the click on the Course page still counts as the user's gesture).
  */
@@ -35,7 +35,7 @@ export function ProjectorControl({ courseId, openOnArrival }: { courseId: string
 
   const takeOff = useMutation({
     mutationFn: async () =>
-      ok(await api.api.lecturer.courses[":courseId"].projector["take-off-screen"].$post({ param: { courseId } })),
+      ok(await api.api.lecturer.courses[":courseId"].projector["clear-screen"].$post({ param: { courseId } })),
     onSuccess: (data) => client.setQueryData(["projector", "course", Number(courseId)], data),
   });
 
@@ -49,7 +49,7 @@ export function ProjectorControl({ courseId, openOnArrival }: { courseId: string
       </p>
       <div className="projector-actions">
         <button type="button" className="btn inv" disabled={!data?.view.poll || takeOff.isPending} onClick={() => takeOff.mutate()}>
-          Take off screen
+          Clear screen
         </button>
         <button type="button" className="btn inv" disabled={!secret} onClick={openWindow}>
           {windowOpen ? "Show window" : "Open window"}
