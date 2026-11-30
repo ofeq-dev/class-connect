@@ -4,7 +4,7 @@ import { REACTIONS } from "../../shared/reactions";
 import { api, ok } from "../api";
 import { arriveClass, useArrivals } from "../motion";
 import { Time, useAgeStyle } from "../Time";
-import { useToast } from "../toast";
+import { useToast } from "../ui/toast";
 import { useMyComments, useStudentTopics } from "./queries";
 import { usePageTitle } from "../ui/Page";
 import { TopicSelect } from "../ui/TopicSelect";
@@ -52,9 +52,7 @@ export function CommentTab({ myName, today }: { myName: string; today: string })
 
   return (
     <>
-      <h1 className="tab-title">
-        <span className="hl">Comment to the Lecturer</span>
-      </h1>
+      <h1 className="tab-title">Comment to the Lecturer</h1>
       <form className="cm-form" noValidate onSubmit={submit}>
         <label className="field about">
           <span className="lbl">About</span>
@@ -114,16 +112,14 @@ export function MineTab() {
   const isNew = useArrivals(mine.data?.map((c) => c.id));
   return (
     <>
-      <h1 className="tab-title">
-        <span className="hl">My comments</span>
-      </h1>
+      <h1 className="tab-title">My comments</h1>
       <p className="empty">Only you and the Lecturer see these. You can delete one until the Lecturer deals with it.</p>
       {mine.data?.length === 0 && <p className="empty">Nothing sent yet.</p>}
       <ul className="cms">
         {mine.data?.map((c) => (
           <MineItem key={c.id} at={c.createdAt} fresh={isNew(c.id)}>
             <div className="cm-top">
-              <span className={`st-chip st-${c.status}`}>{STATUS[c.status]}</span>
+              <span className={`tag st-${c.status}`}>{STATUS[c.status]}</span>
               <span className="cm-meta">
                 {c.topicName}
                 {c.timing && ` · ${c.timing} the Session`}

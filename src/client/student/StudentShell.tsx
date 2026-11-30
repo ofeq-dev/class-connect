@@ -2,11 +2,13 @@ import { useState } from "react";
 import { Time, wallClock } from "../Time";
 import { Link, NavLink, Route, Routes, useLocation, useParams } from "react-router";
 import { checkInLine } from "../attendance";
+import { ClockIcon, HourglassIcon, NextIcon, QrIcon, StopIcon, TickIcon } from "../ui/icons";
 import { CountBadge } from "../ui/marks";
 import { NotFound, usePageTitle } from "../ui/Page";
 import { useLiveEvents } from "../live";
 import { SummaryView } from "../markdown/SummaryView";
 import { AssignmentPage } from "./AssignmentPage";
+import { BackLink } from "./BackLink";
 import { CommentTab, MineTab } from "./CommentTabs";
 import { NewPollBanner, PollsTab, unvoted, useNewPollBanner } from "./PollsTab";
 import {
@@ -27,7 +29,10 @@ const TABS = [
 
 type Me = Extract<NonNullable<ReturnType<typeof useStudentMe>["data"]>, { claimed: true }>;
 
-/** The Student app at /: four ring-binder tabs, each with its own highlighter. */
+/** The first word of a name, for the plate: "Lena" for "Lena Ortiz". */
+const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
+
+/** The Student app at /: the Course plate on top, the sheet, and four tabs along the bottom. */
 export function StudentShell() {
   const me = useStudentMe();
   const claimed = me.data?.claimed === true;
@@ -53,6 +58,11 @@ export function StudentShell() {
   const tab = TABS.find((t) => t.path === pathname)?.key ?? "today";
   return (
     <div className="binder" data-tab={tab}>
+      {/* The Course on a sign plate above every screen: the same top on every tab, so no heading is clipped. */}
+      <header className="plate st-plate">
+        <b dir="auto">{me.data.course.name}</b>
+        <span dir="auto">{firstName(me.data.me.name)}</span>
+      </header>
       <main className="page-sheet" key={pathname}>
         <Routes>
           <Route index element={<Today me={me.data} />} />
@@ -84,7 +94,6 @@ function Today({ me }: { me: Me }) {
   usePageTitle("Today", me.course.name);
   return (
     <>
-      <p className="bd-course">{me.course.name}</p>
       {session ? (
         <>
           <h1 className="bd-title">Today’s Session</h1>
@@ -92,7 +101,7 @@ function Today({ me }: { me: Me }) {
             {longDate(session.date)}, <Time at={wallClock(session.date, session.start)} /> to{" "}
             <Time at={wallClock(session.date, session.end)} />
           </p>
-          {me.checkIn && <CheckInLine checkIn={me.checkIn} />}
+          {me.checkIn && <CheckInLine checkIn={me.checkIn} name={me.me.name} start={wallClock(session.date, session.start)} />}
         </>
       ) : (
         <>
@@ -100,14 +109,15 @@ function Today({ me }: { me: Me }) {
           <p className="bd-when">{longDate(me.today)}</p>
         </>
       )}
-      <Assignments />
-      <div className="quick">
-        <OpenPolls />
+      <OpenPolls />
+      <section className="st-sec" aria-labelledby="st-comment">
+        <h2 className="st-h2" id="st-comment">Comment</h2>
         <Link className="qa" to="/comment">
           <b>{me.session ? "Comment on today’s Session" : "Comment to the Lecturer"}</b>
           <span>With your name or anonymously</span>
         </Link>
-      </div>
+      </section>
+      <Assignments />
       <Summaries />
       <p className="bd-who">
         This phone is set up for <b>{me.me.name}</b>.
@@ -123,25 +133,58 @@ function OpenPolls() {
   if (!open) return null;
   const waiting = unvoted(polls.data);
   return (
-    <Link className="qa" to="/polls">
-      <b>{open === 1 ? "1 open poll" : `${open} open polls`}</b>
-      <span>{waiting ? "Not voted yet" : "You’ve voted"}</span>
-    </Link>
+    <section className="st-sec" aria-labelledby="st-polls">
+      <h2 className="st-h2" id="st-polls">Polls</h2>
+      <Link className="qa" to="/polls">
+        <b>{open === 1 ? "1 open Poll" : `${open} open Polls`}</b>
+        {waiting ? <span className="tag todo">Not voted yet</span> : <span>You’ve voted</span>}
+      </Link>
+    </section>
   );
 }
 
-const MARK = { ok: "✓", wait: "?", todo: "", bad: "!" } as const;
+/** One icon per Check-in state: never an empty box that reads as a checkbox. */
+const CHECK_IN_ICON = {
+  "not-opened": ClockIcon,
+  open: QrIcon,
+  pending: HourglassIcon,
+  held: HourglassIcon,
+  closed: StopIcon,
+  present: TickIcon,
+} as const;
 
-/** Today's one Check-in spot: checked in, waiting for the Lecturer, not yet, or closed. */
-function CheckInLine({ checkIn }: { checkIn: NonNullable<Me["checkIn"]> }) {
+/** Today's one Check-in spot: a readout once checked in; otherwise an icon, what it means and what to do. */
+function CheckInLine({ checkIn, name, start }: { checkIn: NonNullable<Me["checkIn"]>; name: string; start: Date }) {
   const line = checkInLine(checkIn);
+  if (checkIn.status === "present" && checkIn.at) {
+    return (
+      <div className="st-ci-ok" role="status">
+        <div className="ro okro">
+          <p className="lamp">You’re checked in</p>
+          <p className="tm num">
+            <Time at={checkIn.at} />
+          </p>
+          <dl>
+            <dt>Session</dt>
+            <dd className="num">
+              Today <Time at={start} />
+            </dd>
+            <dt>Name</dt>
+            <dd dir="auto">{name}</dd>
+          </dl>
+        </div>
+        <p className="bd-when">{line.detail}</p>
+      </div>
+    );
+  }
+  const Icon = CHECK_IN_ICON[checkIn.status];
   return (
-    <div className="bd-check" data-tone={line.tone} role="status">
-      <span className="bd-box" aria-hidden="true" key={line.tone}>
-        {MARK[line.tone]}
+    <div className="st-ci" data-tone={line.tone} data-status={checkIn.status} role="status">
+      <span className="st-ci-icon" aria-hidden="true">
+        <Icon />
       </span>
       <div>
-        <b className={line.tone === "ok" ? "hl" : undefined}>{line.title}</b>
+        <b>{line.title}</b>
         <span>{line.detail}</span>
       </div>
     </div>
@@ -152,8 +195,8 @@ function Assignments() {
   const assignments = useStudentAssignments();
   if (!assignments.data?.length) return null;
   return (
-    <section className="hw-list">
-      <h2 className="st-h2">Assignments</h2>
+    <section className="st-sec" aria-labelledby="st-assignments">
+      <h2 className="st-h2" id="st-assignments">Assignments</h2>
       <ul aria-label="Assignments">
         {assignments.data.map((a) => (
           <li key={a.id}>
@@ -163,7 +206,7 @@ function Assignments() {
                 Due <Time at={a.dueAt} format="instant" />
                 {" · "}
                 {a.submitted ? "Handed in" : a.state !== "open" ? "Not handed in" : "To do"}
-                {a.late && <span className="hw-late">Late</span>}
+                {a.late && <span className="tag st-late">Late</span>}
               </span>
             </Link>
           </li>
@@ -178,8 +221,8 @@ function Summaries() {
   const list = useStudentSummaries();
   if (!list.data?.length) return null;
   return (
-    <section className="st-summaries">
-      <h2 className="st-h2">Session summaries</h2>
+    <section className="st-sec" aria-labelledby="st-summaries">
+      <h2 className="st-h2" id="st-summaries">Session summaries</h2>
       <div className="quick">
         {list.data.map((s) => (
           <Link key={s.sessionId} className="qa" to={`/summaries/${s.sessionId}`}>
@@ -201,7 +244,7 @@ function SummaryRead() {
   usePageTitle("Session summary", summary.data && longDate(summary.data.date));
   return (
     <>
-      <Link className="st-back" to="/">← Today</Link>
+      <BackLink />
       {summary.isPending ? null : summary.error ? (
         <>
           <h1 className="bd-title">Summary not available</h1>
@@ -209,7 +252,7 @@ function SummaryRead() {
         </>
       ) : (
         <>
-          <p className="bd-course">Session summary</p>
+          <p className="st-eyebrow">Session summary</p>
           <h1 className="bd-title">{longDate(summary.data.date)}</h1>
           {summary.data.languages.length > 0 && (
             <label className="field">
@@ -241,7 +284,9 @@ function Welcome() {
       </p>
       <span className="grow" />
       {/* A full page load: the Lecturer app is its own route tree. */}
-      <a className="lecturer-link" href="/lecturer">Lecturer sign-in →</a>
+      <a className="lecturer-link" href="/lecturer">
+        Lecturer sign-in <NextIcon />
+      </a>
     </main>
   );
 }

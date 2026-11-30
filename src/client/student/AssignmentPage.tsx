@@ -2,7 +2,8 @@ import { LEVEL_LABEL } from "../../shared/homework";
 import { Time } from "../Time";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router";
+import { useParams } from "react-router";
+import { BackLink } from "./BackLink";
 import { api, ok } from "../api";
 import { useStudentAssignment, type StudentAssignmentView } from "./queries";
 import { useConfirm } from "../ui/confirm";
@@ -27,23 +28,18 @@ export function AssignmentPage() {
 
   return (
     <>
-      <Link className="st-back" to="/">← Today</Link>
+      <BackLink />
       {assignment.error && <h1 className="tab-title">Assignment not available</h1>}
       {assignment.error && <p className="err">{assignment.error.message}</p>}
       {a && (
         <>
-          <h1 className="tab-title"><span className="hl">{a.title}</span></h1>
+          <h1 className="tab-title" dir="auto">{a.title}</h1>
           <p className="bd-when">
             Due <Time at={a.dueAt} format="instant" />
             {a.state !== "open" && " · past the due date"}
           </p>
           <p className="hw-instructions" dir="auto">{a.instructions}</p>
-          <div>
-            <p className="lbl">Your work is read against</p>
-            <ul className="hw-criteria">
-              {a.criteria.map((c) => <li key={c.id} dir="auto">{c.label}</li>)}
-            </ul>
-          </div>
+          <CriteriaSection criteria={a.criteria} levels={a.review?.levels ?? null} />
 
           {a.submission && <HandedIn assignmentId={assignmentId} submission={a.submission} />}
           {a.canReplace ? (
@@ -51,11 +47,7 @@ export function AssignmentPage() {
           ) : (
             <p className="empty">The due date has passed, so your Submission can’t be replaced.</p>
           )}
-          {a.review ? (
-            <ReviewSection levels={a.review.levels} />
-          ) : (
-            a.submission && <p className="empty">Your Review will appear here when your Lecturer shares it.</p>
-          )}
+          {!a.review && a.submission && <p className="empty">Your Review will appear here when your Lecturer shares it.</p>}
           {a.classSummary && <ClassSummarySection summary={a.classSummary} />}
           {a.classSummaryHidden && (
             <p className="empty">The class summary is hidden: fewer than 5 Submissions went into it.</p>
@@ -75,7 +67,7 @@ function HandedIn({ assignmentId, submission }: { assignmentId: string; submissi
     <div className="hw-handed">
       <p role="status">
         <b>Handed in <Time at={submission.submittedAt} format="instant" /></b>
-        {submission.late && <span className="hw-late">Late</span>}
+        {submission.late && <span className="tag st-late">Late</span>}
       </p>
       {submission.fileName ? (
         <a href={`/api/student/assignments/${assignmentId}/submission/file`} target="_blank" rel="noreferrer">
@@ -140,11 +132,11 @@ function SubmissionForm({ assignmentId, replacing, late }: { assignmentId: strin
 
   return (
     <form className="hw-form" noValidate onSubmit={submit}>
-      <p className="lbl">{replacing ? "Replace your Submission" : "Hand in"}</p>
+      <h2 className="st-h2">{replacing ? "Replace your Submission" : "Hand in"}</h2>
       {late && <p className="err">The due date has passed: this Submission will be marked Late.</p>}
       <div className="hw-modes" role="radiogroup" aria-label="Hand in as">
-        <label><input type="radio" checked={mode === "text"} onChange={() => setMode("text")} /> Paste text</label>
-        <label><input type="radio" checked={mode === "pdf"} onChange={() => setMode("pdf")} /> Upload a PDF</label>
+        <label><input type="radio" name="hw-mode" checked={mode === "text"} onChange={() => setMode("text")} /> Paste text</label>
+        <label><input type="radio" name="hw-mode" checked={mode === "pdf"} onChange={() => setMode("pdf")} /> Upload a PDF</label>
       </div>
       {mode === "text" ? (
         <textarea
@@ -171,20 +163,32 @@ function SubmissionForm({ assignmentId, replacing, late }: { assignmentId: strin
 }
 
 
-/** The Student's own shared Review: a level, evidence and feedback per Criterion. */
-function ReviewSection({ levels }: { levels: NonNullable<StudentAssignmentView["review"]>["levels"] }) {
+type Levels = NonNullable<StudentAssignmentView["review"]>["levels"];
+
+/**
+ * The Criteria as a numbered list. Once the Reviews are shared it becomes "Your Review": each
+ * Criterion's level sits in its place, with the evidence and feedback under it.
+ */
+function CriteriaSection({ criteria, levels }: { criteria: StudentAssignmentView["criteria"]; levels: Levels | null }) {
+  const byId = new Map((levels ?? []).map((l) => [l.criterionId, l]));
   return (
-    <section className="hw-review" aria-label="Your Review">
-      <p className="lbl">Your Review</p>
-      <ul>
-        {levels.map((l) => (
-          <li key={l.criterionId}>
-            <b dir="auto">{l.label}</b> <span className={`hw-level hw-${l.level}`}>{LEVEL_LABEL[l.level]}</span>
-            {l.evidence && <q dir="auto">{l.evidence}</q>}
-            <p dir="auto">{l.feedback}</p>
-          </li>
-        ))}
-      </ul>
+    <section className="hw-crit-sec" aria-labelledby="hw-crit-h">
+      <h2 className="st-h2" id="hw-crit-h">{levels ? "Your Review" : "Your work is read against"}</h2>
+      <ol className="hw-criteria">
+        {criteria.map((c) => {
+          const l = byId.get(c.id);
+          return (
+            <li key={c.id}>
+              <span className="hw-crit">
+                <b dir="auto">{c.label}</b>
+                {l && <span className={`tag hw-level hw-${l.level}`}>{LEVEL_LABEL[l.level]}</span>}
+              </span>
+              {l?.evidence && <q dir="auto">{l.evidence}</q>}
+              {l?.feedback && <p dir="auto">{l.feedback}</p>}
+            </li>
+          );
+        })}
+      </ol>
     </section>
   );
 }
@@ -193,7 +197,7 @@ function ReviewSection({ levels }: { levels: NonNullable<StudentAssignmentView["
 function ClassSummarySection({ summary }: { summary: NonNullable<StudentAssignmentView["classSummary"]> }) {
   return (
     <section className="hw-review" aria-label="Class summary">
-      <p className="lbl">Class summary</p>
+      <h2 className="st-h2">Class summary</h2>
       <ul>
         {summary.counts.map((c) => (
           <li key={c.criterionId}>
@@ -206,7 +210,7 @@ function ClassSummarySection({ summary }: { summary: NonNullable<StudentAssignme
       </ul>
       {summary.commonMistakes.length > 0 && (
         <>
-          <p className="lbl">Common mistakes</p>
+          <h3 className="st-h3">Common mistakes</h3>
           <ul className="hw-mistakes">
             {summary.commonMistakes.map((m) => <li key={m} dir="auto">{m}</li>)}
           </ul>
@@ -228,7 +232,7 @@ function HelpSection({
 }: {
   assignmentId: string;
   help: StudentAssignmentView["help"];
-  levels: NonNullable<StudentAssignmentView["review"]>["levels"];
+  levels: Levels;
   matchDeadline: string | null;
 }) {
   const levelOf = new Map(levels.map((l) => [l.criterionId, l.level]));
@@ -242,7 +246,7 @@ function HelpSection({
   });
   return (
     <section className="hw-review" aria-label="Help">
-      <p className="lbl">Help</p>
+      <h2 className="st-h2">Help</h2>
       {matchDeadline && help.some((h) => ["can-ask", "can-offer", "asked", "offered"].includes(h.state.kind)) && (
         <p className="bd-when">You’ll be matched by <Time at={matchDeadline} format="weekday" />. Nobody sees anyone’s level.</p>
       )}
