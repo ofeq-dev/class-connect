@@ -33,8 +33,8 @@ type Session = NonNullable<ReturnType<typeof useSessions>["data"]>["sessions"][n
 type SessionTimes = { date: string; start: string; end: string };
 
 /**
- * The Course page: Sessions then Session summaries on the left, Comments then Assignments on the
- * right, under the Course's name and its Roster line.
+ * The Course page: Sessions (each with its Session summary once it has started) on the left,
+ * Comments then Assignments on the right, under the Course's name and its Roster line.
  */
 export function CoursePage() {
   const { courseId = "" } = useParams();
@@ -68,7 +68,6 @@ export function CoursePage() {
         <div className="split course">
           <div className="col-stack">
             <SessionsSection courseId={courseId} students={students} />
-            <SummariesSection courseId={courseId} />
           </div>
           <div className="col-stack">
             <CommentsSection courseId={courseId} />
@@ -80,11 +79,18 @@ export function CoursePage() {
   );
 }
 
+type SummaryRow = ReturnType<typeof summaryRows<Session, NonNullable<ReturnType<typeof useSummaries>["data"]>[number]>>[number];
+
 function SessionsSection({ courseId, students }: { courseId: string; students: number }) {
   const sessions = useSessions(courseId);
+  const summaries = useSummaries(courseId);
+  const now = useNow();
   const [adding, setAdding] = useState(false);
   const data = sessions.data;
   const { todays, upcoming, past } = sessionGroups(data?.sessions ?? [], data?.today ?? "");
+  // Each started Session's summary, shown on its own row.
+  const summaryOf = new Map(summaryRows(summaries.data ?? [], data?.sessions ?? [], now).map((r) => [r.sessionId, r]));
+  const toReview = past.filter((s) => summaryOf.get(s.id)?.needsYou).length;
 
   return (
     <section aria-labelledby="sessions-h" aria-busy={sessions.isPending || undefined}>
@@ -100,7 +106,9 @@ function SessionsSection({ courseId, students }: { courseId: string; students: n
       />
       {sessions.error && <p className="pad error" role="alert">{sessions.error.message}</p>}
 
-      {todays.map((s) => <TodaySession key={s.id} courseId={courseId} session={s} students={students} />)}
+      {todays.map((s) => (
+        <TodaySession key={s.id} courseId={courseId} session={s} students={students} summary={summaryOf.get(s.id)} />
+      ))}
 
       {data && data.sessions.length === 0 && (
         <p className="pad empty">No Sessions yet. Add one for each time the Course meets.</p>
@@ -117,16 +125,24 @@ function SessionsSection({ courseId, students }: { courseId: string; students: n
       )}
 
       {past.length > 0 && (
-        <details className="past">
+        // Open while a summary waits on the Lecturer, so it isn't hidden.
+        <details className="past" open={toReview > 0 || undefined}>
           <summary>
             <DownIcon />
-            Past Sessions <span className="num">{past.length}, last {sessionName(past[0]!)}</span>
+            Past Sessions{" "}
+            <span className="num">
+              {past.length}, last {sessionName(past[0]!)}
+            </span>
+            {toReview > 0 && <span className="tag todo">{plural(toReview, "summary", "summaries")} to review</span>}
           </summary>
           <ul className="dep" aria-label="Past Sessions">
-            {past.map((s) => <SessionRow key={s.id} courseId={courseId} session={s} students={students} />)}
+            {past.map((s) => (
+              <SessionRow key={s.id} courseId={courseId} session={s} students={students} summary={summaryOf.get(s.id)} />
+            ))}
           </ul>
         </details>
       )}
+      {summaries.error && <p className="pad error" role="alert">{summaries.error.message}</p>}
     </section>
   );
 }
@@ -135,7 +151,7 @@ function SessionsSection({ courseId, students }: { courseId: string; students: n
  * Today's Session, the main card: Start Session (Return to Session once the Check-in window has
  * been opened) and a quieter Prepare, both to the live screen, which does the rest.
  */
-function TodaySession({ courseId, session, students }: { courseId: string; session: Session; students: number }) {
+function TodaySession({ courseId, session, students, summary }: { courseId: string; session: Session; students: number; summary?: SummaryRow }) {
   const live = `/lecturer/courses/${courseId}/sessions/${session.id}/live`;
   const count = checkedIn(session.headcount, students);
   const started = session.checkIn === "open" || session.checkIn === "closed";
@@ -151,6 +167,7 @@ function TodaySession({ courseId, session, students }: { courseId: string; sessi
         </p>
         <h3 className="num">{sessionName(session)}</h3>
         <span>{started ? count : "Check-in opens when you start."}</span>
+        {summary && <SummaryLink courseId={courseId} row={summary} />}
         <SessionTools courseId={courseId} session={session} />
       </div>
       <div className="go">
@@ -161,7 +178,7 @@ function TodaySession({ courseId, session, students }: { courseId: string; sessi
   );
 }
 
-function SessionRow({ courseId, session, students }: { courseId: string; session: Session; students: number }) {
+function SessionRow({ courseId, session, students, summary }: { courseId: string; session: Session; students: number; summary?: SummaryRow }) {
   const [day] = sessionName(session).split(/ (?=\d\d:)/);
   const count = checkedIn(session.headcount, students);
   return (
@@ -169,8 +186,31 @@ function SessionRow({ courseId, session, students }: { courseId: string; session
       <span className="d">{day}</span>
       <span className="tm num">{session.start}</span>
       <span className="e num dots"><Facts items={[`until ${session.end}`, ...(count ? [count] : [])]} /></span>
+      <span className="sm-cell">{summary && <SummaryLink courseId={courseId} row={summary} />}</span>
       <SessionTools courseId={courseId} session={session} />
     </li>
+  );
+}
+
+/** Words for a summary's state beside its Session; the ones waiting on the Lecturer get the yellow swipe. */
+const SUMMARY_ROW_LABEL = { ...SUMMARY_STATE_LABEL, draft: "Review summary", failed: "Summary failed" } as const;
+
+/** A started Session's summary: its state, linking to the Session summary page. */
+function SummaryLink({ courseId, row }: { courseId: string; row: SummaryRow }) {
+  const to = `/lecturer/courses/${courseId}/sessions/${row.sessionId}/summary`;
+  const text = row.state === "published" ? "Summary shared" : row.needsYou ? SUMMARY_ROW_LABEL[row.state] : `Summary: ${SUMMARY_ROW_LABEL[row.state]}`;
+  // The visible words first, so a voice user can say them; then which Session.
+  const label = `${text}, ${sessionName(row.session)}`;
+  return (
+    <Link className="sum-link" to={to} aria-label={label}>
+      {row.state === "published" ? (
+        <span className="stamp done"><TickIcon />{text}</span>
+      ) : row.needsYou ? (
+        <span className="tag todo">{text}</span>
+      ) : (
+        text
+      )}
+    </Link>
   );
 }
 
@@ -318,71 +358,6 @@ function SessionForm(props: { courseId: string; sessionId?: number; initial: Ses
         </button>
       </Actions>
     </form>
-  );
-}
-
-/** Words for a summary's state on the Course page; the ones waiting on the Lecturer get the yellow swipe. */
-const SUMMARY_ROW_LABEL = { ...SUMMARY_STATE_LABEL, draft: "Review before sharing", published: "Shared" } as const;
-
-/** Session summaries of the Sessions that have started, newest first. */
-function SummariesSection({ courseId }: { courseId: string }) {
-  const sessions = useSessions(courseId);
-  const summaries = useSummaries(courseId);
-  const now = useNow();
-  const client = useQueryClient();
-  const retry = useMutation({
-    mutationFn: async (sessionId: number) =>
-      ok(
-        await api.api.lecturer.courses[":courseId"].sessions[":sessionId"].summary.retry.$post({
-          param: { courseId, sessionId: String(sessionId) },
-        }),
-      ),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["summaries"] }),
-  });
-  const rows = summaryRows(summaries.data ?? [], sessions.data?.sessions ?? [], now);
-
-  return (
-    <section aria-labelledby="summaries-h" aria-busy={summaries.isPending || undefined}>
-      <div className="plate">
-        <h2 id="summaries-h">Session summaries</h2>
-      </div>
-      <div className="pad">
-        {summaries.data && rows.length === 0 && (
-          <p className="empty">Once a Session has started, upload its Transcript here to summarise it.</p>
-        )}
-        <ul className="rowlist" aria-labelledby="summaries-h">
-          {rows.map((row) => (
-            <li key={row.sessionId} className={row.needsYou ? "needs-you" : undefined}>
-              <span>
-                <Link to={`/lecturer/courses/${courseId}/sessions/${row.sessionId}/summary`}>
-                  <b className="num">{sessionName(row.session)}</b>
-                </Link>
-                {row.state === "failed" && row.error && (
-                  <>
-                    <br />
-                    <span className="meta">{row.error}</span>
-                  </>
-                )}
-              </span>
-              <span className="row">
-                {row.state === "published" ? (
-                  <span className="stamp done"><TickIcon />Shared</span>
-                ) : (
-                  <span className={row.needsYou ? "tag todo" : "meta"}>{SUMMARY_ROW_LABEL[row.state]}</span>
-                )}
-                {row.state === "failed" && (
-                  <button className="btn sm" disabled={retry.isPending} onClick={() => retry.mutate(row.sessionId)}>
-                    Retry
-                  </button>
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-        {summaries.error && <p className="error" role="alert">{summaries.error.message}</p>}
-        {retry.error && <p className="error" role="alert">{retry.error.message}</p>}
-      </div>
-    </section>
   );
 }
 
