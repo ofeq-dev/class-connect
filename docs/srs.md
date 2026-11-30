@@ -152,27 +152,28 @@ There is exactly one Lecturer account. It can run several Courses.
 
 | ID | Requirement |
 |---|---|
-| FR-HW-3 | The Lecturer must be able to start a review run. Each Submission gets one structured LLM call producing, per Criterion, a level (Not yet / Partly / Secure), a short evidence quote and feedback. There is no overall mark. |
+| FR-HW-3 | The Lecturer must be able to start a review run. Each Submission gets one structured LLM call producing, per Criterion, a level (Not yet / Partly / Got it), a short evidence quote and feedback. There is no overall mark. |
 | FR-HW-4 | The Lecturer must see the run's progress and a Retry on each Submission whose review failed after 3 attempts. Other Submissions are unaffected. |
 | FR-HW-5 | Once every Submission's review has settled, the app must compute similarity (fingerprints plus one batched embedding call) and one class summary (counts per Criterion and common mistakes), over the Reviews that succeeded. A successful Retry re-runs both. |
-| FR-HW-6 | The Lecturer must see Submission pairs above a similarity threshold, each with a score, both signals and the overlapping passages side by side. A pair never changes a level or blocks Release. Students never see similarity. |
-| FR-HW-7 | The Lecturer must be able to edit any draft Review. |
+| FR-HW-6 | The Lecturer must see Submission pairs above a similarity threshold, each with a score, both signals and the overlapping passages side by side. A pair never changes a level or blocks Share reviews. Students never see similarity. |
+| FR-HW-7 | The Lecturer must be able to edit any draft Review. A Review is Checked once the Lecturer saves it or clicks Looks right; the Assignment shows "x of y checked". |
+| FR-HW-7a | Once the first review run starts, the Criteria and their wording are read-only. Before Share reviews, Edit Criteria discards every Review (after a confirm) so the Criteria can change and be reviewed again; after it they are locked for good. |
 
-**Release**
+**Share reviews**
 
 | ID | Requirement |
 |---|---|
-| FR-HW-8 | Release must publish every Review and the class summary of an Assignment at once, and open Help requests and offers. It is refused while any on-time Submission has no Review. |
-| FR-HW-9 | A Student must see, after Release, only their own Review and the class summary. Class aggregates are hidden below 5 Submissions and never contain names, rankings or classmates' text. |
-| FR-HW-10 | A Late Submission arriving after Release must get its own Review, join similarity, and be released on its own; the released class summary stays unchanged. |
+| FR-HW-8 | Share reviews must publish every Review and the class summary of an Assignment at once, and open Help requests and offers. It is refused while any on-time Submission has no Review. With unchecked automatic drafts it asks first ("5 Reviews are unchecked automatic drafts. Share anyway?"). An Assignment reads Open, Past due, Ready to share, then Reviews shared. |
+| FR-HW-9 | A Student must see, after Share reviews, only their own Review, and can always open their own Submission, and the class summary. Class aggregates are hidden below 5 Submissions and never contain names, rankings or classmates' text. |
+| FR-HW-10 | A Late Submission arriving after Share reviews must get its own Review, join similarity, and be shared on its own; the shared class summary stays unchanged. |
 
 **Help matching**
 
 | ID | Requirement |
 |---|---|
-| FR-HW-11 | After Release, a Student at Not yet or Partly on a Criterion must be able to make a Help request for it, and a Student at Secure on it must be able to offer to be a Helper. Neither knows who is on the other side. |
-| FR-HW-12 | The app (no LLM) must make Help matches in one pass at the match deadline (set at Release, default 2 days later), or earlier when the Lecturer presses Match now. Not yet requests go before Partly, ties to whoever asked first; each goes to the Helper with the fewest matches so far, at most 2 per Helper per Criterion. |
-| FR-HW-13 | Matched Students must see each other's names ("You and X are paired for Q2"); nobody ever sees anyone's level. An unmatched request reads "No Helper this time — ask your Lecturer"; an unmatched offer is thanked. |
+| FR-HW-11 | After Share reviews, a Student at Not yet or Partly on a Criterion must be able to make a Help request for it, and a Student at Got it on it must be able to offer to be a Helper. Neither knows who is on the other side. |
+| FR-HW-12 | The app (no LLM) must make Help matches in one pass at the match deadline (set at Share reviews, default 2 days later), or earlier when the Lecturer presses Match now. Not yet requests go before Partly, ties to whoever asked first; each goes to the Helper with the fewest matches so far, at most 2 per Helper per Criterion. |
+| FR-HW-13 | Matched Students must see each other's names ("You and X are matched for Main flow"); nobody ever sees anyone's level. An unmatched request reads "No Helper this time. Ask your Lecturer."; an unmatched offer is thanked. |
 | FR-HW-14 | After the pass, no more Help requests or offers are taken. The Lecturer sees all requests, offers and matches. |
 
 ### 3.6 Lecturer screens — [#17](https://github.com/ofeq-dev/class-connect/issues/17)

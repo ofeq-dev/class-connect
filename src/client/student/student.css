@@ -128,9 +128,11 @@
 .hw-criteria { gap: 4px; list-style: decimal; padding-inline-start: 1.4em; }
 .hw-instructions { white-space: pre-wrap; }
 .hw-late { display: inline-block; margin-inline-start: 8px; padding-inline: 6px; border: 2px solid var(--stop); color: var(--stop); font-size: 13px; font-weight: 700; }
-.hw-handed { display: flex; flex-wrap: wrap; gap: 4px 0; align-items: baseline; padding-block: 10px; }
+.hw-handed { display: flex; flex-direction: column; gap: 6px; padding-block: 10px; }
 .hw-handed b { font-family: var(--display); font-size: 18px; }
-.hw-handed > span:last-child { flex-basis: 100%; color: var(--muted); font-size: 14px; }
+.hw-handed a { font-weight: 700; min-block-size: 44px; display: inline-flex; align-items: center; overflow-wrap: anywhere; }
+.hw-mine summary { min-block-size: 44px; display: flex; align-items: center; font-weight: 700; cursor: pointer; }
+.hw-mine p { white-space: pre-wrap; border: 2px solid var(--ink); background: var(--card); padding: 10px 12px; overflow-wrap: anywhere; }
 .hw-form { display: flex; flex-direction: column; gap: 10px; }
 .hw-modes { display: flex; gap: 16px; flex-wrap: wrap; }
 .hw-modes label { display: inline-flex; align-items: center; gap: 8px; min-block-size: 44px; }

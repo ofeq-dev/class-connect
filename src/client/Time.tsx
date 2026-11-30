@@ -1,5 +1,5 @@
 import { useSyncExternalStore, type CSSProperties } from "react";
-import { ageFade, clockTime, dayClock, dayLabel, instantLabel, relativeTime, shortDateTime } from "./time";
+import { ageFade, clockTime, dayClock, dayLabel, instantLabel, relativeTime, shortDateTime, weekdayLabel } from "./time";
 
 const TICK = 30_000;
 let now = new Date();
@@ -27,12 +27,12 @@ function subscribe(listener: () => void) {
 /** The current time, shared by every caller and ticking every 30 seconds. */
 export const useNow = () => useSyncExternalStore(subscribe, () => now);
 
-const FORMATS = { clock: clockTime, instant: instantLabel, short: shortDateTime, day: dayLabel, dayClock } as const;
+const FORMATS = { clock: clockTime, instant: instantLabel, short: shortDateTime, day: dayLabel, weekday: weekdayLabel, dayClock } as const;
 
 /**
  * A time on the 24-hour clock; hovering it shows how long ago (or how soon) it is.
  * `clock` is "21:05", `instant` "Fri 27 Nov, 23:59", `short` "27/11/2026, 23:59", `day` "27 Nov",
- * `dayClock` "Fri 23:59".
+ * `weekday` "Tue 1 Dec", `dayClock` "Fri 23:59".
  */
 export function Time(props: { at: string | Date; format?: keyof typeof FORMATS; className?: string }) {
   const current = useNow();

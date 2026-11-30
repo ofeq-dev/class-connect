@@ -12,7 +12,7 @@ export const assignment = sqliteTable(
     instructions: text("instructions").notNull(),
     dueAt: integer("due_at", { mode: "timestamp_ms" }).notNull(),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-    /** Set once by Release: every Review and the class summary go out, and Help opens. */
+    /** Set once by Share reviews: every Review and the class summary go out, and Help opens. */
     releasedAt: integer("released_at", { mode: "timestamp_ms" }),
     /** When help.match runs unless the Lecturer matches first. */
     matchDeadline: integer("match_deadline", { mode: "timestamp_ms" }),
@@ -99,6 +99,9 @@ export const review = sqliteTable("review", {
   author: text("author").notNull(),
   createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   editedAt: integer("edited_at", { mode: "timestamp_ms" }),
+  /** Set when the Lecturer saves the Review or clicks Looks right; null while it's an automatic draft. */
+  checkedAt: integer("checked_at", { mode: "timestamp_ms" }),
+  /** When the Student could first see it: at Share reviews, or on its own for a Late one after. */
   releasedAt: integer("released_at", { mode: "timestamp_ms" }),
 });
 
@@ -112,7 +115,7 @@ export const reviewLevel = sqliteTable(
     criterionId: integer("criterion_id")
       .notNull()
       .references(() => criterion.id, { onDelete: "cascade" }),
-    /** not-yet | partly | secure */
+    /** not-yet | partly | secure (secure is Got it) */
     level: text("level").notNull(),
     evidence: text("evidence").notNull(),
     feedback: text("feedback").notNull(),
@@ -157,7 +160,7 @@ export const similarityPair = sqliteTable(
   (t) => [index("similarity_pair_assignment").on(t.assignmentId)],
 );
 
-/** A Student at Not yet or Partly on a Criterion asking for help, after Release. */
+/** A Student at Not yet or Partly on a Criterion asking for help, after Share reviews. */
 export const helpRequest = sqliteTable(
   "help_request",
   {
@@ -173,7 +176,7 @@ export const helpRequest = sqliteTable(
   (t) => [uniqueIndex("help_request_criterion_student").on(t.criterionId, t.rosterEntryId)],
 );
 
-/** A Student at Secure on a Criterion offering to be a Helper, after Release. */
+/** A Student at Got it on a Criterion offering to be a Helper, after Share reviews. */
 export const helpOffer = sqliteTable(
   "help_offer",
   {

@@ -7,13 +7,13 @@
         "criteria": [
           {
             "criterion": 1,
-            "level": "Secure",
+            "level": "Got it",
             "evidence": "Rider (primary)",
             "feedback": "Clear actors: roles outside the system, with primary and supporting ones told apart."
           },
           {
             "criterion": 2,
-            "level": "Secure",
+            "level": "Got it",
             "evidence": "Use case 1: Rent a bike. Primary actor: Rider.",
             "feedback": "Every use case is named after its primary actor's goal, at the right level."
           },
@@ -25,7 +25,7 @@
           },
           {
             "criterion": 4,
-            "level": "Secure",
+            "level": "Got it",
             "evidence": "1a. The card is not registered: the system offers to register and the use case ends.",
             "feedback": "Alternative flows are numbered after their step and say how the flow continues. Well done."
           }
@@ -44,7 +44,7 @@
           },
           {
             "criterion": 2,
-            "level": "Secure",
+            "level": "Got it",
             "evidence": "Use case: Rent a bike (Student)",
             "feedback": "Every use case is named after its primary actor's goal, at the right level."
           },
@@ -56,7 +56,7 @@
           },
           {
             "criterion": 4,
-            "level": "Secure",
+            "level": "Got it",
             "evidence": "2a. Student already has a bike out, so the system refuses and shows the open rental.",
             "feedback": "Alternative flows are numbered after their step and say how the flow continues. Well done."
           }
@@ -75,7 +75,7 @@
           },
           {
             "criterion": 2,
-            "level": "Secure",
+            "level": "Got it",
             "evidence": "Use case: Rent a bike (Student)",
             "feedback": "Every use case is named after its primary actor's goal, at the right level."
           },
@@ -137,13 +137,13 @@
           },
           {
             "criterion": 2,
-            "level": "Secure",
+            "level": "Got it",
             "evidence": "Rebalance stations - primary actor Station Operator.",
             "feedback": "Every use case is named after its primary actor's goal, at the right level."
           },
           {
             "criterion": 3,
-            "level": "Secure",
+            "level": "Got it",
             "evidence": "1. The Rider selects a station in the app.",
             "feedback": "Short, numbered main flows at one level, with no user interface details."
           },
@@ -162,25 +162,25 @@
         "criteria": [
           {
             "criterion": 1,
-            "level": "Secure",
+            "level": "Got it",
             "evidence": "The docks and the app are inside the system, so they are not actors.",
             "feedback": "Clear actors: roles outside the system, with primary and supporting ones told apart."
           },
           {
             "criterion": 2,
-            "level": "Secure",
+            "level": "Got it",
             "evidence": "UC1 Borrow a bike (Rider)",
             "feedback": "Every use case is named after its primary actor's goal, at the right level."
           },
           {
             "criterion": 3,
-            "level": "Secure",
+            "level": "Got it",
             "evidence": "1. Rider holds their card to a dock.",
             "feedback": "Short, numbered main flows at one level, with no user interface details."
           },
           {
             "criterion": 4,
-            "level": "Secure",
+            "level": "Got it",
             "evidence": "2b Card unreadable: Rider enters their ID number instead, continue at 2.",
             "feedback": "Alternative flows are numbered after their step and say how the flow continues. Well done."
           }
@@ -224,7 +224,7 @@
         "criteria": [
           {
             "criterion": 1,
-            "level": "Secure",
+            "level": "Got it",
             "evidence": "Actors: Rider (primary), Campus Security (receives alerts), Payment Provider (external system).",
             "feedback": "Clear actors: roles outside the system, with primary and supporting ones told apart."
           },
@@ -236,7 +236,7 @@
           },
           {
             "criterion": 3,
-            "level": "Secure",
+            "level": "Got it",
             "evidence": "1. Rider scans the bike's code.",
             "feedback": "Short, numbered main flows at one level, with no user interface details."
           },

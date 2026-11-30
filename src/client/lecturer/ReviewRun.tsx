@@ -1,24 +1,38 @@
-import { LEVEL_LABEL, LEVELS } from "../../shared/homework";
-import { Time } from "../Time";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
+import { LEVEL_LABEL, LEVELS } from "../../shared/homework";
 import { api, ok } from "../api";
+import { Time } from "../Time";
+import { Actions } from "../ui/Dialog";
+import { escapeTo, Field, useFormErrors } from "../ui/fields";
+import { Meter, Plate } from "../ui/marks";
 import { type useAssignment } from "./queries";
-import { Field, useFormErrors } from "../ui/fields";
+import { CheckedCount } from "./SharePanel";
 
 type AssignmentData = NonNullable<ReturnType<typeof useAssignment>["data"]>;
 type SubmissionData = AssignmentData["submissions"][number];
-type LevelData = SubmissionData["review"]["levels"][number];
+type ReviewData = SubmissionData["review"];
+type LevelData = ReviewData["levels"][number];
 type Level = LevelData["level"];
 
-const STATUS_LABEL: Record<SubmissionData["review"]["status"], string> = {
-  "not-started": "Not reviewed",
-  queued: "Waiting",
-  running: "Reviewing…",
-  failed: "Failed",
-  drafted: "Draft",
-};
 const percent = (x: number) => `${Math.round(x * 100)}%`;
+
+/** A row's Review state: Draft, Checked or Shared once there is a Review; its job's state before. */
+function reviewState(r: ReviewData): { label: string; chip: string } {
+  switch (r.status) {
+    case "drafted":
+      if (r.releasedAt) return { label: "Shared", chip: "" };
+      return r.checkedAt ? { label: "Checked", chip: "c-ok" } : { label: "Draft", chip: "c-warn" };
+    case "queued":
+      return { label: "Queued", chip: "c-mute" };
+    case "running":
+      return { label: "Drafting…", chip: "c-mute" };
+    case "failed":
+      return { label: "Failed", chip: "c-bad" };
+    case "not-started":
+      return { label: "Not reviewed", chip: "c-mute" };
+  }
+}
 
 function useRoutes(courseId: string, assignmentId: number) {
   const client = useQueryClient();
@@ -33,11 +47,9 @@ function useRoutes(courseId: string, assignmentId: number) {
 }
 
 /**
- * The Assignment screen after the due date (minimal): Start review run with its `n of m`
- * progress, the Submissions with their Review status, Retry on a failed draft (and on a failed
- * comparison or class summary), a Review editor
- * per Submission ("Write by hand" for a failed one), the Similar pairs panel and the class
- * summary preview.
+ * The Submissions, wide in the main column: the review run with its progress, "x of y checked",
+ * one row per Submission (Draft, Checked or Shared) and the Review editor in a full-width row
+ * under it, then the Similar Submissions and the class summary.
  */
 export function ReviewRun({ courseId, data }: { courseId: string; data: AssignmentData }) {
   const { routes, param, settle } = useRoutes(courseId, data.id);
@@ -60,7 +72,7 @@ export function ReviewRun({ courseId, data }: { courseId: string; data: Assignme
     mutationFn: async () => ok(await routes["review-run"].retry.$post({ param })),
     onSuccess: settle,
   });
-  const releaseOne = useMutation({
+  const shareOne = useMutation({
     mutationFn: async (submissionId: number) =>
       ok(
         await routes.submissions[":submissionId"].review.release.$post({
@@ -71,137 +83,177 @@ export function ReviewRun({ courseId, data }: { courseId: string; data: Assignme
   });
 
   const run = data.reviewRun;
-  // After Release the state stays Released while a Late Submission's run works, so read the run too.
-  const reviewing =
-    data.state === "reviewing" ||
-    (!!run && (run.done < run.total || run.compare === "queued" || run.compare === "running"));
   const unreviewed = data.submissions.filter((s) => s.review.status === "not-started").length;
+  const past = data.state !== "open";
+  const subs = data.submissions;
+  const openIndex = subs.findIndex((s) => s.id === open);
+  /** After a save or Looks right, the next Student, or close at the end. */
+  const advance = () => setOpen(subs[openIndex + 1]?.id ?? null);
 
   return (
     <>
-      <section className="sec" data-s="hw">
-        <div className="sec-head">
-          <h2><span className="hl">Submissions</span></h2>
-          <span className="muted small num">{data.submissions.length} handed in</span>
-        </div>
-        {data.state !== "open" && (
-          <div className="row">
-            <button
-              className="btn primary"
-              disabled={start.isPending || reviewing || unreviewed === 0}
-              title={unreviewed === 0 ? "Every Submission has a Review" : undefined}
-              onClick={() => start.mutate()}
-            >
-              {run ? `Review ${unreviewed} more` : "Start review run"}
-            </button>
-            {run && (
-              <span className="grow row">
-                <progress max={run.total} value={run.done} aria-label="Review run progress" />
-                <span className="small num" role="status">
-                  {run.done} of {run.total}
-                  {run.failed > 0 && <span className="chip c-warn">{run.failed} failed</span>}
-                  {run.compare && run.compare !== "done" && <span className="muted"> · comparing</span>}
-                  {run.classSummary && run.classSummary !== "done" && <span className="muted"> · class summary</span>}
+      <section className="rack">
+        <Plate title="Submissions">
+          <span className="meta num">{subs.length} handed in</span>
+        </Plate>
+        <div className="pad stack-form">
+          {past && (data.reviewing || unreviewed > 0 || subs.length > 0) && (
+            <div className="hw-toolbar">
+              {data.reviewing && run ? (
+                <div className="hw-checked" role="status">
+                  <Meter paper lit={run.done} total={run.total} />
+                  <span className="num">
+                    {run.done < run.total
+                      ? `Drafting Reviews: ${run.done} of ${run.total}`
+                      : run.compare !== "done"
+                        ? "Comparing Submissions…"
+                        : "Writing the class summary…"}
+                  </span>
+                </div>
+              ) : (
+                <CheckedCount data={data} />
+              )}
+              {run && run.failed > 0 && <span className="chip c-bad num">{run.failed} failed</span>}
+              {!data.reviewing && unreviewed > 0 && (
+                <span className="hw-run">
+                  <button className="btn primary" disabled={start.isPending} onClick={() => start.mutate()}>
+                    {run ? `Review ${unreviewed} more` : "Start review run"}
+                  </button>
+                  {!data.criteriaLocked && <span className="hint">Starting locks the Criteria.</span>}
                 </span>
-              </span>
-            )}
-          </div>
-        )}
-        {run?.error && (
-          <p className="error row">
-            <span className="grow">{run.error}</span>
-            <button className="btn" disabled={retryRun.isPending} onClick={() => retryRun.mutate()}>
-              Retry
-            </button>
-          </p>
-        )}
-        {retryRun.error && <p className="error">{retryRun.error.message}</p>}
-        {start.error && <p className="error">{start.error.message}</p>}
-        {retry.error && <p className="error">{retry.error.message}</p>}
-        {releaseOne.error && <p className="error">{releaseOne.error.message}</p>}
+              )}
+            </div>
+          )}
+          {run?.error && (
+            <p className="error row">
+              <span className="grow">{run.error}</span>
+              <button className="btn" disabled={retryRun.isPending} onClick={() => retryRun.mutate()}>
+                Retry
+              </button>
+            </p>
+          )}
+          {[retryRun, start, retry, shareOne].map(
+            (m, i) => m.error && <p key={i} className="error">{m.error.message}</p>,
+          )}
 
-        {data.submissions.length === 0 ? (
-          <p className="empty">Nothing handed in yet. Students hand in from the Assignment on their phone’s Today tab.</p>
-        ) : (
-          <table className="table">
-            <thead>
-              <tr><th>Student</th><th>Handed in</th><th>Late</th><th>Review</th><th /></tr>
-            </thead>
-            <tbody>
-              {data.submissions.map((s) => {
-                const r = s.review;
-                const busy = r.status === "queued" || r.status === "running";
-                return (
-                  <Fragment key={s.id}>
-                    <tr>
-                      <td>
-                        {s.studentName} <span className="muted small num">{s.studentId}</span>
-                        {s.fileName && <span className="muted small"> · {s.fileName}</span>}
-                      </td>
-                      <td className="num"><Time at={s.submittedAt} format="instant" /></td>
-                      <td>{s.late && <span className="chip c-warn">Late</span>}</td>
-                      <td>
-                        <span className={`chip ${r.status === "failed" ? "c-warn" : r.status === "drafted" ? "c-ok" : "c-mute"}`}>
-                          {STATUS_LABEL[r.status]}
-                        </span>
-                        {r.status === "drafted" && r.author === "lecturer" && <span className="muted small"> by hand</span>}
-                        {r.status === "drafted" && r.editedAt && r.author === "ai" && <span className="muted small"> edited</span>}
-                        {r.releasedAt && <span className="muted small"> · released</span>}
-                        {r.error && <div className="error small">{r.error}</div>}
-                      </td>
-                      <td>
-                        <span className="row">
-                          {r.status === "failed" && (
-                            <button className="btn" disabled={retry.isPending} onClick={() => retry.mutate(s.id)}>
-                              Retry
-                            </button>
-                          )}
-                          {data.releasedAt && r.status === "drafted" && !r.releasedAt && (
-                            <button className="btn" disabled={releaseOne.isPending} onClick={() => releaseOne.mutate(s.id)}>
-                              Release this Review
-                            </button>
-                          )}
-                          {!busy && data.state !== "open" && (
-                            <button className="link" onClick={() => setOpen(open === s.id ? null : s.id)}>
-                              {open === s.id ? "Close" : r.status === "drafted" ? "Edit" : "Write by hand"}
-                            </button>
-                          )}
-                        </span>
-                      </td>
-                    </tr>
-                    {open === s.id && (
-                      <tr>
-                        <td colSpan={5}>
-                          <ReviewEditor courseId={courseId} data={data} submission={s} onSaved={() => setOpen(null)} />
-                        </td>
-                      </tr>
-                    )}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
+          {subs.length === 0 ? (
+            <p className="empty">Nothing handed in yet. Students hand in from the Assignment on their phone’s Today tab.</p>
+          ) : (
+            <div className="table-wrap">
+              <table className="table hw-subs">
+                <thead>
+                  <tr>
+                    <th scope="col">Student</th>
+                    <th scope="col">Handed in</th>
+                    <th scope="col">Review</th>
+                    <th scope="col"><span className="vh">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {subs.map((s, i) => {
+                    const r = s.review;
+                    const busy = r.status === "queued" || r.status === "running";
+                    const state = reviewState(r);
+                    return (
+                      <Fragment key={s.id}>
+                        <tr className={open === s.id ? "is-open" : undefined}>
+                          <td>
+                            <b>{s.studentName}</b> <span className="muted small num">{s.studentId}</span>
+                            {s.fileName && <div className="muted small">{s.fileName}</div>}
+                          </td>
+                          <td className="num nowrap">
+                            <Time at={s.submittedAt} format="instant" />
+                            {s.late && <> <span className="chip c-warn">Late</span></>}
+                          </td>
+                          <td>
+                            <span className={`chip ${state.chip}`}>{state.label}</span>
+                            {r.status === "drafted" && r.author === "lecturer" && <span className="muted small"> by hand</span>}
+                            {r.error && <div className="error small">{r.error}</div>}
+                          </td>
+                          <td className="hw-act">
+                            {r.status === "failed" && (
+                              <button className="btn sm" disabled={retry.isPending} onClick={() => retry.mutate(s.id)}>
+                                Retry
+                              </button>
+                            )}
+                            {data.releasedAt && r.status === "drafted" && !r.releasedAt && (
+                              <button className="btn sm" disabled={shareOne.isPending} onClick={() => shareOne.mutate(s.id)}>
+                                Share this Review
+                              </button>
+                            )}
+                            {!busy && past && (
+                              <button
+                                className="btn sm"
+                                aria-expanded={open === s.id}
+                                aria-controls={`review-${s.id}`}
+                                onClick={() => setOpen(open === s.id ? null : s.id)}
+                              >
+                                {open === s.id
+                                  ? "Close"
+                                  : r.status !== "drafted"
+                                    ? "Write by hand"
+                                    : r.checkedAt || r.releasedAt
+                                      ? "Edit"
+                                      : "Check"}
+                                <span className="vh"> {s.studentName}</span>
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                        {open === s.id && (
+                          <tr className="hw-editor-row">
+                            <td colSpan={4} id={`review-${s.id}`}>
+                              <ReviewEditor
+                                key={s.id}
+                                courseId={courseId}
+                                data={data}
+                                submission={s}
+                                position={{ index: i, total: subs.length }}
+                                onPrevious={i > 0 ? () => setOpen(subs[i - 1]!.id) : undefined}
+                                onNext={i < subs.length - 1 ? () => setOpen(subs[i + 1]!.id) : undefined}
+                                onDone={advance}
+                                onClose={() => setOpen(null)}
+                              />
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       </section>
 
       {run && <SimilarPairs data={data} />}
-      {data.classSummary && <ClassSummaryPreview summary={data.classSummary} released={!!data.releasedAt} />}
+      {data.classSummary && <ClassSummaryPreview summary={data.classSummary} shared={!!data.releasedAt} />}
     </>
   );
 }
 
+/**
+ * One Review: the Submission on one side, a level, evidence and feedback per Criterion on the
+ * other. Save Review or Looks right checks it; Previous and Next move between Students.
+ */
 function ReviewEditor(props: {
   courseId: string;
   data: AssignmentData;
   submission: SubmissionData;
-  onSaved: () => void;
+  position: { index: number; total: number };
+  onPrevious?: () => void;
+  onNext?: () => void;
+  onDone: () => void;
+  onClose: () => void;
 }) {
   const { data, submission } = props;
+  const review = submission.review;
   const { routes, param, settle } = useRoutes(props.courseId, data.id);
   const [levels, setLevels] = useState<LevelData[]>(() =>
     data.criteria.map(
       (c) =>
-        submission.review.levels.find((l) => l.criterionId === c.id) ?? {
+        review.levels.find((l) => l.criterionId === c.id) ?? {
           criterionId: c.id,
           level: "partly",
           evidence: "",
@@ -209,26 +261,36 @@ function ReviewEditor(props: {
         },
     ),
   );
+  const [dirty, setDirty] = useState(false);
+  const subParam = { ...param, submissionId: String(submission.id) };
   const save = useMutation({
-    mutationFn: async () =>
-      ok(
-        await routes.submissions[":submissionId"].review.$put({
-          param: { ...param, submissionId: String(submission.id) },
-          json: { levels },
-        }),
-      ),
+    mutationFn: async () => ok(await routes.submissions[":submissionId"].review.$put({ param: subParam, json: { levels } })),
     onSuccess: (a) => {
       settle(a);
-      props.onSaved();
+      props.onDone();
     },
   });
-  const set = (i: number, changes: Partial<LevelData>) =>
+  const looksRight = useMutation({
+    mutationFn: async () => ok(await routes.submissions[":submissionId"].review.check.$post({ param: subParam })),
+    onSuccess: (a) => {
+      settle(a);
+      props.onDone();
+    },
+  });
+  const set = (i: number, changes: Partial<LevelData>) => {
     setLevels((ls) => ls.map((l, j) => (j === i ? { ...l, ...changes } : l)));
+    setDirty(true);
+  };
   const { errors, check, clear, fieldId } = useFormErrors<string>();
+  const canLookRight = review.status === "drafted" && !review.checkedAt && !dirty;
+  const headingId = `review-heading-${submission.id}`;
 
   return (
     <form
+      className="hw-editor"
       noValidate
+      aria-labelledby={headingId}
+      onKeyDown={escapeTo(props.onClose)}
       onSubmit={(e) => {
         e.preventDefault();
         const rules = Object.fromEntries(
@@ -237,128 +299,166 @@ function ReviewEditor(props: {
         if (check(rules)) save.mutate();
       }}
     >
-      <details open={submission.review.status !== "drafted"}>
-        <summary className="muted small">The Submission</summary>
-        <p className="transcript" dir="auto">{submission.text}</p>
-      </details>
-      {data.criteria.map((c, i) => (
-        <fieldset key={c.id} className="field">
-          <legend><b>{c.label}</b></legend>
-          <label className="field">
-            <span>Level</span>
-            <select value={levels[i]!.level} onChange={(e) => set(i, { level: e.target.value as Level })}>
-              {LEVELS.map((l) => (
-                <option key={l} value={l}>{LEVEL_LABEL[l]}</option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
-            <span>Evidence</span>
-            <input type="text" dir="auto" value={levels[i]!.evidence} onChange={(e) => set(i, { evidence: e.target.value })} />
-          </label>
-          <Field label="Feedback" id={fieldId(`feedback-${i}`)} error={errors[`feedback-${i}`]}>
-            {(a11y) => (
-              <textarea
-                {...a11y}
-                dir="auto"
-                rows={2}
-                value={levels[i]!.feedback}
-                onChange={(e) => {
-                  set(i, { feedback: e.target.value });
-                  clear(`feedback-${i}`);
-                }}
-              />
-            )}
-          </Field>
-        </fieldset>
-      ))}
-      <div className="row">
-        <button className="btn primary" type="submit" disabled={save.isPending}>Save Review</button>
+      <div className="hw-editor-head">
+        <h3 id={headingId}>
+          Review: {submission.studentName}{" "}
+          <span className="meta num">({props.position.index + 1} of {props.position.total})</span>
+        </h3>
+        <div className="row">
+          <button type="button" className="btn sm" disabled={!props.onPrevious} onClick={props.onPrevious}>
+            ← Previous Student
+          </button>
+          <button type="button" className="btn sm" disabled={!props.onNext} onClick={props.onNext}>
+            Next Student →
+          </button>
+        </div>
       </div>
-      {save.error && <p className="error">{save.error.message}</p>}
+      <div className="hw-editor-body">
+        <div className="hw-editor-sub">
+          <h4>
+            Submission
+            {submission.fileName && <span className="meta"> · {submission.fileName}</span>}
+          </h4>
+          <p className="transcript" dir="auto" tabIndex={0} role="region" aria-label={`${submission.studentName}’s Submission`}>
+            {submission.text}
+          </p>
+        </div>
+        <div className="hw-editor-criteria">
+          {data.criteria.map((c, i) => (
+            <fieldset key={c.id} className="field">
+              <legend dir="auto">{c.label}</legend>
+              <Field label="Level">
+                {(a11y) => (
+                  <select {...a11y} value={levels[i]!.level} onChange={(e) => set(i, { level: e.target.value as Level })}>
+                    {LEVELS.map((l) => (
+                      <option key={l} value={l}>{LEVEL_LABEL[l]}</option>
+                    ))}
+                  </select>
+                )}
+              </Field>
+              <Field label="Evidence" hint="A short quote from the Submission.">
+                {(a11y) => (
+                  <textarea {...a11y} dir="auto" rows={2} value={levels[i]!.evidence} onChange={(e) => set(i, { evidence: e.target.value })} />
+                )}
+              </Field>
+              <Field label="Feedback" id={fieldId(`feedback-${i}`)} error={errors[`feedback-${i}`]}>
+                {(a11y) => (
+                  <textarea
+                    {...a11y}
+                    dir="auto"
+                    rows={3}
+                    value={levels[i]!.feedback}
+                    onChange={(e) => {
+                      set(i, { feedback: e.target.value });
+                      clear(`feedback-${i}`);
+                    }}
+                  />
+                )}
+              </Field>
+            </fieldset>
+          ))}
+        </div>
+      </div>
+      {(save.error ?? looksRight.error) && <p className="error">{(save.error ?? looksRight.error)!.message}</p>}
+      <Actions>
+        <button type="button" className="btn" onClick={props.onClose}>Close</button>
+        {canLookRight && (
+          <button type="button" className="btn" disabled={looksRight.isPending} onClick={() => looksRight.mutate()}>
+            Looks right
+          </button>
+        )}
+        <button className="btn primary" type="submit" disabled={save.isPending}>Save Review</button>
+      </Actions>
     </form>
   );
 }
 
 function SimilarPairs({ data }: { data: AssignmentData }) {
   return (
-    <section className="sec" data-s="hw">
-      <div className="sec-head">
-        <h2><span className="hl">Similar pairs</span></h2>
-        <span className="muted small">Only you see these. They change no level.</span>
-      </div>
-      {data.similarPairs.length === 0 ? (
-        <p className="empty">{data.reviewRun?.compare === "done" ? "No similar pairs." : "Compared once the drafts are done."}</p>
-      ) : (
-        data.similarPairs.map((p) => (
-          <div key={`${p.a.submissionId}-${p.b.submissionId}`} className="card">
-            <div className="row">
-              <b className="grow">{p.a.studentName} · {p.b.studentName}</b>
-              <span className="chip c-warn num">{percent(p.score)}</span>
+    <section className="rack">
+      <Plate title="Similar Submissions">
+        <span className="meta">Only you see these. They change no level.</span>
+      </Plate>
+      <div className="pad stack-form">
+        {data.similarPairs.length === 0 ? (
+          <p className="empty">{data.reviewRun?.compare === "done" ? "No similar Submissions." : "Compared once the drafts are done."}</p>
+        ) : (
+          data.similarPairs.map((p) => (
+            <div key={`${p.a.submissionId}-${p.b.submissionId}`} className="card">
+              <div className="row">
+                <b className="grow">{p.a.studentName} · {p.b.studentName}</b>
+                <span className="chip c-warn num">{percent(p.score)}</span>
+              </div>
+              <p className="meta num">
+                Wording {percent(p.fingerprintOverlap)} alike · Meaning{" "}
+                {p.embeddingSimilarity === null ? "not compared" : `${percent(p.embeddingSimilarity)} alike`}
+              </p>
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr><th scope="col">{p.a.studentName}</th><th scope="col">{p.b.studentName}</th></tr>
+                  </thead>
+                  <tbody>
+                    {p.passages.map((passage, i) => (
+                      <tr key={i}>
+                        <td dir="auto">{passage.a}</td>
+                        <td dir="auto">{passage.b}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-            <p className="muted small num">
-              Fingerprints {percent(p.fingerprintOverlap)} · Meaning{" "}
-              {p.embeddingSimilarity === null ? "unavailable" : percent(p.embeddingSimilarity)}
-            </p>
-            <table className="table">
-              <thead>
-                <tr><th>{p.a.studentName}</th><th>{p.b.studentName}</th></tr>
-              </thead>
-              <tbody>
-                {p.passages.map((passage, i) => (
-                  <tr key={i}>
-                    <td dir="auto">{passage.a}</td>
-                    <td dir="auto">{passage.b}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ))
-      )}
+          ))
+        )}
+      </div>
     </section>
   );
 }
 
-function ClassSummaryPreview({
-  summary,
-  released,
-}: {
-  summary: NonNullable<AssignmentData["classSummary"]>;
-  released: boolean;
-}) {
+function ClassSummaryPreview({ summary, shared }: { summary: NonNullable<AssignmentData["classSummary"]>; shared: boolean }) {
   return (
-    <section className="sec" data-s="hw">
-      <div className="sec-head">
-        <h2><span className="hl">Class summary</span></h2>
-        <span className="muted small num">from {summary.reviewCount} Reviews · {released ? (summary.reviewCount < 5 ? "released, hidden from Students below 5" : "released") : "preview"}
+    <section className="rack">
+      <Plate title="Class summary">
+        <span className="meta num">
+          from {summary.reviewCount} Reviews ·{" "}
+          {shared ? (summary.reviewCount < 5 ? "shared, hidden from Students below 5" : "shared") : "preview"}
         </span>
+      </Plate>
+      <div className="pad stack-form">
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th scope="col">Criterion</th>
+                <th scope="col">{LEVEL_LABEL["not-yet"]}</th>
+                <th scope="col">{LEVEL_LABEL.partly}</th>
+                <th scope="col">{LEVEL_LABEL.secure}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {summary.counts.map((c) => (
+                <tr key={c.criterionId}>
+                  <td dir="auto">{c.label}</td>
+                  <td className="num">{c.notYet}</td>
+                  <td className="num">{c.partly}</td>
+                  <td className="num">{c.secure}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {summary.commonMistakes.length > 0 && (
+          <>
+            <h3>Common mistakes</h3>
+            <ul>
+              {summary.commonMistakes.map((m, i) => (
+                <li key={i} dir="auto">{m}</li>
+              ))}
+            </ul>
+          </>
+        )}
       </div>
-      <table className="table">
-        <thead>
-          <tr><th>Criterion</th><th>Not yet</th><th>Partly</th><th>Secure</th></tr>
-        </thead>
-        <tbody>
-          {summary.counts.map((c) => (
-            <tr key={c.criterionId}>
-              <td dir="auto">{c.label}</td>
-              <td className="num">{c.notYet}</td>
-              <td className="num">{c.partly}</td>
-              <td className="num">{c.secure}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {summary.commonMistakes.length > 0 && (
-        <>
-          <h3>Common mistakes</h3>
-          <ul>
-            {summary.commonMistakes.map((m, i) => (
-              <li key={i} dir="auto">{m}</li>
-            ))}
-          </ul>
-        </>
-      )}
     </section>
   );
 }

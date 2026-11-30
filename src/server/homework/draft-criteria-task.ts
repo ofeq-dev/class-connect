@@ -18,7 +18,7 @@ export const draftCriteria: LlmTask<DraftCriteriaInput, CriteriaDraft> = {
       "You help a university Lecturer set homework. From the Assignment below, propose the Criteria",
       "its Submissions will be judged on: 3 to 5 of them, each a single question or skill, short",
       "enough for a table heading (at most about 8 words). Each Submission will reach one of three",
-      "levels on every Criterion: Not yet, Partly or Secure, so don't write marks or weights.",
+      "levels on every Criterion: Not yet, Partly or Got it, so don't write marks or weights.",
       "Write in the same language as the instructions.",
       "Reply with only a JSON object of this shape:",
       '{"criteria": [string]}',

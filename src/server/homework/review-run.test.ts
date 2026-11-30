@@ -67,7 +67,7 @@ afterEach(() => t.close());
 describe("Starting a review run", () => {
   it("queues one review.submission job per Submission and shows 0 of 3", () => {
     const started = homework().startReviewRun(assignmentId);
-    expect(started.state).toBe("reviewing");
+    expect(started.reviewing).toBe(true);
     expect(started.reviewRun).toMatchObject({ done: 0, total: 3, failed: 0 });
     expect(started.submissions.map((s) => s.review.status)).toEqual(["queued", "queued", "queued"]);
   });
@@ -99,7 +99,7 @@ describe("Draft Reviews", () => {
     homework().startReviewRun(assignmentId);
     await t.jobs.runDue();
     const v = view();
-    expect(v.state).toBe("reviewed");
+    expect(v.reviewing).toBe(false);
     expect(v.reviewRun).toMatchObject({ done: 3, total: 3, failed: 0 });
     const first = v.submissions[0]!.review;
     expect(first.status).toBe("drafted");
@@ -174,7 +174,7 @@ describe("A failing draft", () => {
     expect(v.submissions.map((s) => s.review.status)).toEqual(["drafted", "failed", "drafted"]);
     expect(v.submissions[1]!.review.error).toMatch(/Criterion 1 is missing/);
     expect(v.reviewRun).toMatchObject({ done: 3, total: 3, failed: 1 });
-    expect(v.state).toBe("reviewed");
+    expect(v.reviewing).toBe(false);
   });
 
   it("doesn't stop compare and the class summary, which run on the drafts that succeeded", async () => {
@@ -200,10 +200,10 @@ describe("A failing draft", () => {
     await t.jobs.runDue();
     const failed = view().submissions[1]!;
 
-    t.fakes.llm.reply("reviewSubmission", replyAll("Secure"));
+    t.fakes.llm.reply("reviewSubmission", replyAll("Got it"));
     const retried = homework().retryReview(assignmentId, failed.id);
     expect(retried.submissions[1]!.review.status).toBe("queued");
-    expect(retried.state).toBe("reviewing");
+    expect(retried.reviewing).toBe(true);
     await t.jobs.runDue();
 
     expect(embed).toHaveBeenCalledTimes(2);
@@ -300,7 +300,7 @@ describe("Similar pairs", () => {
   it("changes no level: the paired Reviews keep their drafts and stay editable", async () => {
     await anAssignmentHandedIn([ORIGINAL, NEAR_COPY, UNRELATED[0]!]);
     t.fakes.llm.reply("reviewSubmission", (input: ReviewSubmissionInput) =>
-      replyAll(input.text === ORIGINAL ? "Secure" : "Partly")(input),
+      replyAll(input.text === ORIGINAL ? "Got it" : "Partly")(input),
     );
     homework().startReviewRun(assignmentId);
     await t.jobs.runDue();
@@ -308,7 +308,7 @@ describe("Similar pairs", () => {
     expect(v.similarPairs).toHaveLength(1);
     expect(v.submissions[0]!.review.levels.map((l) => l.level)).toEqual(["secure", "secure", "secure", "secure"]);
     expect(v.submissions[1]!.review.levels.map((l) => l.level)).toEqual(["partly", "partly", "partly", "partly"]);
-    expect(v.state).toBe("reviewed");
+    expect(v.reviewing).toBe(false);
   });
 
   it("are never in any Student read model", async () => {
@@ -353,7 +353,7 @@ describe("Retrying a failed comparison", () => {
 describe("The class summary", () => {
   it("counts levels per Criterion and asks the LLM for common mistakes from anonymised Reviews", async () => {
     t.fakes.llm.reply("reviewSubmission", (input: ReviewSubmissionInput) =>
-      replyAll(input.text === TEXTS[0] ? "Not yet" : "Secure")(input),
+      replyAll(input.text === TEXTS[0] ? "Not yet" : "Got it")(input),
     );
     homework().startReviewRun(assignmentId);
     await t.jobs.runDue();
@@ -380,7 +380,7 @@ describe("The class summary", () => {
     const v = view();
     expect(v.reviewRun).toMatchObject({ compare: "done", classSummary: "failed", error: "Every model failed." });
     expect(v.classSummary).toBeNull();
-    expect(v.state).toBe("reviewed");
+    expect(v.reviewing).toBe(false);
     expect(v.submissions.every((s) => s.review.status === "drafted")).toBe(true);
     expect(t.fakes.events.published.at(-1)!.notice).toEqual({ type: "assignment.changed", id: assignmentId });
   });
@@ -393,7 +393,7 @@ describe("The class summary", () => {
 
     t.fakes.llm.reply("classSummary", { commonMistakes: ["Goals missing."] });
     const retried = homework().retryReviewRun(assignmentId);
-    expect(retried.state).toBe("reviewing");
+    expect(retried.reviewing).toBe(true);
     expect(retried.reviewRun).toMatchObject({ classSummary: "queued", error: null });
     await t.jobs.runDue();
     const v = view();

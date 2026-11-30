@@ -487,11 +487,21 @@ export function lecturerRoutes(deps: AppDeps) {
         ),
     )
 
+    .post("/courses/:courseId/assignments/:assignmentId/submissions/:submissionId/review/check", requireLecturer, (c) =>
+      c.json(deps.homework.checkReview(ownAssignment(c).id, idParam(c, "submissionId"))),
+    )
+    .post("/courses/:courseId/assignments/:assignmentId/discard-reviews", requireLecturer, (c) =>
+      c.json(deps.homework.discardReviews(ownAssignment(c).id)),
+    )
+    // Share reviews. With unchecked automatic drafts it's refused (share.unchecked) unless shareUnchecked.
     .post(
       "/courses/:courseId/assignments/:assignmentId/release",
       requireLecturer,
-      json((b) => ({ matchDeadline: optStr(b.matchDeadline) })),
-      (c) => c.json(deps.homework.release(ownAssignment(c).id, c.req.valid("json").matchDeadline || undefined)),
+      json((b) => ({ matchDeadline: optStr(b.matchDeadline), shareUnchecked: b.shareUnchecked === true })),
+      (c) => {
+        const { matchDeadline, shareUnchecked } = c.req.valid("json");
+        return c.json(deps.homework.release(ownAssignment(c).id, matchDeadline || undefined, { shareUnchecked }));
+      },
     )
     .post("/courses/:courseId/assignments/:assignmentId/submissions/:submissionId/review/release", requireLecturer, (c) =>
       c.json(deps.homework.releaseReview(ownAssignment(c).id, idParam(c, "submissionId"))),

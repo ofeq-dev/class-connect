@@ -1,4 +1,5 @@
 import type { LlmTask } from "../llm";
+import { LEVEL_LABEL } from "../../shared/homework";
 import type { Level } from "./review-task";
 
 export interface ClassSummaryInput {
@@ -23,7 +24,7 @@ export const classSummary: LlmTask<ClassSummaryInput, ClassSummaryDraft> = {
   prompt: ({ instructions, criteria, reviews }) =>
     [
       "You help a university Lecturer write an anonymised summary of how a class did on one homework Assignment.",
-      "Below are the Criteria and, for each Submission, its level (not-yet, partly, secure) and feedback per Criterion.",
+      "Below are the Criteria and, for each Submission, its level (Not yet, Partly, Got it) and feedback per Criterion.",
       "List up to 5 common mistakes the class made, each one short sentence a Student can learn from.",
       "Never name or single out a Student. Write in the same language as the feedback.",
       "Reply with only a JSON object of this shape:",
@@ -37,7 +38,7 @@ export const classSummary: LlmTask<ClassSummaryInput, ClassSummaryDraft> = {
       "",
       "Reviews:",
       ...reviews.map(
-        (r, i) => `Submission ${i + 1}: ` + r.map((l, j) => `[${j + 1}] ${l.level}: ${l.feedback}`).join(" "),
+        (r, i) => `Submission ${i + 1}: ` + r.map((l, j) => `[${j + 1}] ${LEVEL_LABEL[l.level]}: ${l.feedback}`).join(" "),
       ),
     ].join("\n"),
   parse(reply) {

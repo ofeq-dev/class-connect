@@ -16,6 +16,10 @@ export const instantLabel = (at: string | Date) =>
 /** "27 Nov" for an instant's day, in the browser's time zone. */
 export const dayLabel = (at: string | Date) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
+/** "Tue 1 Dec" for an instant's day, in the browser's time zone. */
+export const weekdayLabel = (at: string | Date) =>
+  new Date(at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+
 /** "Fri 23:59" for an instant, in the browser's time zone. */
 export const dayClock = (at: string | Date) => new Date(at).toLocaleString("en-GB", { weekday: "short", ...H23 });
 

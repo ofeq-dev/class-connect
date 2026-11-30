@@ -463,13 +463,14 @@ classDiagram
     submission_id
     author : ai, lecturer
     edited_at
+    checked_at
     released_at
   }
   class review_level {
     <<table>>
     review_id
     criterion_id
-    level : Not yet, Partly, Secure
+    level : Not yet, Partly, Got it
     evidence
     feedback
   }

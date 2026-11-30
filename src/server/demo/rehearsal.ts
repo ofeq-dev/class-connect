@@ -126,7 +126,7 @@ function genericSummary({ transcript, hasTimestamps }: SummariseInput) {
 const DERIVED_FEEDBACK = {
   "Not yet": "This Criterion isn't met yet. Look again at the Session's examples and try once more.",
   Partly: "Part of the way there. Compare your answer with the Criterion and fill in what's missing.",
-  Secure: "Secure on this Criterion. Keep it up.",
+  "Got it": "You've got this Criterion. Keep it up.",
 } as const;
 
 /** For a Submission with no canned reply: levels derived from the text's hash, the same every time. */

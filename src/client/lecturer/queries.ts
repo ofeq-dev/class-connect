@@ -129,14 +129,18 @@ export function useAssignment(courseId: string, assignmentId: string | undefined
 /** "Mon 7 Dec, 23:59" for an instant, in the browser's time zone, on the 24-hour clock. */
 export const formatInstant = (iso: string): string => instantLabel(iso);
 
+/**
+ * An Assignment's state as the Course page and the Assignment page show it (AssignmentStateTag
+ * draws it: Ready to share is the yellow "waiting on you" tag, Reviews shared a stamp).
+ */
 export const ASSIGNMENT_STATE_LABEL = {
   open: "Open",
-  due: "Due",
-  reviewing: "Reviewing",
-  reviewed: "Ready to Release",
-  released: "Released",
-  matched: "Matched",
-} as const;
+  "past-due": "Past due",
+  "ready-to-share": "Ready to share",
+  shared: "Reviews shared",
+} as const satisfies Record<AssignmentState, string>;
+
+export type AssignmentState = "open" | "past-due" | "ready-to-share" | "shared";
 
 /** The Course's Topics; with archived ones on the Topics screen. */
 export function useTopics(courseId: string, includeArchived = false) {

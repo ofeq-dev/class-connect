@@ -180,7 +180,18 @@ export function studentRoutes(deps: AppDeps) {
       },
     )
 
-    // Help: ask on a Criterion at Not yet / Partly, offer at Secure, until matching.
+    .get("/assignments/:assignmentId/submission/file", async (c) => {
+      const viewer = student(c);
+      if (!viewer) return unclaimed(c);
+      const { fileName, bytes } = await deps.homework.submissionFile(assignmentParam(c), viewer.rosterEntry.id);
+      return c.body(new Uint8Array(bytes), 200, {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `inline; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+        "Cache-Control": "private, no-store",
+      });
+    })
+
+    // Help: ask on a Criterion at Not yet / Partly, offer at Got it, until matching.
     .post("/assignments/:assignmentId/help/:criterionId/request", (c) => {
       const viewer = student(c);
       if (!viewer) return unclaimed(c);

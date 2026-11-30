@@ -45,7 +45,7 @@ flowchart LR
   subgraph Homework [Homework — tier 3]
     UC13([UC-13 Set an Assignment])
     UC14([UC-14 Hand in a Submission])
-    UC15([UC-15 Review and Release])
+    UC15([UC-15 Review and Share reviews])
     UC16([UC-16 Ask for or offer help])
     UC17([UC-17 Match Help requests])
   end
@@ -345,27 +345,29 @@ The brief's features as stories, each pointing at its use case.
 
 **Where:** Today → Assignments, then the Assignment's sub-page.
 
-### UC-15 Review and Release
+### UC-15 Review and Share reviews
 
 | | |
 |---|---|
 | **Actors** | Lecturer; OpenRouter |
 | **Goal** | Every Student gets a checked Review; the Lecturer sees similarities |
 | **Requirements** | FR-HW-3 – FR-HW-10 |
-| **Sequence** | [Homework review run through Release and Help matching](diagrams/sequence-diagrams.md#4-homework-review-run-through-release-and-help-matching) |
+| **Sequence** | [Homework review run through Share reviews and Help matching](diagrams/sequence-diagrams.md#4-homework-review-run-through-share-reviews-and-help-matching) |
 
 **Main flow**
-1. After the due date, the Lecturer starts the review run and watches its progress.
+1. After the due date, the Lecturer starts the review run and watches its progress. The Criteria lock.
 2. Each Submission gets a draft Review: a level, an evidence quote and feedback per Criterion.
 3. The app then finds similar Submission pairs and writes the class summary.
-4. The Lecturer checks the similarity pairs and edits any draft Review.
-5. The Lecturer taps Release, setting the match deadline (default 2 days).
+4. The Lecturer looks at the similarity pairs and checks each draft Review: edits and saves it, or clicks Looks right ("3 of 8 checked").
+5. The Lecturer taps Share reviews with Students, setting the match deadline (default 2 days).
 6. Each Student sees their own Review and the anonymised class summary; Help requests and offers open.
 
 **Alternative flows**
 - 2a. A Submission's review fails 3 times: it shows Retry. The rest of the run carries on; a successful Retry recomputes similarity and the class summary.
-- 5a. An on-time Submission has no Review: Release is refused until the Lecturer retries it or writes the Review by hand.
-- *After Release.* A Late Submission is reviewed, joins similarity, and its Review is released on its own. The class summary stays as released.
+- 4a. The Criteria need to change: Edit Criteria discards every Review after a confirm, and the run starts again from step 1.
+- 5a. An on-time Submission has no Review: Share reviews is refused until the Lecturer retries it or writes the Review by hand.
+- 5b. Some Reviews are unchecked automatic drafts: a dialog says how many and asks "Share anyway?".
+- *After Share reviews.* A Late Submission is reviewed, joins similarity, and its Review is shared on its own. The class summary stays as shared, and the Criteria are locked for good.
 
 ### UC-16 Ask for or offer help
 
@@ -373,12 +375,12 @@ The brief's features as stories, each pointing at its use case.
 |---|---|
 | **Actor** | Student |
 | **Goal** | Get help from, or give help to, a classmate on one Criterion |
-| **Precondition** | The Assignment is released and Help matching hasn't run |
+| **Precondition** | The Reviews are shared and Help matching hasn't run |
 | **Requirements** | FR-HW-11, FR-HW-13 |
 
 **Main flow**
-1. A Student at Not yet or Partly on Q2 taps "Ask for help with Q2".
-2. Another Student at Secure on Q2 taps "Offer to help with Q2".
+1. A Student at Not yet or Partly on Main flow taps Ask for help beside "Main flow · Partly".
+2. Another Student at Got it on Main flow taps Offer to help beside "Main flow · Got it".
 3. Neither knows who else has asked or offered. They wait for the match (UC-17).
 
 **Where:** the Assignment's sub-page on Today, under the Student's own Review.
