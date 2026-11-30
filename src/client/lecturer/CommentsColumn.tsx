@@ -9,6 +9,7 @@ import { BackIcon, CheckIcon, IgnoreIcon, PinIcon } from "./icons";
 import { withStatus } from "./comment-status";
 import { STATUS_LABEL, useInbox, type CommentStatus } from "./queries";
 import { CountBadge } from "../ui/marks";
+import { topicGroups } from "../ui/TopicSelect";
 
 type Inbox = NonNullable<ReturnType<typeof useInbox>["data"]>;
 type Item = Inbox["open"][number];
@@ -98,10 +99,15 @@ export function CommentsColumn({ courseId, sessionId }: { courseId: string; sess
           <button className={topic === "all" ? "on" : ""} aria-pressed={topic === "all"} onClick={() => setTopic("all")}>
             All{allOpen > 0 && <CountBadge count={allOpen} noun="open Comment" />}
           </button>
-          {data.topics.map((x) => (
-            <button key={x.id} className={topic === x.id ? "on" : ""} aria-pressed={topic === x.id} onClick={() => setTopic(x.id)}>
-              {x.name}{x.open > 0 && <CountBadge count={x.open} noun="open Comment" />}
-            </button>
+          {topicGroups(data.topics).map((g) => (
+            <span key={g.label} className="filter-group" role="group" aria-label={g.label}>
+              <span className="filter-label" aria-hidden="true">{g.label}</span>
+              {g.items.map((x) => (
+                <button key={x.id} className={topic === x.id ? "on" : ""} aria-pressed={topic === x.id} onClick={() => setTopic(x.id)}>
+                  {x.name}{x.open > 0 && <CountBadge count={x.open} noun="open Comment" />}
+                </button>
+              ))}
+            </span>
           ))}
         </div>
       )}

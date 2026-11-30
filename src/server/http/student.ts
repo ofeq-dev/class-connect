@@ -192,7 +192,7 @@ export function studentRoutes(deps: AppDeps) {
       return c.json(deps.homework.offerHelp(assignmentParam(c), criterionParam(c), viewer.rosterEntry.id));
     })
 
-    // Topics to comment on, Comments, and the Student's own (Mine)
+    // Topics to comment on, Comments, and the Student's own (My comments)
     .get("/topics", (c) => {
       const viewer = student(c);
       if (!viewer) return unclaimed(c);

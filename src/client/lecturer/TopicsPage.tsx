@@ -4,21 +4,24 @@ import { Link, useParams } from "react-router";
 import { Page } from "../ui/Page";
 import { api, ok } from "../api";
 import { EditIcon, TrashIcon } from "./icons";
-import { formatDate, useCourse, useCourseLive, useTopics } from "./queries";
+import { useCourse, useCourseLive, useSessions, useTopics } from "./queries";
+import { groupTopics, TOPIC_GROUPS } from "../../shared/topics";
 import { useConfirm } from "../ui/confirm";
 import { escapeTo } from "../ui/fields";
 
-/** General, one Topic per Session, and the named Topics the Lecturer adds, renames and archives. */
+/** The two Topic groups: Sessions (today, upcoming, Earlier folded), then General and the named Topics the Lecturer adds, renames and archives. */
 export function TopicsPage() {
   const { courseId = "" } = useParams();
   useCourseLive(courseId);
   const course = useCourse(courseId);
   const topics = useTopics(courseId, true);
+  const sessions = useSessions(courseId);
   const client = useQueryClient();
   const routes = api.api.lecturer.courses[":courseId"].topics;
   const refresh = () => client.invalidateQueries({ queryKey: ["topics"] });
 
   const [name, setName] = useState("");
+  const [showEarlier, setShowEarlier] = useState(false);
   const add = useMutation({
     mutationFn: async () => ok(await routes.$post({ param: { courseId }, json: { name } })),
     onSuccess: () => {
@@ -38,9 +41,11 @@ export function TopicsPage() {
   }
 
   const all = topics.data ?? [];
-  const named = all.filter((x) => x.kind === "named" && !x.archived);
-  const archived = all.filter((x) => x.archived);
-  const fixed = all.filter((x) => x.kind !== "named");
+  const groups = groupTopics(all, sessions.data?.today ?? "");
+  const named = groups.other.filter((x) => x.kind === "named" && !x.archived);
+  const archived = groups.other.filter((x) => x.archived);
+  const general = groups.other.filter((x) => x.kind === "general");
+  const sessionRow = (x: (typeof all)[number]) => <li key={x.id}>{x.name}</li>;
 
   return (
     <Page title={["Topics", course.data?.name]}>
@@ -50,9 +55,35 @@ export function TopicsPage() {
           <h1 className="title">Topics</h1>
         </div>
       </header>
+      <section className="sec" data-s="att">
+        <div className="sec-head"><h2><span className="hl">{TOPIC_GROUPS.sessions}</span></h2></div>
+        <p className="muted small">Each Session is a Topic. Students can comment on upcoming ones too, for example on slides sent in advance.</p>
+        {groups.today.length + groups.upcoming.length + groups.earlier.length === 0 && <p className="empty">No Sessions yet.</p>}
+        {groups.today.length + groups.upcoming.length > 0 && (
+          <ul className="list" aria-label={`${TOPIC_GROUPS.sessions}: today and upcoming`}>
+            {[...groups.today, ...groups.upcoming].map(sessionRow)}
+          </ul>
+        )}
+        {groups.earlier.length > 0 && (
+          <>
+            <button className="more" aria-expanded={showEarlier} onClick={() => setShowEarlier(!showEarlier)}>
+              {showEarlier ? "▾" : "▸"} {TOPIC_GROUPS.earlier} ({groups.earlier.length})
+            </button>
+            {showEarlier && (
+              <ul className="list" aria-label={`${TOPIC_GROUPS.sessions}: ${TOPIC_GROUPS.earlier}`}>{groups.earlier.map(sessionRow)}</ul>
+            )}
+          </>
+        )}
+      </section>
       <section className="sec" data-s="cm">
-        <div className="sec-head"><h2><span className="hl">Named Topics</span></h2></div>
-        <p className="muted small">Students can comment on these besides the Sessions, for example an assignment or an exam.</p>
+        <div className="sec-head"><h2><span className="hl">{TOPIC_GROUPS.other}</span></h2></div>
+        <p className="muted small">General is always there. Add your own Topics, for example an assignment or an exam.</p>
+        <ul className="list" aria-label={TOPIC_GROUPS.other}>
+          {general.map((x) => <li key={x.id}>{x.name}</li>)}
+          {named.map((x) => (
+            <NamedTopic key={x.id} courseId={courseId} topic={x} onArchive={() => archive.mutate(x.id)} />
+          ))}
+        </ul>
         <form className="form-row" noValidate onSubmit={submit}>
           <label className="field">
             <span>New Topic</span>
@@ -61,12 +92,6 @@ export function TopicsPage() {
           <button className="btn primary" type="submit" disabled={add.isPending || !name.trim()}>Add</button>
         </form>
         {add.error && <p className="error">{add.error.message}</p>}
-        {named.length === 0 && <p className="empty">No named Topics yet.</p>}
-        <ul className="list" aria-label="Named Topics">
-          {named.map((x) => (
-            <NamedTopic key={x.id} courseId={courseId} topic={x} onArchive={() => archive.mutate(x.id)} />
-          ))}
-        </ul>
         {archive.error && <p className="error">{archive.error.message}</p>}
         {archived.length > 0 && (
           <>
@@ -76,17 +101,6 @@ export function TopicsPage() {
             </ul>
           </>
         )}
-      </section>
-      <section className="sec" data-s="att">
-        <div className="sec-head"><h2><span className="hl">Always there</span></h2></div>
-        <ul className="list">
-          {fixed.map((x) => (
-            <li key={x.id}>
-              <span className="grow">{x.name}</span>
-              {x.sessionDate && <span className="muted small">{formatDate(x.sessionDate)}</span>}
-            </li>
-          ))}
-        </ul>
       </section>
     </Page>
   );

@@ -47,7 +47,7 @@ export function ClaimPage() {
   if (entry.isPending) return null;
   if (entry.error) {
     return (
-      <Flow eyebrow="Class Connect" title="This code doesn't open a Session">
+      <Flow eyebrow="Class Connect" title="This link doesn't open a Session">
         <p>Scan the QR code the Lecturer shows on the board again.</p>
       </Flow>
     );
@@ -60,7 +60,7 @@ export function ClaimPage() {
       <Flow eyebrow={course} title="Already claimed — ask your Lecturer">
         <p>
           Someone has already set up this student ID on another phone. Your Lecturer can reset it, then scan the
-          code again.
+          QR code again.
         </p>
         <div className="grow" />
         <button type="button" className="btn big" onClick={() => setFlow({ step: "id" })}>

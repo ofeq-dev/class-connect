@@ -21,7 +21,7 @@ interface Undo {
 /**
  * The console's Attendance column: the big "19 of 32 present", whether Check-in is open with its
  * one Open / Close / Reopen button, one orange card per network with Pending check-ins
- * (Approve network), held scans (a scan after a Manual ✕: a popup, then a list kept for after
+ * (Approve network), Held check-ins (a Check-in after a Manual ✕: a popup, then a list kept for after
  * class, each with Allow / Keep absent), and "Who's here" with ✓ / ✕ Manual mark icons and Undo.
  * Every Check-in sends attendance.changed to the Lecturer's stream, which refetches it.
  */
@@ -34,7 +34,7 @@ export function AttendanceColumn({ courseId, sessionId }: { courseId: string; se
   const route = api.api.lecturer.courses[":courseId"].sessions[":sessionId"].attendance;
   const [whoOpen, setWhoOpen] = useState(false);
   const [undo, setUndo] = useState<Undo | null>(null);
-  /** Held scans whose popup the Lecturer closed ("Later"), kept for this tab; they stay in the held list. */
+  /** Held check-ins whose popup the Lecturer closed ("Later"), kept for this tab; they stay in the held list. */
   const dismissedKey = `cc.held-dismissed.${sessionId}`;
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(() => {
     try {
@@ -196,8 +196,10 @@ export function AttendanceColumn({ courseId, sessionId }: { courseId: string; se
       ))}
 
       {a && a.held.length > 0 && (
-        <div className="held-card" role="group" aria-label="Scanned after you marked them absent">
-          <p>Scanned after you marked them absent</p>
+        <div className="held-card" role="group" aria-label="Held check-ins">
+          <p>
+            <b>Held check-ins</b> <span className="small">You marked them absent, then they checked in.</span>
+          </p>
           <ul className="list">
             {a.held.map((h) => (
               <li key={h.rosterEntryId}>
@@ -214,10 +216,10 @@ export function AttendanceColumn({ courseId, sessionId }: { courseId: string; se
       {popup && (
         <div className="held-pop" role="alertdialog" aria-labelledby="held-pop-title" aria-describedby="held-pop-detail">
           <p id="held-pop-title" className="held-pop-title">
-            {popup.name} scanned in
+            Held check-in: {popup.name}
           </p>
           <p id="held-pop-detail" className="small">
-            You marked them absent. Allow the Check-in?
+            You marked them absent, then they checked in. Allow the Check-in?
           </p>
           <div className="held-pop-actions">
             {decideButtons(popup)}
@@ -234,7 +236,7 @@ export function AttendanceColumn({ courseId, sessionId }: { courseId: string; se
 
       {noNetwork && (
         <p className="report has-problems" role="status">
-          This laptop’s network couldn’t be read, so every Check-in waits for approval. Check the connection and
+          This laptop’s network couldn’t be read, so every Check-in is a Pending check-in. Check the connection and
           reopen Check-in.
         </p>
       )}
@@ -247,7 +249,7 @@ export function AttendanceColumn({ courseId, sessionId }: { courseId: string; se
             </span>
             <span className="grow">Who’s here</span>
             <span className="muted small num">
-              {[count("waiting") && `${count("waiting")} waiting`, count("absent") && `${count("absent")} not here yet`]
+              {[count("waiting") && `${count("waiting")} pending`, count("absent") && `${count("absent")} not here yet`]
                 .filter(Boolean)
                 .join(" · ") || "everyone present"}
             </span>
@@ -291,7 +293,7 @@ export function AttendanceColumn({ courseId, sessionId }: { courseId: string; se
   );
 }
 
-/** One Student in "Who's here": name, what counts (time, Manual, waiting), and the ✓ / ✕ icons. */
+/** One Student in "Who's here": name, what counts (time, Manual, Pending check-in), and the ✓ / ✕ icons. */
 function WhoLine({ row, busy, onTap }: { row: WhoRow; busy: boolean; onTap: (icon: "present" | "absent") => void }) {
   const note =
     row.mark === "present" ? (
@@ -299,7 +301,7 @@ function WhoLine({ row, busy, onTap }: { row: WhoRow; busy: boolean; onTap: (ico
     ) : row.mark === "absent" ? (
       <span className="chip c-bad">Marked absent</span>
     ) : row.status === "waiting" ? (
-      <span className="chip c-warn">Waiting</span>
+      <span className="chip c-warn">Pending check-in</span>
     ) : row.status === "present" && row.at ? (
       <span className="muted small num"><Time at={row.at} /></span>
     ) : null;

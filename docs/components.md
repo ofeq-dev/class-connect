@@ -15,7 +15,7 @@ One TypeScript package and one Node process. The server is Hono; it serves the J
 src/
   server/<module>/      one folder per feature or infrastructure module
   client/student/       Student phone app
-  client/lecturer/      Lecturer console and Projector window
+  client/lecturer/      Lecturer screens and Projector window
   shared/               types shared by server and client
 ```
 
@@ -26,8 +26,8 @@ A lint rule on imports stops one module reaching into another's folder, so modul
 ```mermaid
 flowchart TB
   subgraph Clients [Browsers]
-    SA[Student phone app<br/>Today · Polls · Comment · Mine]
-    LC[Lecturer console<br/>Attendance · Comments · Poll]
+    SA[Student phone app<br/>Today · Polls · Comment · My comments]
+    LC[Lecturer live screen<br/>Attendance · Comments · Poll]
     PW[Projector window<br/>QR + count · Poll · Blank]
   end
 
@@ -89,7 +89,7 @@ Each is a deep module: a small interface over the rules and the tables it owns. 
 | Module | Responsibility | Key operations | Requirements |
 |---|---|---|---|
 | **Course** | Courses, the Roster, Claims and Sessions, the projector link; resolves who is calling | `importRoster`, `addRosterEntry`, `findRosterEntry`, `claim`, `resetClaim`, `whoIs(token)`, `projectorCourse(secret)`, `newProjectorLink`, Session create / read / update / delete, `deleteCourse` | FR-ID-* |
-| **Attendance** | The Check-in window, the block match, Pending check-ins, Network approval for one Session, Manual marks, Held scans, the Attendance sheet | `openWindow`, `closeWindow`, `checkIn → Present \| Pending \| Held`, `approveNetwork`, `mark`, `allowHeld`, `keepAbsent`, `sheet`, `exportXlsx`, `isPresent`, `nextMoment` | FR-ATT-* |
+| **Attendance** | The Check-in window, the block match, Pending check-ins, Network approval for one Session, Manual marks, Held check-ins, the Attendance sheet | `openWindow`, `closeWindow`, `checkIn → Present \| Pending \| Held`, `approveNetwork`, `mark`, `allowHeld`, `keepAbsent`, `sheet`, `exportXlsx`, `isPresent`, `nextMoment` | FR-ATT-* |
 | **Feedback** | Topics (each Session's own Topic worked out from Course's Sessions, stored on first use), Comments with status and timing tags, Polls and Votes | `addTopic`, `renameTopic`, `archiveTopic`, `comment`, `setStatus`, `listComments`, `createPoll`, `openPoll`, `closePoll`, `vote`, `results(poll, viewer)`, `nextMoment` | FR-FB-* |
 | **Summaries** | Transcripts, Session summaries with version history, publishing and translations | `uploadTranscript`, `generate`, `saveEdit`, `restore`, `publish`, `forStudent` | FR-SUM-* |
 | **Word links** | Easy-to-type links (`cc.ofeq.dev/amber-otter-lamp`) to a Session's Check-in page or a Poll, from a curated word list; each made on first use | `forSession`, `forPoll`, `destination(words)` | FR-ATT-1, FR-LC-7 |
@@ -152,7 +152,7 @@ Drizzle ORM over `better-sqlite3` in WAL mode, with checked-in migrations applie
 flowchart LR
   subgraph Phones [Classroom]
     P1[Student phones]
-    LT[Lecturer laptop<br/>console + projector]
+    LT[Lecturer laptop<br/>live screen + projector]
   end
   CF[Cloudflare edge<br/>cc.ofeq.dev]
   subgraph Box [Home server wsl — WSL2 Ubuntu]
@@ -184,9 +184,9 @@ flowchart LR
 
 | Surface | Look | Structure |
 |---|---|---|
-| **Student phone app** | "Binder": lined paper, ring-binder tabs, a highlighter colour per tab; Bricolage Grotesque headings, Atkinson Hyperlegible body | Four bottom tabs: Today (yellow), Polls (pink), Comment (green), Mine (blue). Tier 3 lives on Today, as Session summaries and Assignments lists with plain sub-pages. Prototype: [`prototype/student-phone-app`](https://github.com/ofeq-dev/class-connect/tree/prototype/student-phone-app) |
-| **Lecturer console** | Binder, carried over | Header with Projector control and ⋯ menu (Roster, Download attendance sheet, Diagnostics); three calm columns: Attendance, Comments, Poll. Prototype: [`prototype/lecturer-screens`](https://github.com/ofeq-dev/class-connect/tree/prototype/lecturer-screens) |
-| **Course desk** | Binder, carried over | One per Course, outside the live Session: Sessions, Session summaries and Assignments, with Roster, Topics, Course settings, Download attendance sheet and Diagnostics in its ⋯ menu. Tier 3 screens are minimal. See the [demo spec](https://github.com/ofeq-dev/class-connect/issues/20) |
+| **Student phone app** | "Binder": lined paper, ring-binder tabs, a highlighter colour per tab; Bricolage Grotesque headings, Atkinson Hyperlegible body | Four bottom tabs: Today (yellow), Polls (pink), Comment (green), My comments (blue). Tier 3 lives on Today, as Session summaries and Assignments lists with plain sub-pages. Prototype: [`prototype/student-phone-app`](https://github.com/ofeq-dev/class-connect/tree/prototype/student-phone-app) |
+| **Lecturer live screen** | Binder, carried over | Header with Projector control and ⋯ menu (Roster, Download attendance sheet, Diagnostics); three calm columns: Attendance, Comments, Poll. Prototype: [`prototype/lecturer-screens`](https://github.com/ofeq-dev/class-connect/tree/prototype/lecturer-screens) |
+| **Course page** | Binder, carried over | One per Course, outside the live Session: Sessions, Session summaries and Assignments, with Roster, Topics, Course settings, Download attendance sheet and Diagnostics in its ⋯ menu. Tier 3 screens are minimal. See the [demo spec](https://github.com/ofeq-dev/class-connect/issues/20) |
 | **Projector window** | Large, public | QR code + live count, or the current Poll, or Blank; updated by the same Live events. Opened by an unguessable per-Course link (`/p/<secret>`) with no sign-in; the Lecturer can make a new one. Shows the Session whose projector mode was set most recently; the mode is server state on the Session |
 
 Front-end libraries: React, React Router (plain client-side routing), TanStack Query, `marked` + `DOMPurify` for Markdown preview.

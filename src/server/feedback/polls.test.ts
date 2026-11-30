@@ -48,7 +48,7 @@ describe("Polls", () => {
     const p = pace();
     expect(p).toMatchObject({
       topicId,
-      topicName: "Session 1",
+      topicName: "Today 10:00",
       question: "How is the pace so far?",
       status: "draft",
       complete: true,
