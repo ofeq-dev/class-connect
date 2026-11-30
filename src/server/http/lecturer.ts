@@ -2,7 +2,7 @@ import { Hono, type Context } from "hono";
 import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
 import { validator } from "hono/validator";
-import type { ProjectorMode, SessionChanges } from "../course";
+import type { SessionChanges } from "../course";
 import { NotFoundError } from "../errors";
 import { COMMENT_STATUSES, isOpen, TIMINGS, type CommentStatus, type Timing } from "../../shared/feedback";
 import type { CommentFilter, PollInput } from "../feedback";
@@ -10,7 +10,6 @@ import { verifyPassword } from "../lecturer-auth";
 import { streamLiveEvents } from "../live-events";
 import { DAILY_LIMIT } from "../llm";
 import type { AppDeps } from "./app";
-import { projectorView } from "./projector";
 
 export const LECTURER_COOKIE = "cc_lecturer";
 const THIRTY_DAYS = 60 * 60 * 24 * 30;
@@ -142,6 +141,12 @@ export function lecturerRoutes(deps: AppDeps) {
     return assignment;
   };
 
+  const projectorState = (courseId: number) => ({
+    secret: deps.course.projectorSecret(courseId),
+    view: deps.projector.view(courseId),
+    connected: deps.projector.connected(courseId),
+  });
+
   return new Hono<{ Variables: { lecturerId: number } }>()
     // The Lecturer ID (LECTURER_ID_NUMBER) and the password; without a stored ID, nobody signs in.
     .post("/session", json((b) => ({ idNumber: str(b.idNumber), password: str(b.password) })), async (c) => {
@@ -237,14 +242,17 @@ export function lecturerRoutes(deps: AppDeps) {
       return c.json(deps.course.resetClaim(course.id, idParam(c, "entryId")));
     })
 
-    // The Projector window: its link, and what the class sees (the console's projector control).
-    .get("/courses/:courseId/projector", requireLecturer, (c) => {
-      const course = ownCourse(c);
-      return c.json({ secret: deps.course.projectorSecret(course.id), view: projectorView(deps, course) });
-    })
+    // The projector: its link, what the class sees, and whether one is connected (the live header).
+    .get("/courses/:courseId/projector", requireLecturer, (c) => c.json(projectorState(ownCourse(c).id)))
     .post("/courses/:courseId/projector/new-link", requireLecturer, (c) => {
       const course = ownCourse(c);
-      return c.json({ secret: deps.course.newProjectorLink(course.id), view: projectorView(deps, course) });
+      deps.course.newProjectorLink(course.id);
+      return c.json(projectorState(course.id));
+    })
+    .post("/courses/:courseId/projector/take-off-screen", requireLecturer, (c) => {
+      const course = ownCourse(c);
+      deps.projector.takeOffScreen(course.id);
+      return c.json(projectorState(course.id));
     })
 
     // Sessions
@@ -272,17 +280,8 @@ export function lecturerRoutes(deps: AppDeps) {
         date: optStr(b.date),
         start: optStr(b.start),
         end: optStr(b.end),
-        // The module refuses a mode it doesn't know.
-        projectorMode: optStr(b.projectorMode) as ProjectorMode | undefined,
-        projectedPollId: b.projectedPollId === null ? null : typeof b.projectedPollId === "number" ? b.projectedPollId : undefined,
       })),
-      (c) => {
-        const session = ownSession(c);
-        const changes = c.req.valid("json");
-        // Only one of this Course's Polls can go on its projector.
-        if (typeof changes.projectedPollId === "number") deps.feedback.results(session.courseId, changes.projectedPollId, "projector");
-        return c.json(deps.course.updateSession(session.id, changes));
-      },
+      (c) => c.json(deps.course.updateSession(ownSession(c).id, c.req.valid("json"))),
     )
     .delete("/courses/:courseId/sessions/:sessionId", requireLecturer, (c) => {
       const { id } = ownSession(c);

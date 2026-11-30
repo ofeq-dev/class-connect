@@ -1,15 +1,13 @@
 import { clockTime } from "../time";
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router";
 import { ErrorPage, Page } from "../ui/Page";
 import { api, ok } from "../api";
 import { AttendanceColumn } from "./AttendanceColumn";
-import { AttendanceSheetItem } from "./AttendanceSheetItem";
 import { CommentsColumn } from "./CommentsColumn";
-import { Menu } from "../ui/Menu";
 import { PollColumn } from "./PollColumn";
-import { AccountMenu } from "./menus";
+import { AccountMenu, CourseMenu } from "./menus";
 import { ProjectorControl } from "./ProjectorControl";
 import { formatDate, useCourse, useCourseLive } from "./queries";
 
@@ -19,12 +17,25 @@ function useClock() {
     const timer = setInterval(() => setNow(new Date()), 15_000);
     return () => clearInterval(timer);
   }, []);
-  return clockTime(now);
+  return now;
 }
 
-/** The live console: header, then Attendance | Comments | Poll. */
+/** YYYY-MM-DD for the browser's own today. */
+const localToday = (now: Date) =>
+  `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+
+/**
+ * The live Session screen: the departure-board header (the time, the Course and Session, and the
+ * projector), then Attendance | Comments | Poll.
+ *
+ * Arriving from the Course page: `?start=1` (Start Session) opens the Check-in window and the
+ * projector window; `?prepare=1` (Prepare) opens neither. Either is dropped from the address once
+ * handled, so a reload doesn't open Check-in again.
+ */
 export function LiveConsole() {
   const { courseId = "", sessionId = "" } = useParams();
+  const [search, setSearch] = useSearchParams();
+  const [start] = useState(() => search.get("start") === "1");
   useCourseLive(courseId);
   const course = useCourse(courseId);
   const session = useQuery({
@@ -32,29 +43,56 @@ export function LiveConsole() {
     queryFn: async () =>
       ok(await api.api.lecturer.courses[":courseId"].sessions[":sessionId"].$get({ param: { courseId, sessionId } })),
   });
-  const clock = useClock();
+  const now = useClock();
+
+  const arrived = useCallback(() => {
+    setSearch(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("start");
+        next.delete("prepare");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [setSearch]);
+  useEffect(() => {
+    if (!start && search.has("prepare")) arrived();
+  }, [start, search, arrived]);
 
   if (session.error) return <ErrorPage error={session.error} backTo={`/lecturer/courses/${courseId}`} backLabel={course.data?.name ?? "Back to the Course"} />;
   const s = session.data;
+  const today = s?.date === localToday(now);
 
   return (
-    <Page title={[s ? `${formatDate(s.date)} ${s.start}` : "Live Session", course.data?.name]} className="wide">
-      <header className="top">
-        <div className="top-stack">
-          <Link className="crumb" to={`/lecturer/courses/${courseId}`}>← {course.data?.name ?? "Course"}</Link>
-          <h1 className="title">{s ? `${formatDate(s.date)} · ${s.start}–${s.end}` : "Live Session"}</h1>
-        </div>
-        <span className="clock">{clock}</span>
-        <ProjectorControl courseId={courseId} sessionId={sessionId} />
-        <Menu label="Course">
-          <Link to={`/lecturer/courses/${courseId}/roster`}>Roster</Link>
-          <Link to={`/lecturer/courses/${courseId}/topics`}>Topics</Link>
-          <AttendanceSheetItem courseId={courseId} />
-        </Menu>
+    <Page title={[s ? `${formatDate(s.date)} ${s.start}` : "Live Session", course.data?.name]} className="wide live-page">
+      <nav className="live-top" aria-label="Course">
+        <Link className="crumb" to={`/lecturer/courses/${courseId}`}>← {course.data?.name ?? "Course"}</Link>
+        <CourseMenu courseId={courseId} />
         <AccountMenu />
+      </nav>
+      <header className="departures on-ink">
+        <p className="ro clock num" aria-label={`Time now ${clockTime(now)}`}>
+          {clockTime(now)}
+        </p>
+        <div className="dep-what">
+          {today && <span className="stamp live">Live</span>}
+          <h1>
+            <b>{course.data?.name ?? "Live Session"}</b>
+            {s && (
+              <span className="when num">
+                <span className="nowrap">{today ? "Today" : formatDate(s.date)}</span>{" "}
+                <span className="nowrap">
+                  {s.start}–{s.end}
+                </span>
+              </span>
+            )}
+          </h1>
+        </div>
+        <ProjectorControl courseId={courseId} openOnArrival={start} />
       </header>
-      <div className="console">
-        <AttendanceColumn key={sessionId} courseId={courseId} sessionId={sessionId} />
+      <div className="split live">
+        <AttendanceColumn key={sessionId} courseId={courseId} sessionId={sessionId} openOnArrival={start} onArrived={arrived} />
         <CommentsColumn courseId={courseId} sessionId={sessionId} />
         <PollColumn key={sessionId} courseId={courseId} sessionId={sessionId} />
       </div>

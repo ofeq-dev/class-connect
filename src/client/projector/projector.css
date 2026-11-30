@@ -1,63 +1,89 @@
-/* The Projector window: always light whatever the room or the OS theme, 16:9, sized in container
-   units (cqw) so it is the same picture at any window size. */
+/* The projector: 16:9, always ink on white whatever the room or the OS theme, sized in container
+   units (cqw) so it is the same picture at any window size. Projectors wash colours out, so its
+   contrast is stricter than AA: text is ink on white (14:1) or white on ink, never the soft grey,
+   and readout digits are white on ink rather than pink (reference design, section 5). Pink is only
+   ever a fill under ink text. */
 .proj {
   container-type: inline-size;
   aspect-ratio: 16 / 9;
   inline-size: 100%;
-  background: var(--paper);
+  background: #fff;
   color: var(--ink);
   color-scheme: light;
-  font-family: var(--display);
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: center;
-  gap: 6cqw;
-  padding: 5cqw 6cqw;
   overflow: hidden;
 }
-.proj .qr { display: flex; flex-direction: column; align-items: center; gap: 0.8cqw; }
-.proj .qr svg { display: block; inline-size: 36cqw; aspect-ratio: 1; }
-.proj .p-link { font: 800 2.2cqw var(--font); white-space: nowrap; }
-.proj .col { display: flex; flex-direction: column; gap: 1.8cqw; min-inline-size: 0; }
-.proj :is(h1, h2) { font-size: 4.4cqw; line-height: 1.08; font-weight: 800; letter-spacing: -0.01em; margin: 0; }
-.proj .p-time { font-variant-numeric: tabular-nums; }
-.proj .p-course { font-size: 2.2cqw; font-weight: 700; color: var(--soft); }
-.proj .p-say { font-family: var(--font); font-size: 2.3cqw; }
-.proj .p-count { display: flex; align-items: baseline; gap: 1.6cqw; }
-.proj .p-big { font-family: var(--font); font-size: 10cqw; font-weight: 900; line-height: 1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
-.proj .p-hl { padding-inline: 0.12em; margin-inline: -0.12em; background: var(--swipe) 0 50% / 100% 100% no-repeat; }
-:dir(rtl) .proj .p-hl { background-position: 100% 50%; }
-.proj.poll { gap: 4cqw; }
-.proj.poll .qr svg { inline-size: 22cqw; }
-.proj.poll .pq { font-size: 5cqw; font-weight: 800; line-height: 1.1; }
-.proj.poll .po { display: flex; flex-direction: column; gap: 1.4cqw; font-size: 2.8cqw; }
-.proj.poll .po div {
-  position: relative; padding: 1cqw 2cqw; border: 0.3cqw solid var(--ink);
-  display: flex; justify-content: space-between; overflow: hidden;
-}
-.proj.poll .po i { position: absolute; inset-block: 0; inset-inline-start: 0; background: var(--tint); box-shadow: inset 0 -0.5cqw 0 var(--ink); }
-.proj.poll .po span, .proj.poll .po b { position: relative; }
-/* A Poll with Show QR on: a small QR and the count in the bottom-right corner, for latecomers. */
-.proj.poll.with-qr { grid-template-columns: auto 1fr auto; gap: 3cqw; }
-.proj.poll.with-qr > .qr svg { inline-size: 17cqw; }
-.proj.poll.with-qr > .qr .p-link { font-size: 1.4cqw; }
-.proj.poll.with-qr .pq { font-size: 4cqw; }
-.proj.poll .corner { align-self: end; display: flex; flex-direction: column; align-items: center; gap: 0.6cqw; }
-.proj.poll .corner .qr svg { inline-size: 10cqw; }
-.proj.poll .corner .p-link { font-size: 1cqw; }
-.proj.poll .corner .p-say { font-size: 1.5cqw; text-align: center; }
-.proj.blank { display: grid; place-items: center; grid-template-columns: 1fr; }
-.proj.blank span { font-size: 2cqw; font-weight: 700; color: var(--soft); }
+.proj :is(h2, p) { margin: 0; }
+.proj .p-qr { display: block; inline-size: 100%; block-size: auto; }
+.proj .p-wl { font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.proj .p-wl .nowrap { white-space: nowrap; }
+.proj .p-wl small { display: block; font-weight: 700; }
+.proj .p-ro { background: var(--ink); color: #fff; font-weight: 700; }
+.proj .p-ro b { display: block; font-weight: 900; line-height: .8; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.proj .p-meter { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: .3cqw; margin-block-start: 1.4cqw; }
+.proj .p-meter i { block-size: 1.6cqw; background: var(--mark); }
+.proj .p-meter i.o { background: transparent; box-shadow: inset 0 0 0 .25cqw #fff; }
+
+/* Nothing up: the Course name and who it's waiting for. */
+.p-idle { display: flex; flex-direction: column; justify-content: center; gap: 2cqw; padding: 6cqw 8cqw; border-block-start: 2cqw solid var(--ink); }
+.p-idle h2 { font-family: var(--display); font-size: 6.4cqw; font-weight: 800; font-stretch: 88%; line-height: 1.05; letter-spacing: -.02em; }
+.p-idle .p-wait { font-size: 3.4cqw; font-weight: 700; }
+.p-idle .p-conn { position: absolute; inset-block-end: 3cqw; inset-inline-start: 8cqw; display: inline-flex; align-items: center; gap: 1cqw; font-size: 1.6cqw; font-weight: 700; }
+.p-idle { position: relative; }
+.p-idle .p-conn::before { content: ""; inline-size: 1.2cqw; block-size: 1.2cqw; border-radius: 50%; background: var(--ink); flex: none; }
+.p-idle .p-conn.off::before { background: transparent; box-shadow: inset 0 0 0 .25cqw var(--ink); }
+
+/* Check-in open: the big QR, the Word link and the count. */
+.p-checkin { display: grid; grid-template-columns: 48cqw minmax(0, 1fr); }
+.p-checkin .p-qrbox { display: grid; place-items: center; padding: 3cqw; border-inline-end: 1cqw solid var(--ink); }
+.p-checkin .p-qrbox .p-qr { inline-size: auto; block-size: 100%; max-inline-size: 100%; }
+.p-checkin .p-side { display: flex; flex-direction: column; min-inline-size: 0; }
+.p-checkin .p-sign { background: var(--ink); color: #fff; font-family: var(--display); font-size: 4.6cqw; font-weight: 700; font-stretch: 88%; padding: 2.2cqw 3cqw 1.6cqw; line-height: 1.05; }
+.p-checkin .p-wl { padding: 3cqw; font-size: 3.6cqw; }
+.p-checkin .p-wl small { font-size: 2.4cqw; margin-block-end: .6cqw; }
+.p-checkin .p-ro { margin-block-start: auto; padding: 2.4cqw 3cqw 2cqw; }
+.p-checkin .p-ro b { font-size: 13cqw; padding-block-start: 1.6cqw; }
+.p-checkin .p-ro span { display: block; font-size: 3.4cqw; margin-block-start: .8cqw; }
+
+/* A Poll or its results: the question big, its own QR in the side column. */
+.p-poll { display: grid; grid-template-columns: minmax(0, 1fr) 24cqw; }
+.p-poll .p-main { padding: 3.4cqw 4cqw; display: flex; flex-direction: column; gap: 2cqw; min-inline-size: 0; }
+.p-poll .p-st { align-self: flex-start; background: var(--swipe) 0 50% / 100% 100% no-repeat; transform: rotate(-1deg); transform-origin: 0 50%; font-size: 2.4cqw; font-weight: 800; padding: .7cqw 1.4cqw .4cqw; }
+:dir(rtl) .p-poll .p-st { background-position: 100% 50%; transform: rotate(1deg); transform-origin: 100% 50%; }
+.p-poll .p-st.off { background: none; border: .3cqw solid var(--ink); transform: none; }
+.p-poll h2 { font-family: var(--display); font-size: 5cqw; font-weight: 800; font-stretch: 88%; line-height: 1.04; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.p-poll .p-opts { margin: auto 0 0; padding: 0; list-style: none; display: grid; gap: 1cqw; counter-reset: opt; }
+.p-poll .p-opts li { font-size: 3cqw; font-weight: 800; border-block-start: .4cqw solid var(--ink); padding-block-start: 1cqw; }
+.p-poll .p-bars { margin: auto 0 0; padding: 0; list-style: none; display: grid; gap: 1.2cqw; }
+.p-poll .p-bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .6cqw 2cqw; font-size: 2.8cqw; font-weight: 800; align-items: baseline; }
+.p-poll .p-bars b { font-weight: 900; font-variant-numeric: tabular-nums; }
+.p-poll .p-bars .tr { grid-column: 1 / -1; block-size: 2cqw; background: #fff; box-shadow: inset 0 0 0 .25cqw var(--ink); }
+.p-poll .p-bars .tr i { display: block; block-size: 100%; background: var(--ink); }
+.p-poll .p-corner { border-inline-start: 1cqw solid var(--ink); display: flex; flex-direction: column; min-inline-size: 0; }
+.p-poll .p-qrw { padding: 1.6cqw 1.6cqw .6cqw; }
+.p-poll .p-corner .p-wl { font-size: 1.8cqw; padding-inline: 1.6cqw; }
+.p-poll .p-corner .p-ro { margin-block-start: auto; padding: 1.4cqw 1.6cqw; }
+.p-poll .p-corner .p-ro b { font-size: 6.4cqw; padding-block-start: .8cqw; }
+.p-poll .p-corner .p-ro span { font-size: 2.2cqw; }
+/* With Check-in open: the Poll's QR shrinks and the Check-in QR sits under it, for latecomers. */
+.p-poll.with-checkin .p-qrw { padding-inline: 3cqw; }
+.p-poll.with-checkin .p-corner .p-ro { margin-block-start: 1cqw; display: flex; align-items: baseline; gap: 1cqw; padding-block: .8cqw; }
+.p-poll.with-checkin .p-corner .p-ro b { font-size: 4.4cqw; padding-block-start: .6cqw; }
+.p-poll .p-late { margin-block-start: auto; display: grid; grid-template-columns: 11cqw minmax(0, 1fr); gap: 1cqw; align-items: center; padding: 1.2cqw 1.2cqw; border-block-start: .6cqw solid var(--ink); }
+.p-poll .p-late p { display: flex; flex-direction: column; gap: .4cqw; font-size: 1.8cqw; font-weight: 700; line-height: 1.15; }
+.p-poll .p-late b { font-weight: 900; }
 
 /* The window itself: black letterbox around the 16:9 picture. */
 .projector-page { position: fixed; inset: 0; background: #000; display: grid; place-items: center; }
 .projector-page .frame { inline-size: min(100vw, 177.78vh); }
 .projector-page .fs {
   position: fixed; inset-block-start: 10px; inset-inline-end: 10px; z-index: 2;
-  font: 700 14px var(--font); background: var(--ink); color: var(--paper); border: 2px solid var(--paper); min-block-size: 44px; padding-inline: 14px;
+  font: 700 14px var(--font); background: var(--ink); color: #fff; border: 2px solid #fff; min-block-size: 44px; padding-inline: 14px;
   opacity: 0.7;
 }
 .projector-page .fs:hover, .projector-page .fs:focus-visible { opacity: 1; }
-.projector-page .gone { background: var(--paper); color: var(--ink); }
-.projector-page .gone h1 { font-size: 3.4cqw; }
-.projector-page .gone p { font-family: var(--font); font-size: 2.2cqw; color: var(--soft); margin: 0; }
+/* Out of the class's way once the mouse rests; it comes back on a move or on focus. */
+.projector-page.still .fs:not(:focus-visible) { opacity: 0; pointer-events: none; }
+.projector-page .fs:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.projector-page .gone { display: flex; flex-direction: column; justify-content: center; gap: 2cqw; padding: 6cqw 8cqw; border-block-start: 2cqw solid var(--stop); }
+.projector-page .gone h1 { font-family: var(--display); font-size: 4.4cqw; font-weight: 800; line-height: 1.1; }
+.projector-page .gone p { font-size: 2.6cqw; font-weight: 700; }

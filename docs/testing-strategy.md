@@ -44,6 +44,14 @@ Interface: `importRoster`, `claim`, `resetClaim`, `whoIs(token)`, and Session cr
 - **Sessions**: each Session gets a unique QR code, `/s/<code>`. Its start and end times are stored, and deleting it removes the Session. Every Session shows a Topic (checked with Feedback).
 - **Projector link**: `projectorCourse(secret)` resolves the Course's current link. A new link stops the old one resolving.
 
+### Projector
+
+Interface: `view(course)`, `takeOffScreen`, `connect` / `connected`.
+
+- **What it shows** follows what's happening, worked out from Check-in, the Polls and the Clock: the QR code and count exactly while a Check-in window is open (gone at midnight); a Poll as soon as it opens (by hand, on schedule, Reopened or Restarted), with the QR in the corner while Check-in is open; its results once shared. The newest replaces the last.
+- **Take off screen** clears the Poll or results, never the QR while Check-in is open; the next Poll or shared results go up again.
+- **Presence**: connected while any projector's live connection for the Course is open; the Lecturer hears when that changes.
+
 ### Attendance
 
 Interface: `openWindow(session, {ipv4, ipv6})`, `closeWindow`, `checkIn → Present | Pending | Held`, `approveNetwork`, `mark`, `allowHeld`, `keepAbsent`, `sheet`, `exportXlsx`, `isPresent`.

@@ -56,7 +56,7 @@ export const session = sqliteTable(
     end: text("end").notNull(),
     /** The fixed code in the Session's QR link, https://cc.ofeq.dev/s/<code>. */
     qrCode: text("qr_code").notNull(),
-    /** What the Projector window shows under any Poll ("qr" or "blank"; "poll" is the old Poll mode, read as "blank"). Null until set. */
+    /** Unused since #83 (the projector follows Check-in and the Polls); kept because migrations are additive. */
     projectorMode: text("projector_mode", { enum: ["qr", "poll", "blank"] }),
     /** The Poll shown on top of the mode. Feedback owns Polls, so there is no cross-module foreign key. */
     projectedPollId: integer("projected_poll_id"),

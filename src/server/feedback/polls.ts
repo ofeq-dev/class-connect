@@ -112,6 +112,12 @@ export interface PollOps {
   sessionPolls(sessionId: number): LecturerPoll[];
   /** A Student's Polls tab: open ones (oldest first), then closed ones' results (newest first). */
   studentPolls(courseId: number, rosterEntryId: number): { open: StudentPoll[]; closed: StudentPoll[] };
+  /**
+   * The Poll that most recently opened (by hand, on schedule, Reopened or Restarted) or had its
+   * results shared, and when: the projector shows it until something newer replaces it. Today's
+   * only, so each day's class starts with a clear projector.
+   */
+  lastShown(courseId: number): { pollId: number; at: Date } | null;
   /** The earliest scheduled open or close strictly after `after`, for the next-event timer. */
   nextMoment(after: Date): Date | null;
   /** Publishes poll.changed for every scheduled open or close in (since, until]; changes nothing. */
@@ -539,6 +545,21 @@ export function createPollOps({
           .filter((p) => p.status === "closed")
           .sort((a, b) => closedAt.get(b.id)! - closedAt.get(a.id)! || b.id - a.id),
       };
+    },
+
+    lastShown(courseId) {
+      const now = clock.now();
+      const today = localDate(now, timeZone);
+      const rows = courseRows(courseId);
+      let last: { pollId: number; at: Date } | null = null;
+      for (const row of rows) {
+        const { opensAt } = moments(row, rows);
+        for (const at of [opensAt, row.resultsSharedAt]) {
+          if (!at || at > now || localDate(at, timeZone) !== today) continue;
+          if (!last || at > last.at || (at.getTime() === last.at.getTime() && row.id > last.pollId)) last = { pollId: row.id, at };
+        }
+      }
+      return last;
     },
 
     nextMoment(after) {

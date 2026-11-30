@@ -8,7 +8,8 @@ import { useState } from "react";
 import { api, ok } from "../api";
 import { useToast } from "../ui/toast";
 import { useConfirm } from "../ui/confirm";
-import { currentPoll, useProjector, useSessionPolls, useSessions, useTopics, type LecturerPoll } from "./queries";
+import { currentPoll, useSessionPolls, useSessions, useTopics, type LecturerPoll } from "./queries";
+import { Plate } from "../ui/marks";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -17,13 +18,13 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
  * scheduled, else the most recent), the rest behind "All polls (n)", and "+ New poll" always. Closing
  * ends voting; then Reopen (Votes kept), Restart (Votes cleared) or Share results. Only one Poll is
  * open at a time: when an action closes another, a toast says so with Undo (reopening it).
- * "Show on projector" puts the Poll over the header's Show QR switch.
+ * The projector follows: a Poll goes up when it opens and its results when shared (the live header's
+ * Take off screen clears them).
  */
 export function PollColumn(props: { courseId: string; sessionId: string }) {
   const { courseId, sessionId } = props;
   const client = useQueryClient();
   const polls = useSessionPolls(courseId, sessionId);
-  const projector = useProjector(courseId);
   const [focus, setFocus] = useState<number | null>(null);
   const [form, setForm] = useState<FormState | null>(null);
   const [listOpen, setListOpen] = useState(false);
@@ -70,26 +71,11 @@ export function PollColumn(props: { courseId: string; sessionId: string }) {
     }
     action.mutate({ id: p.id, verb });
   };
-  const project = useMutation({
-    mutationFn: async (pollId: number | null) =>
-      ok(
-        await api.api.lecturer.courses[":courseId"].sessions[":sessionId"].$patch({
-          param: { courseId, sessionId },
-          json: { projectedPollId: pollId },
-        }),
-      ),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["projector"] }),
-  });
-
-  const view = projector.data?.view;
-  const onScreen = (p: LecturerPoll) => view?.sessionId === Number(sessionId) && view.poll?.id === p.id;
-
-  const error = action.error ?? project.error;
+  const error = action.error;
   return (
-    <section className="sec" data-s="poll" aria-busy={!polls.data}>
-      <div className="sec-head">
-        <h2><span className="hl">Poll</span></h2>
-      </div>
+    <section data-s="poll" aria-busy={!polls.data}>
+      <Plate title="Poll">{current && current.status !== "draft" && current.status !== "scheduled" && <span className="meta num">{plural(current.votes, "vote")}</span>}</Plate>
+      <div className="body">
       {polls.error && <p className="error">{polls.error.message}</p>}
       {form ? (
         <PollForm
@@ -109,10 +95,8 @@ export function PollColumn(props: { courseId: string; sessionId: string }) {
           <>
             <Glance
               poll={current}
-              onScreen={current ? onScreen(current) : false}
-              busy={action.isPending || project.isPending}
+              busy={action.isPending}
               act={(verb) => current && act(current, verb)}
-              project={(show) => current && project.mutate(show ? current.id : null)}
               edit={() => current && setForm(formFrom(current))}
             />
             <button className="btn" onClick={() => setForm(blankForm())}>+ New poll</button>
@@ -153,6 +137,7 @@ export function PollColumn(props: { courseId: string; sessionId: string }) {
           )}
         </>
       )}
+      </div>
     </section>
   );
 }
@@ -187,20 +172,13 @@ function Bars({ poll }: { poll: LecturerPoll }) {
 
 function Glance(props: {
   poll: LecturerPoll | undefined;
-  onScreen: boolean;
   busy: boolean;
   act: (verb: "open" | "reopen" | "restart" | "close" | "share" | "copy") => void;
-  project: (show: boolean) => void;
   edit: () => void;
 }) {
-  const { poll: p, onScreen, busy } = props;
+  const { poll: p, busy } = props;
   if (!p) return <p className="empty">No poll running.</p>;
   const question = <div className="poll-q" dir="auto">{p.question || "Untitled poll"}</div>;
-  const projectorButton = onScreen ? (
-    <button className="btn" disabled={busy} onClick={() => props.project(false)}>Hide from projector</button>
-  ) : (
-    <button className="btn" disabled={busy} onClick={() => props.project(true)}>Show on projector</button>
-  );
 
   if (p.status === "open") {
     return (
@@ -216,7 +194,6 @@ function Glance(props: {
         <Bars poll={p} />
         <div className="row">
           <button className="btn primary" disabled={busy} onClick={() => props.act("close")}>Close poll</button>
-          {projectorButton}
           <button className="link small" onClick={props.edit}>Edit</button>
         </div>
       </>
@@ -246,7 +223,6 @@ function Glance(props: {
           </div>
         )}
         <div className="row">
-          {projectorButton}
           {!p.shared && <button className="link small" onClick={props.edit}>Edit</button>}
           {!p.rerunnable && <button className="link small" disabled={busy} onClick={() => props.act("copy")}>Copy</button>}
         </div>
