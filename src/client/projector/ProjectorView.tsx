@@ -51,7 +51,7 @@ function Meter({ lit, total }: { lit: number; total: number }) {
 
 /**
  * What the class sees, at 16:9 and always ink on white: the projector follows what's happening.
- * - Nothing up: the Course name and "Waiting for the Lecturer".
+ * - Nothing up: the Course name and "Nothing on screen yet".
  * - Check-in open: a big QR code, the Word link and the checked-in count.
  * - A Poll (open or closed) or its shared results: full screen, with its own QR in the side
  *   column, and the Check-in QR under it while Check-in is open.
@@ -63,7 +63,7 @@ export function ProjectorView({ view, origin, live }: { view: View; origin: stri
   return (
     <div className="proj p-idle">
       <h2>{view.courseName}</h2>
-      <p className="p-wait">Waiting for the Lecturer</p>
+      <p className="p-wait">Nothing on screen yet</p>
       <p className={`p-conn${live ? "" : " off"}`} role="status">
         {live ? "Connected" : "Reconnecting…"}
       </p>

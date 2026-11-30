@@ -106,7 +106,7 @@ test("Prepare, Start Session and a projector that follows what's happening", asy
   await page.getByRole("button", { name: "Close check-in" }).click();
   await expect(status).toHaveText("Check-in closed");
   await expect(page.getByRole("button", { name: "Reopen check-in" })).toBeVisible();
-  await expect(projector.getByText("Waiting for the Lecturer")).toBeVisible();
+  await expect(projector.getByText("Nothing on screen yet")).toBeVisible();
   await expect(header).toContainText("On screen: Nothing");
   await axe(projector);
 
