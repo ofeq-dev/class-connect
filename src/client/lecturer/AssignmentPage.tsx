@@ -90,17 +90,19 @@ function AssignmentScreen({ assignmentId }: { assignmentId: string }) {
       <header className="top">
         <div className="top-stack">
           <Link className="crumb" to={`/lecturer/courses/${courseId}`}>← {course.data?.name ?? "Course"}</Link>
-          <h1 className="title">{data?.title ?? "Assignment"}</h1>
+          <div className="title-row">
+            <h1 className="title">{data?.title ?? "Assignment"}</h1>
+            {data && <AssignmentStateTag state={data.state} />}
+            {data && !data.releasedAt && (
+              <button type="button" className="btn sm" onClick={() => setEditing(true)}>Edit Assignment</button>
+            )}
+          </div>
           {data && (
             <p className="meta nowrap">
               {data.state === "open" ? "Due" : "Was due"} <Time className="num" at={data.dueAt} format="instant" />
             </p>
           )}
         </div>
-        {data && <AssignmentStateTag state={data.state} />}
-        {data && !data.releasedAt && (
-          <button type="button" className="btn" onClick={() => setEditing(true)}>Edit Assignment</button>
-        )}
         <CourseMenu courseId={courseId} />
         <AccountMenu />
       </header>

@@ -25,6 +25,8 @@
 .st .btn.big { inline-size: 100%; }
 .st .eyebrow { color: var(--muted); font-size: 14px; margin: 0; }
 .st .empty { color: var(--muted); font-size: 16px; }
+/* Every target on the phone is at least 44px tall, text links included. */
+.st button.link { min-block-size: 44px; }
 .st .err { color: var(--warn); font-weight: 700; font-size: 15px; }
 
 /* One lined sheet for the claim flow and the welcome page. */
@@ -91,6 +93,11 @@
   padding-block: 0 calc(12px + env(safe-area-inset-bottom, 0px));
   padding-inline: 12px;
   background: var(--desk);
+  /* A rule along the top, so the bar stays distinct while the sheet scrolls under it. Pulled up over the
+     sheet's own bottom rule, so the two never show as a double line at the end of the page. */
+  border-block-start: var(--rule-w) solid var(--ink);
+  margin-block-start: calc(-1 * var(--rule-w));
+  box-shadow: 0 -6px 14px -8px var(--shadow);
 }
 .tab {
   position: relative;

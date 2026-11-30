@@ -86,7 +86,7 @@ export function CommentTab({ myName, today }: { myName: string; today: string })
           </span>
           <button
             type="button"
-            className="switch"
+            className="switch warn-off"
             role="switch"
             aria-checked={anonymous}
             aria-label="Send anonymously"

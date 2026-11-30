@@ -6,6 +6,7 @@ import type { Db } from "../db";
 import {
   classSummary,
   draftCriteria,
+  type ClassSummaryInput,
   reviewSubmission,
   type ReviewSubmissionInput,
 } from "../homework";
@@ -142,6 +143,22 @@ function derivedReview({ criteria, text }: ReviewSubmissionInput) {
   };
 }
 
+const GENERIC_MISTAKES = [
+  (c: string) => `${c}: several answers name the idea without a concrete example from the brief.`,
+  (c: string) => `${c}: answers are often too vague to check, such as "fast" or "easy" with no number.`,
+  (c: string) => `${c}: some answers cover only one side; read the Criterion again for what's missing.`,
+];
+
+/** For an Assignment the canned class summary isn't about: one mistake per Criterion the class found hardest. */
+function genericClassSummary({ criteria, reviews }: ClassSummaryInput) {
+  const struggled = criteria
+    .map((c, i) => ({ c, misses: reviews.filter((r) => r[i] && r[i]!.level !== "secure").length }))
+    .filter((x) => x.misses > 0)
+    .sort((a, b) => b.misses - a.misses)
+    .slice(0, 5);
+  return { commonMistakes: struggled.map((x, i) => GENERIC_MISTAKES[i % GENERIC_MISTAKES.length]!(x.c)) };
+}
+
 export interface RehearsalGatewayDeps {
   db: Db;
   clock: Clock;
@@ -165,7 +182,10 @@ export function scriptRehearsalReplies(gateway: ScriptedGateway, fixtures: Rehea
     (input.criteria.length === fixtures.reviewCriteriaCount && fixtures.reviews.get(submissionKey(input.text))) ||
     derivedReview(input),
   );
-  gateway.reply(classSummary.name, fixtures.classSummary);
+  // The canned class summary is about Assignment 2's use cases, so only an Assignment with its Criteria count gets it.
+  gateway.reply(classSummary.name, (input: ClassSummaryInput) =>
+    input.criteria.length === fixtures.reviewCriteriaCount ? fixtures.classSummary : genericClassSummary(input),
+  );
   gateway.reply(draftCriteria.name, fixtures.draftCriteria);
 }
 
