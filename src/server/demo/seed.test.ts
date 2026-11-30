@@ -92,6 +92,33 @@ describe("seed:demo on a fresh database", () => {
     expect(comments.some((c) => c.author === null) && comments.some((c) => c.author !== null)).toBe(true);
   });
 
+  it("fills every past Session of every demo Course with Comments and a shared Poll", () => {
+    for (const c of t.modules.course.listCourses(t.lecturer.id)) {
+      const held = t.modules.course.listSessions(c.id).filter((x) => x.date < OPTIONS.date);
+      const topics = t.modules.feedback.listTopics(c.id);
+      for (const session of held) {
+        const topicId = topics.find((x) => x.sessionId === session.id)!.id;
+        expect(t.modules.feedback.listComments(c.id, { topicId }).length).toBeGreaterThanOrEqual(4);
+        expect(t.modules.feedback.sessionPolls(session.id).some((p) => p.shared && p.votes > 0)).toBe(true);
+      }
+    }
+    const general = t.modules.feedback.listTopics(seeded.courseId).find((x) => x.kind === "general")!;
+    expect(t.modules.feedback.listComments(seeded.courseId, { topicId: general.id }).length).toBeGreaterThan(0);
+  });
+
+  it("shares two earlier Assignments: the warm-up matched, Assignment 1 with Help waiting to match", () => {
+    const rows = t.modules.homework.forCourse(seeded.courseId);
+    const view = (title: string) => t.modules.homework.lecturerView(rows.find((r) => r.title === title)!.id);
+    const warmUp = view("Warm-up: stakeholders");
+    expect(warmUp.help.matches.length).toBeGreaterThan(0);
+    const first = view("Assignment 1");
+    expect(first.releasedAt).not.toBeNull();
+    expect(first.help.matches).toHaveLength(0);
+    expect(first.help.requests.length).toBeGreaterThan(0);
+    expect(first.help.offers.length).toBeGreaterThan(0);
+    expect(new Set(first.help.requests.map((r) => r.criterionId)).size).toBeGreaterThan(1);
+  });
+
   it("puts a ready draft and an incomplete draft on the demo Session, after a past closed Poll", () => {
     const polls = t.modules.feedback.sessionPolls(seeded.demoSessionId);
     const pace = polls.find((p) => p.question === "How is the pace so far?");

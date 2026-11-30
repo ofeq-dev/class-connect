@@ -76,15 +76,9 @@ You need **Node 22.12 or newer** and git. Nothing else: the database is a SQLite
 git clone https://github.com/ofeq-dev/class-connect.git
 cd class-connect
 npm install
-cp .env.example .env
 ```
 
-Fill in the two secrets in `.env`:
-
-```sh
-npm run hash-password -- 'choose-a-password'   # paste the output into LECTURER_PASSWORD_HASH
-openssl rand -hex 32                           # paste the output into COOKIE_SECRET
-```
+The first `npm run seed:demo` or `npm run dev` creates `.env` from `.env.example` and fills in the two secrets, printing a generated Lecturer password once (`npm run setup` does just that step; set your own with `npm run hash-password -- '<password>'` into `LECTURER_PASSWORD_HASH`).
 
 Seed the demo Courses for today, starting now (times are 24-hour, in `APP_TIME_ZONE`):
 
@@ -107,7 +101,7 @@ npm run build
 npm start          # serves everything on http://127.0.0.1:3000
 ```
 
-and open <http://localhost:3000/lecturer>. Sign in with the Lecturer ID and your password.
+and open <http://localhost:3000/lecturer>. Sign in with the Lecturer ID and the password `.env` was set up with.
 
 To try the Student side on the same computer, open the Session's QR link (or `/` and type the three-word Word link) in a private window and claim one of the seeded Student IDs (1001–1040). To use real phones, read on.
 

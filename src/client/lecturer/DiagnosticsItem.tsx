@@ -6,7 +6,7 @@ export function DiagnosticsItem() {
   return (
     <button type="button" aria-pressed={on} className="menu-check" onClick={() => setDiagnostics(!on)}>
       <span className="grow">Diagnostics</span>
-      <span className={on ? "chip c-ok" : "chip c-mute"} aria-hidden="true">{on ? "On" : "Off"}</span>
+      <span className={on ? "chip c-go" : "chip c-mute"} aria-hidden="true">{on ? "On" : "Off"}</span>
     </button>
   );
 }

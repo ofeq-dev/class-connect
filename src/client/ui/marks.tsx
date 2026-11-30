@@ -21,8 +21,8 @@ export function Status({ children, off }: { children: ReactNode; off?: boolean }
 }
 
 /** A tag: a bordered label for a state; `todo` is the yellow "waiting on you" swipe. */
-export function Tag({ children, todo }: { children: ReactNode; todo?: boolean }) {
-  return <span className={`tag${todo ? " todo" : ""}`}>{children}</span>;
+export function Tag({ children, todo, go }: { children: ReactNode; todo?: boolean; go?: boolean }) {
+  return <span className={`tag${todo ? " todo" : ""}${go ? " go" : ""}`}>{children}</span>;
 }
 
 /** A rubber stamp for things already shared ("Shared", "Reviews shared"). */

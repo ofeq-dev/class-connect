@@ -111,6 +111,205 @@ const ASSIGNMENT = {
   criteria: ["Actors", "Goals", "Main flow", "Alternative flows"],
 };
 
+/** A seeded Comment: who (Student ID), minutes into the Session, a typed text or a quick reaction, and where it ended up. */
+interface SeedComment {
+  id: string;
+  min: number;
+  text?: string;
+  reaction?: "too-fast" | "repeat" | "lost" | "cant-hear";
+  anonymous?: true;
+  status?: "addressed" | "ignored";
+}
+
+/**
+ * The main Course's past Sessions beyond the scripted ones in `seedDemo`, so the Comments page,
+ * filters and each past Session's view are full: questions, quick reactions (some grouped), a few in
+ * Hebrew, Arabic and Russian, anonymous ones, and a mix of New, Addressed and Ignored.
+ */
+const MAIN_COMMENTS: SeedComment[][] = [
+  [
+    { id: "1004", min: 5, reaction: "cant-hear" },
+    { id: "1017", min: 6, reaction: "cant-hear", anonymous: true, status: "addressed" },
+    { id: "1001", min: 12, text: "Is attendance part of the grade?", status: "addressed" },
+    { id: "1036", min: 22, text: "Which textbook chapters go with this week?" },
+    { id: "1012", min: 31, text: "האם ההרצאות מוקלטות?", status: "addressed" },
+    { id: "1009", min: 44, text: "What's the difference between a stakeholder and a user?", status: "addressed" },
+    { id: "1025", min: 52, reaction: "lost", anonymous: true },
+    { id: "1033", min: 58, text: "Can we form project groups across lab sections?" },
+    { id: "1021", min: 70, text: "The projector is a bit blurry from the back row.", anonymous: true, status: "ignored" },
+    { id: "1040", min: 82, text: "Thanks, the stakeholder map example really helped." },
+  ],
+  [
+    { id: "1014", min: 8, text: "Is a performance target like \"under 2 seconds\" functional or non-functional?", status: "addressed" },
+    { id: "1028", min: 15, reaction: "repeat", anonymous: true, status: "addressed" },
+    { id: "1035", min: 16, reaction: "repeat", status: "addressed" },
+    { id: "1012", min: 17, reaction: "repeat", anonymous: true, status: "addressed" },
+    { id: "1023", min: 26, text: "Что значит «прослеживаемость требований»?", status: "addressed" },
+    { id: "1003", min: 33, text: "Should every requirement be testable?" },
+    { id: "1038", min: 47, text: "How detailed should the SRS be for the project?" },
+    { id: "1016", min: 55, reaction: "lost" },
+    { id: "1030", min: 56, reaction: "lost", anonymous: true },
+    { id: "1005", min: 63, text: "Could we get an example SRS from a previous year?", status: "addressed" },
+    { id: "1022", min: 74, text: "هل يمكن تسليم المشروع باللغة العربية؟", anonymous: true },
+    { id: "1018", min: 88, text: "Will the quiz cover non-functional requirements too?" },
+  ],
+  [
+    { id: "1008", min: 6, text: "Are use case diagrams the same as UML activity diagrams?", status: "addressed" },
+    { id: "1026", min: 18, text: "When should I use «include» and when «extend»?", status: "addressed" },
+    { id: "1039", min: 24, reaction: "lost", anonymous: true },
+    { id: "1013", min: 25, reaction: "lost" },
+    { id: "1034", min: 41, text: "Can an actor be another system, not a person?", status: "addressed" },
+    { id: "1002", min: 49, text: "איך מחליטים מה הגבול של המערכת?" },
+    { id: "1029", min: 57, reaction: "cant-hear", anonymous: true, status: "addressed" },
+    { id: "1037", min: 66, text: "Is the diagram tool on the lab machines free for students?", status: "ignored" },
+    { id: "1006", min: 72, text: "Could you show the bike-share diagram again at the end?" },
+    { id: "1032", min: 85, text: "Which diagram types are in the exam?", anonymous: true },
+  ],
+  [
+    { id: "1010", min: 9, text: "Do preconditions count as part of the main flow?", status: "addressed" },
+    { id: "1015", min: 19, reaction: "too-fast", anonymous: true },
+    { id: "1020", min: 20, reaction: "too-fast" },
+    { id: "1028", min: 34, text: "How many alternative flows is too many?" },
+    { id: "1019", min: 42, text: "Можно ли писать основной поток в виде таблицы?", status: "addressed" },
+    { id: "1011", min: 51, text: "Should the main flow mention the UI, like \"clicks the button\"?", status: "addressed" },
+    { id: "1035", min: 68, reaction: "repeat", anonymous: true },
+    { id: "1004", min: 74, text: "متى سيتم نشر ملخص المحاضرة؟", status: "addressed" },
+    { id: "1038", min: 86, text: "Great session, the worked example made it click." },
+  ],
+];
+
+/** Comments on General and on the Assignment 2 Topic, between Sessions. Days after the first past Session. */
+const GENERAL_COMMENTS: (SeedComment & { day: number })[] = [
+  { id: "1016", day: 2, min: 0, text: "Where are the lab exercises posted?", status: "addressed" },
+  { id: "1027", day: 9, min: 0, text: "Could office hours move to after the lecture?", anonymous: true },
+  { id: "1003", day: 16, min: 0, text: "Is there a practice exam?" },
+  { id: "1039", day: 17, min: 0, text: "The Wi-Fi in the lecture hall keeps dropping.", anonymous: true, status: "ignored" },
+];
+const ASSIGNMENT_COMMENTS: (SeedComment & { day: number })[] = [
+  { id: "1018", day: 22, min: 0, text: "Can the actors be described in a table instead of prose?", status: "addressed" },
+  { id: "1025", day: 23, min: 0, text: "Is there a word limit for Assignment 2?", anonymous: true },
+  { id: "1009", day: 24, min: 0, text: "Можно ли сдать задание на день позже по болезни?" },
+];
+
+/** A closed, shared Poll in each of the first three past Sessions (the fourth is scripted in `seedDemo`). */
+const PAST_POLLS: { min: number; question: string; options: string[] }[] = [
+  { min: 50, question: "How much software engineering have you done before?", options: ["None", "A course project", "An internship", "A job"] },
+  { min: 60, question: "Which is a non-functional requirement?", options: ["Users can reset a password", "Pages load in under 2 s", "Admins can export a report"] },
+  { min: 55, question: "Is the bike-share payment system an actor?", options: ["Yes, a supporting actor", "No, it's inside the system", "Not sure"] },
+];
+
+/** The other demo Courses' held Sessions: a few Comments and one shared Poll each. */
+const OTHER_CONTENT: Record<string, { comments: { text?: string; reaction?: SeedComment["reaction"]; anonymous?: true; status?: SeedComment["status"] }[][]; polls: { question: string; options: string[] }[] }> = {
+  "Data Structures (demo)": {
+    comments: [
+      [
+        { text: "Is an ArrayList a linked list underneath?", status: "addressed" },
+        { reaction: "too-fast", anonymous: true },
+        { reaction: "too-fast" },
+        { text: "Can we use Python for the assignments?", status: "addressed" },
+        { text: "מה הסיבוכיות של הכנסה לאמצע מערך?" },
+      ],
+      [
+        { text: "Why is a hash table lookup O(1) if there are collisions?", status: "addressed" },
+        { reaction: "lost", anonymous: true },
+        { text: "Could you redraw the chaining example?", status: "addressed" },
+        { text: "Будет ли на экзамене открытая адресация?", anonymous: true },
+      ],
+      [
+        { text: "What's the difference between a BST and a heap?", status: "addressed" },
+        { reaction: "repeat" },
+        { text: "Is the AVL rotation on the exam?" },
+        { text: "The room is too warm.", anonymous: true, status: "ignored" },
+        { text: "كيف نختار بين شجرة وجدول تجزئة؟" },
+      ],
+    ],
+    polls: [
+      { question: "Which is faster for random access?", options: ["Array", "Linked list", "The same"] },
+      { question: "What's the worst case of a hash lookup?", options: ["O(1)", "O(log n)", "O(n)"] },
+      { question: "Which structure would you use for a priority queue?", options: ["Sorted array", "Heap", "BST", "Linked list"] },
+    ],
+  },
+  "Human–Computer Interaction (demo)": {
+    comments: [
+      [
+        { text: "Do we have to recruit our own usability testers?", status: "addressed" },
+        { text: "Can the prototype be on paper?", status: "addressed" },
+        { reaction: "cant-hear", anonymous: true },
+        { text: "האם אפשר להגיש בזוגות?" },
+      ],
+      [
+        { text: "How many of Nielsen's heuristics do we need to cite?", status: "addressed" },
+        { reaction: "too-fast", anonymous: true },
+        { text: "Is Figma allowed for the prototype?" },
+        { text: "هل هناك أمثلة على تقييم سابق؟", anonymous: true },
+      ],
+      [
+        { text: "What's a good number of participants for a think-aloud test?", status: "addressed" },
+        { reaction: "lost" },
+        { text: "Can we see last year's best project?" },
+        { text: "Спасибо за разбор примеров!" },
+        { text: "Too many slides today.", anonymous: true, status: "ignored" },
+      ],
+    ],
+    polls: [
+      { question: "Have you run a usability test before?", options: ["Yes", "No"] },
+      { question: "Which heuristic is broken most often?", options: ["Visibility of status", "Error prevention", "Consistency", "Recognition over recall"] },
+      { question: "How many test participants find most problems?", options: ["1–2", "About 5", "20+"] },
+    ],
+  },
+};
+
+/**
+ * Two earlier Assignments whose Reviews are already shared, so Help has something to match: the
+ * warm-up was matched weeks ago, and Assignment 1 has Help requests and offers waiting, matched at
+ * its deadline the day after the demo or with Match now. Their Reviews come from the fake LLM's
+ * text-derived levels, so the seed reads them back to choose who asks and who offers.
+ */
+const EARLIER_ASSIGNMENTS = [
+  {
+    title: "Warm-up: stakeholders",
+    instructions:
+      "Name two stakeholders of the campus bike-share system in the brief. For each, say what they need from it " +
+      "and one thing that would make them stop using it.",
+    criteria: ["Stakeholders", "Needs", "Risks"],
+    submissions: [
+      ["1001", "Commuting students need a bike within five minutes of a lecture hall. Campus security needs to know who has each bike. Students would stop if bikes were often broken; security would object if bikes were left blocking fire exits."],
+      ["1002", "The two stakeholders are the student rider and the maintenance team. Riders want unlocking to be quick from a phone. Maintenance wants reports of flat tyres with the dock number. If repairs took a week riders would give up."],
+      ["1003", "First: staff who cycle between buildings, who need docks at the admin offices too. Second: the university finance office, who need the scheme to cover its costs. Staff leave if docks are always empty at 9am."],
+      ["1004", "Visitors on open days want to rent without a student card. The IT department wants the app to use the existing campus login. Visitors stop if signup takes longer than walking."],
+      ["1005", "Disabled students need adapted tricycles bookable in advance. The sustainability office wants usage numbers to report carbon savings. If adapted bikes are never available the first group is excluded entirely."],
+      ["1006", "Riders and the company that runs the docks. Riders need it cheap. The company needs it profitable."],
+      ["1008", "Night-shift lab staff need bikes after midnight when buses stop. Residence managers need docks that don't block the bins. Lab staff would stop using it if the app locked them out after 11pm."],
+      ["1009", "Международные студенты: им нужен интерфейс на нескольких языках. Охрана кампуса: им нужен журнал аренды. Студенты уйдут, если оплата требует местной банковской карты."],
+      ["1011", "Lecturers who teach in two buildings need a bike for the ten-minute gap. Grounds staff need docks placed away from lawns. If no bike is free at the hour change lecturers will drive instead."],
+      ["1012", "סטודנטים שגרים מחוץ לקמפוס צריכים להחזיר אופניים בתחנת הרכבת. עיריית העיר צריכה שהאופניים לא יחסמו מדרכות. אם אין תחנה ליד הרכבת הם לא ישתמשו."],
+      ["1014", "Parents visiting their kids want simple pay-per-ride. The student union wants a free first half hour for members. Parents leave if they have to download yet another app."],
+      ["1015", "Cycling club members want to borrow road bikes for weekends. Insurance wants proof each rider accepted the terms. Club members stop if the bikes are too heavy for longer rides."],
+    ],
+  },
+  {
+    title: "Assignment 1",
+    instructions:
+      "Write five functional and three non-functional requirements for the campus bike-share system. Make each " +
+      "one testable, and say how you would test it.",
+    criteria: ["Functional requirements", "Non-functional requirements", "Testability"],
+    submissions: [
+      ["1001", "F1 A rider unlocks a bike by scanning its QR code. F2 A rider sees free bikes per dock on a map. F3 A rider reports a fault with a photo. F4 Staff mark a bike out of service. F5 A rider sees their past rides. N1 Unlocking takes under 3 seconds on 4G. N2 The map works at 200 % zoom. N3 99.5 % monthly uptime. Each is tested with a timed script or the uptime monitor."],
+      ["1003", "Functional: register with campus login; reserve a bike for 10 minutes; end a ride at any dock; pay per ride; get a receipt by email. Non-functional: secure storage of payment data, fast app, available in Hebrew and Arabic. Testing: user tests with five students."],
+      ["1004", "The system shall let riders reserve, unlock, return and pay, and let admins move bikes between docks. It should be fast, safe and easy. We test by asking users if they like it."],
+      ["1005", "1. Riders can book an adapted tricycle up to 24 h ahead. 2. Docks show a light when a bike is reserved. 3. The app warns when a ride passes 2 h. 4. Admins export monthly usage as CSV. 5. Riders rate a bike after a ride. Non-functional: WCAG 2.2 AA; booking confirmed within 1 s; data kept 12 months only. Tests: automated accessibility scan, load test of 500 bookings a minute, a retention job check."],
+      ["1006", "Rent bike. Return bike. Pay. It must be quick. Test it works."],
+      ["1008", "F: find nearest bike; unlock; lock at a dock; report a missing bike; extend a reservation. NF: battery-friendly location use, response under 2 s, works offline for unlock via Bluetooth. Each requirement gets an acceptance test written as given/when/then."],
+      ["1009", "Функциональные: регистрация, аренда, возврат, оплата, история поездок. Нефункциональные: интерфейс на трёх языках, время ответа менее 2 секунд, шифрование данных. Тестирование: ручные проверки по сценариям."],
+      ["1010", "Riders must be able to unlock bikes and pay; staff must see bike locations. The app must be reliable and not crash. Reliability is tested by running it for a week."],
+      ["1011", "F1 Unlock with student card at the dock. F2 Return to any dock and stop the timer. F3 Charge after the free 30 minutes. F4 Notify maintenance of a flat tyre. F5 Show dock capacity live. N1 Card read under 1 s. N2 No ride lost if the network drops during return. N3 Logs kept for audit. Tests: hardware bench test, a chaos test cutting the network mid-return, and an audit log query."],
+      ["1013", "Users can see a map of bikes and rent them. Admins can add docks. It should be secure and scale. I would test security with a penetration test."],
+      ["1016", "The rider reserves, unlocks and returns; the system charges and emails a receipt; staff rebalance docks. Non-functional: 2-second response, 1,000 concurrent users, GDPR-compliant deletion. Tests: timing in CI, a k6 load test, and a deletion request checked in the database."],
+      ["1018", "Functional requirements are rent, return and report. Non-functional requirements are usability and performance."],
+    ],
+  },
+] as const;
+
 /** A documentation address block (TEST-NET-2) stands in for the classroom network; TEST-NET-3 for mobile data. */
 const CLASSROOM = (n: number) => `198.51.100.${n}`;
 const MOBILE = (n: number) => `203.0.113.${n}`;
@@ -209,6 +408,40 @@ export async function seedDemo(deps: SeedDeps, options: SeedOptions): Promise<Se
     attendance.closeWindow(session.id);
   };
 
+  /** A Comment needs a claimed phone: claim, comment, and reset the Claim so every entry stays unclaimed. */
+  const commentAs = (courseId: number, who: RosterEntry, topicId: number, input: { text?: string; reaction?: string; anonymous?: boolean }) => {
+    const token = `seed-${courseId}-${who.studentId}`;
+    course.claim(courseId, who.studentId, token);
+    const made = feedback.comment(token, topicId, input);
+    course.resetClaim(courseId, who.id);
+    return made.id;
+  };
+
+  /** Comments at their moments, then each moved to its final status. */
+  const postComments = (courseId: number, items: { who: RosterEntry; topicId: number; at: Date; c: Omit<SeedComment, "id" | "min"> }[]) => {
+    for (const { who, topicId, at: when, c } of items) {
+      at(when);
+      const id = commentAs(courseId, who, topicId, { text: c.text, reaction: c.reaction, anonymous: c.anonymous });
+      if (c.status) feedback.setStatus(courseId, [id], c.status);
+    }
+  };
+
+  /** A Poll run in class: opened, voted on by most of those present, closed and its results shared. */
+  const runPoll = (courseId: number, session: Session, topicId: number, minute: number, poll: { question: string; options: string[] }, roster: RosterEntry[], seedN: number) => {
+    at(local(session.date, session.start, minute));
+    const made = feedback.createPoll(courseId, { topicId, question: poll.question, options: poll.options, opensAt: "now" });
+    roster.forEach((e, i) => {
+      if ((i + seedN) % 4 === 3 || !attendance.isPresent(session.id, e.id)) return;
+      // Lean towards one answer so the bars aren't flat.
+      const pick = (i * 7 + seedN) % 5 < 3 ? seedN % made.options.length : (i * 3 + seedN) % made.options.length;
+      feedback.vote(made.id, e.id, made.options[pick]!.id);
+    });
+    at(local(session.date, session.start, minute + 3));
+    feedback.closePoll(courseId, made.id);
+    feedback.shareResults(courseId, made.id);
+    return made;
+  };
+
   try {
     const pastDates = [28, 21, 14, 7].map((d) => addDays(options.date, -d));
     const upcomingDates = [7, 14].map((d) => addDays(options.date, d));
@@ -225,6 +458,21 @@ export async function seedDemo(deps: SeedDeps, options: SeedOptions): Promise<Se
         course.createSession(id, { date, start, end }),
       );
       sessions.slice(0, 3).forEach((session, s) => holdSession(session, s, otherRoster));
+      const content = OTHER_CONTENT[other.name]!;
+      const otherTopics = feedback.listTopics(id);
+      sessions.slice(0, 3).forEach((session, s) => {
+        const topicId = otherTopics.find((x) => x.sessionId === session.id)!.id;
+        postComments(
+          id,
+          content.comments[s]!.map((c, i) => ({
+            who: otherRoster[(i * 5 + s * 3) % otherRoster.length]!,
+            topicId,
+            at: local(session.date, start, 8 + i * 14),
+            c,
+          })),
+        );
+        runPoll(id, session, topicId, 45, content.polls[s]!, otherRoster, s + 1);
+      });
     }
 
     at(created);
@@ -241,46 +489,95 @@ export async function seedDemo(deps: SeedDeps, options: SeedOptions): Promise<Se
     const topicOf = (session: Session) => topics.find((x) => x.sessionId === session.id)!.id;
     const assignmentTopic = topics.find((x) => x.name === "Assignment 2")!.id;
 
-    /** A Comment needs a claimed phone: claim, comment, and reset the Claim so every entry stays unclaimed. */
-    const commentAs = (who: RosterEntry, topicId: number, input: { text?: string; reaction?: string; anonymous?: boolean }) => {
-      const token = `seed-${who.studentId}`;
-      course.claim(courseId, who.studentId, token);
-      const made = feedback.comment(token, topicId, input);
-      course.resetClaim(courseId, who.id);
-      return made.id;
-    };
-
     past.forEach((session, s) => holdSession(session, s, roster));
 
     const during = (session: Session, minutes: number) => at(local(session.date, session.start, minutes));
     const [s1, s2, s3, s4] = past as [Session, Session, Session, Session];
     during(s1, 15);
-    const slides = commentAs(entry("1013"), topicOf(s1), { text: "Could you post the slides after class?" });
-    const cold = commentAs(entry("1020"), topicOf(s1), { text: "It's very cold in the room today.", anonymous: true });
+    const slides = commentAs(courseId, entry("1013"), topicOf(s1), { text: "Could you post the slides after class?" });
+    const cold = commentAs(courseId, entry("1020"), topicOf(s1), { text: "It's very cold in the room today.", anonymous: true });
     feedback.setStatus(courseId, [slides], "addressed");
     feedback.setStatus(courseId, [cold], "ignored");
     during(s2, 40);
-    const nfr = commentAs(entry("1002"), topicOf(s2), {
+    const nfr = commentAs(courseId, entry("1002"), topicOf(s2), {
       text: "What's the difference between functional and non-functional requirements?",
     });
     feedback.setStatus(courseId, [nfr], "addressed");
-    commentAs(entry("1027"), topicOf(s2), { text: "There's a lot of text on the slides.", anonymous: true });
+    commentAs(courseId, entry("1027"), topicOf(s2), { text: "There's a lot of text on the slides.", anonymous: true });
     // A quick-reaction group: four "Too fast" in a few minutes, dealt with at once.
     const tooFast = ["1011", "1015", "1022", "1033"].map((id, i) => {
       during(s3, 30 + i);
-      return commentAs(entry(id), topicOf(s3), { reaction: "too-fast", anonymous: i % 2 === 1 });
+      return commentAs(courseId, entry(id), topicOf(s3), { reaction: "too-fast", anonymous: i % 2 === 1 });
     });
     feedback.setStatus(courseId, tooFast, "addressed");
-    commentAs(entry("1019"), topicOf(s3), { text: "Can we see an example of a non-functional requirement?" });
+    commentAs(courseId, entry("1019"), topicOf(s3), { text: "Can we see an example of a non-functional requirement?" });
     during(s4, 25);
-    const repeat = commentAs(entry("1024"), topicOf(s4), { text: "Can you repeat the part about extensions?", anonymous: true });
+    const repeat = commentAs(courseId, entry("1024"), topicOf(s4), { text: "Can you repeat the part about extensions?", anonymous: true });
     feedback.setStatus(courseId, [repeat], "addressed");
     during(s4, 80);
-    const pinned = commentAs(entry("1007"), topicOf(s4), {
+    const pinned = commentAs(courseId, entry("1007"), topicOf(s4), {
       text: "Will Assignment 2 need alternative flows for every use case?",
     });
     feedback.setStatus(courseId, [pinned], "pinned");
-    commentAs(entry("1031"), assignmentTopic, { text: "Can we hand in Assignment 2 as a PDF?" });
+    commentAs(courseId, entry("1031"), assignmentTopic, { text: "Can we hand in Assignment 2 as a PDF?" });
+
+    // The rest of each past Session's Comments and Polls, and the between-Sessions questions.
+    past.forEach((session, s) => {
+      postComments(
+        courseId,
+        MAIN_COMMENTS[s]!.map(({ id, min, ...c }) => ({ who: entry(id), topicId: topicOf(session), at: local(session.date, session.start, min), c })),
+      );
+      const poll = PAST_POLLS[s];
+      if (poll) runPoll(courseId, session, topicOf(session), poll.min, poll, roster, s);
+    });
+    const generalTopic = topics.find((x) => x.kind === "general")!.id;
+    const between = (list: typeof GENERAL_COMMENTS, topicId: number) =>
+      postComments(
+        courseId,
+        list.map(({ id, day, ...c }) => ({ who: entry(id), topicId, at: local(addDays(pastDates[0]!, day), "20:00", Number(id) % 60), c })),
+      );
+    between(GENERAL_COMMENTS, generalTopic);
+    between(ASSIGNMENT_COMMENTS, assignmentTopic);
+
+    // The earlier Assignments, re-enacted from set to shared (and the warm-up matched).
+    const assignmentsWithHelp = [
+      { spec: EARLIER_ASSIGNMENTS[0], set: s1, due: addDays(s2.date, -1), sharedOn: addDays(s2.date, 1), deadline: local(addDays(s2.date, 4), "12:00"), matchOnSeed: true },
+      { spec: EARLIER_ASSIGNMENTS[1], set: s2, due: addDays(s3.date, -1), sharedOn: addDays(s3.date, 1), deadline: local(addDays(options.date, 1), "12:00"), matchOnSeed: false },
+    ];
+    for (const a of assignmentsWithHelp) {
+      at(local(a.set.date, a.set.end, 10));
+      const dueAt = local(a.due, "23:59");
+      const id = homework.setAssignment(courseId, {
+        title: a.spec.title,
+        instructions: a.spec.instructions,
+        criteria: [...a.spec.criteria],
+        dueAt: dueAt.toISOString(),
+      }).id;
+      for (const [i, [studentId, text]] of a.spec.submissions.entries()) {
+        at(local(addDays(a.set.date, 1 + (i % 5)), "18:00", i * 23));
+        await homework.submit(id, entry(studentId).id, { text });
+      }
+      at(local(a.sharedOn, "09:00"));
+      homework.startReviewRun(id);
+      await jobs.runDue();
+      const reviewed = homework.lecturerView(id);
+      reviewed.submissions.filter((_, i) => i % 3 !== 2).forEach((sub) => homework.checkReview(id, sub.id));
+      at(local(a.sharedOn, "10:00"));
+      homework.release(id, a.deadline.toISOString(), { shareUnchecked: true });
+      // Over the next day, most of those not yet there ask for help and half of those who got it offer.
+      reviewed.submissions.forEach((sub, i) => {
+        sub.review.levels.forEach((l, c) => {
+          at(local(a.sharedOn, "12:00", i * 37 + c * 11));
+          if (l.level !== "secure" && (i + c) % 4 !== 3) homework.requestHelp(id, l.criterionId, sub.rosterEntryId);
+          else if (l.level === "secure" && (i + c) % 2 === 0) homework.offerHelp(id, l.criterionId, sub.rosterEntryId);
+        });
+      });
+      if (a.matchOnSeed) {
+        at(new Date(a.deadline.getTime() - 60 * MIN));
+        homework.matchNow(id);
+        await jobs.runDue();
+      }
+    }
 
     // Last Session's Poll, run and closed in class, its results shared.
     during(s4, 60);
@@ -352,6 +649,7 @@ export async function seedDemo(deps: SeedDeps, options: SeedOptions): Promise<Se
       `Seeded "${DEMO_COURSE_NAME}" (Course ${courseId}): 40 unclaimed Students (IDs 1001–1040), 4 past Sessions,`,
       `the demo Session on ${options.date} ${options.start}–${options.end} at /s/${demo.qrCode}, a lab ${lab.start}–${lab.end},`,
       `2 upcoming Sessions, and Assignment 2 due ${dueAt.toISOString()}.`,
+      `Earlier: "${EARLIER_ASSIGNMENTS[0].title}" with its Help matched, and "${EARLIER_ASSIGNMENTS[1].title}" with Help requests waiting (Match now on its page).`,
       `Also seeded ${OTHER_DEMO_COURSES.map((c) => `"${c.name}" (today ${c.today.start}–${c.today.end})`).join(" and ")},`,
       ...signInLine(deps.lecturerIdNumber ?? course.readLecturer(lecturerId).idNumber),
       "Demo IDs with a Submission (claim one on a phone to show Release and Help):",

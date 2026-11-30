@@ -31,6 +31,9 @@
   --stop-wash: #FCE6E7;
   --dis-bg: #E6E7EC;
   --dis-ink: #5A5F73;
+  --go: #18733A;
+  --go-dk: #0F5428;
+  --go-wash: #E3F4E8;
   --todo: #FFD84A;
   --todo-wash: #FFF4C7;
   --rule: #C7CEE6;
@@ -103,7 +106,7 @@ svg.i { inline-size: 20px; block-size: 20px; flex: none; }
 .stamp { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 1px; border: 2px solid currentColor; font-family: var(--display); font-weight: 800; font-size: 14px; letter-spacing: .01em; white-space: nowrap; transform: rotate(-3deg); }
 .stamp svg.i { inline-size: 16px; block-size: 16px; }
 .stamp.live { color: var(--mark); font-size: 15px; padding: 2px 10px 0; transform: rotate(-4deg); }
-.stamp.done { color: var(--ink); align-self: center; }
+.stamp.done { color: var(--go); align-self: center; }
 /* Ruled paper: one rule per 24px line box, at its foot, so a rule never crosses a glyph's body. */
 .ruled { line-height: var(--lh); background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--lh) - 1px), var(--rule) calc(var(--lh) - 1px) var(--lh)); }
 .ruled * { line-height: var(--lh); }
@@ -152,6 +155,8 @@ button.link { min-block-size: var(--target); }
 .status.off { display: flex; inline-size: auto; align-self: stretch; background: var(--tint); font-weight: 700; padding: 8px 12px; }
 .status.off::before { background: transparent; box-shadow: inset 0 0 0 2px var(--ink); }
 .tag { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 800; padding-block: 3px 1px; padding-inline: 9px; border: 2px solid var(--ink); white-space: nowrap; align-self: start; }
+/* Done and out with Students (a published summary): green. */
+.tag.go { border-color: var(--go); background: var(--go-wash); color: var(--go-dk); }
 .tag.todo { border-color: transparent; background: var(--swipe-todo) 0 50% / 100% 100% no-repeat; color: var(--ink); padding-block: 4px 2px; padding-inline: 14px; }
 :dir(rtl) .tag.todo { background-position: 100% 50%; }
 .badge { display: inline-flex; align-items: center; justify-content: center; min-inline-size: 24px; padding-block: 1px 0; padding-inline: 6px; margin-inline-start: 6px; background: var(--ink); color: var(--paper); font-size: 13px; font-weight: 900; line-height: 20px; }
@@ -195,6 +200,9 @@ button.link { min-block-size: var(--target); }
 .top > .tag { align-self: center; }
 .top .title { font-family: var(--display); font-weight: 800; font-stretch: 88%; font-size: 28px; line-height: 1.15; letter-spacing: -.015em; flex: 1; min-inline-size: 0; }
 .top-stack { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-inline-size: 0; }
+/* The page's own state and actions sit on the title's line, apart from the Course and Lecturer menus. */
+.title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.top .title-row .title { flex: 0 1 auto; }
 @media (max-width: 640px) { .top { padding: 8px 12px; } .top-stack { flex-basis: 100%; } .top .title { font-size: 24px; } }
 .crumb { color: var(--ink); font-weight: 600; text-underline-offset: 4px; align-self: flex-start; }
 .crumb:not(:hover) { text-decoration-thickness: 1px; }
@@ -252,12 +260,13 @@ input[type="checkbox"], input[type="radio"] { inline-size: 24px; block-size: 24p
 .dt-input { display: inline-flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; }
 
 /* ---------- date picker ---------- */
-.date-field { display: grid; gap: 8px; min-inline-size: 0; }
+.date-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-inline-size: 0; }
 .datebtn { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: start; cursor: pointer; white-space: nowrap; font-size: 19px; font-weight: 800; }
 .datebtn[aria-expanded="true"] { background: var(--tint); }
 .dt-input .date-field { inline-size: 15em; max-inline-size: 100%; }
 /* The month grid opens in the flow, pushing what follows down, so it never covers a dialog's buttons. */
-.pop { border: var(--rule-w) solid var(--ink); background: var(--paper); max-inline-size: 330px; font-weight: 400; }
+/* As wide as its month grid, even under a narrower field (the Due date's), but never wider than the screen. */
+.pop { border: var(--rule-w) solid var(--ink); background: var(--paper); inline-size: max-content; max-inline-size: min(330px, calc(100vw - 32px)); font-weight: 400; justify-self: start; }
 .pop .rdp-root { --cell: 40px; }
 .pop .rdp-months { position: relative; }
 .pop .rdp-month { display: grid; grid-template-columns: auto 1fr auto; align-items: center; }
@@ -338,12 +347,15 @@ a.card:hover { background: var(--tint); box-shadow: inset 0 -4px 0 var(--ink); }
 .list .grow { flex: 1; min-inline-size: 0; }
 .list a.grow { text-decoration-thickness: 1px; }
 .list a.grow:hover { text-decoration-thickness: 3px; }
-/* Old pill chips: now tags. Colour meanings only: done is ink, needs-you is yellow, bad is red. */
+/* Old pill chips: now tags. Colour meanings only: done is ink, needs-you is yellow, bad is red.
+   .chip.c-* outranks span.chip's paper background, which would otherwise leave .c-ok white on white. */
 span.chip { display: inline-block; min-block-size: 0; font-size: 13px; font-weight: 800; padding-block: 2px 0; padding-inline: 8px; border: 2px solid var(--ink); white-space: nowrap; cursor: default; background: var(--paper); }
-.c-ok { background: var(--ink); color: var(--paper); }
-.c-mute { border-color: var(--hair); color: var(--soft); }
-.c-warn { background: var(--todo); }
-.c-bad { border-color: var(--stop); color: var(--stop); background: var(--stop-wash); }
+.c-ok, .chip.c-ok { background: var(--ink); color: var(--paper); }
+.c-mute, .chip.c-mute { border-color: var(--hair); color: var(--soft); }
+.c-warn, .chip.c-warn { background: var(--todo); }
+/* Live or on: green, so an open Poll or a switched-on setting reads at a glance. */
+.c-go, .chip.c-go { border-color: var(--go); background: var(--go); color: var(--paper); }
+.c-bad, .chip.c-bad { border-color: var(--stop); color: var(--stop); background: var(--stop-wash); }
 .ib.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .ib.ok:hover { border-color: var(--ink); }
 .icons { display: flex; gap: 2px; flex: none; }
@@ -483,7 +495,10 @@ span.chip { display: inline-block; min-block-size: 0; font-size: 13px; font-weig
 /* The on/off switch (a button with role="switch"), shared by the Student and Lecturer screens. */
 .switch { flex: none; inline-size: 52px; block-size: 32px; border: 2px solid var(--ink); padding: 0; background: var(--paper); position: relative; cursor: pointer; }
 .switch::after { content: ""; position: absolute; inset-block-start: 4px; inset-inline-start: 4px; inline-size: 20px; block-size: 20px; background: var(--ink); }
-.switch[aria-checked="true"] { background: var(--ink); }
+.switch[aria-checked="true"] { background: var(--go); border-color: var(--go); }
+/* A switch whose off state has a cost (sending with your name) shows it in red. */
+.switch.warn-off[aria-checked="false"] { border-color: var(--stop); background: var(--stop-wash); }
+.switch.warn-off[aria-checked="false"]::after { background: var(--stop); }
 .switch[aria-checked="true"]::after { inset-inline-start: 24px; background: var(--paper); }
 .switch:disabled { border-color: var(--dis-bg); background: var(--dis-bg); cursor: not-allowed; }
 .switch:disabled::after { background: var(--dis-ink); }

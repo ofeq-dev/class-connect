@@ -22,7 +22,7 @@ function reviewState(r: ReviewData): { label: string; chip: string } {
   switch (r.status) {
     case "drafted":
       if (r.releasedAt) return { label: "Shared", chip: "" };
-      return r.checkedAt ? { label: "Checked", chip: "c-ok" } : { label: "Draft", chip: "c-warn" };
+      return r.checkedAt ? { label: "Checked", chip: "c-go" } : { label: "Draft", chip: "c-warn" };
     case "queued":
       return { label: "Queued", chip: "c-mute" };
     case "running":

@@ -151,7 +151,7 @@ export function HelpTables({ data }: { data: AssignmentData }) {
         {matches.length === 0 ? (
           <p className="empty">{data.matchedAt ? "Nobody was matched." : "Matches appear here after the Help match."}</p>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Matches">
             <table className="table">
               <thead><tr><th scope="col">Criterion</th><th scope="col">Student</th><th scope="col">Helper</th></tr></thead>
               <tbody>
@@ -171,7 +171,7 @@ export function HelpTables({ data }: { data: AssignmentData }) {
         {requests.length === 0 ? (
           <p className="empty">No Help requests yet.</p>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Help requests">
             <table className="table">
               <thead>
                 <tr><th scope="col">Criterion</th><th scope="col">Student</th><th scope="col">Level</th><th scope="col">Asked</th><th scope="col">Helper</th></tr>
@@ -195,7 +195,7 @@ export function HelpTables({ data }: { data: AssignmentData }) {
         {offers.length === 0 ? (
           <p className="empty">No offers yet.</p>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Helper offers">
             <table className="table">
               <thead><tr><th scope="col">Criterion</th><th scope="col">Helper</th><th scope="col">Offered</th><th scope="col">Helping</th></tr></thead>
               <tbody>

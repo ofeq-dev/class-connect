@@ -161,7 +161,7 @@ type Verb = "open" | "reopen" | "restart" | "close" | "share" | "copy";
 type PollChange = LecturerPoll & { closedPoll: { id: number; question: string } | null };
 
 function StatusChip({ poll }: { poll: LecturerPoll }) {
-  if (poll.status === "open") return <span className="chip c-ok">Open</span>;
+  if (poll.status === "open") return <span className="chip c-go">Open</span>;
   if (poll.status === "scheduled") return <span className="chip c-warn">{poll.opensAt ? <Time at={poll.opensAt} /> : "Scheduled"}</span>;
   if (poll.status === "closed") return <span className="chip c-mute">{poll.shared ? "Shared" : "Closed"}</span>;
   return <span className="chip c-mute">{poll.complete ? "Saved" : "Draft"}</span>;

@@ -102,11 +102,13 @@ export function SummaryPage() {
       <header className="top">
         <div className="top-stack">
           <Link className="crumb" to={`/lecturer/courses/${courseId}`}>← {course.data?.name ?? "Course"}</Link>
-          <h1 className="title">
-            Session summary{session.data && ` · ${formatDate(session.data.date)} ${session.data.start}`}
-          </h1>
+          <div className="title-row">
+            <h1 className="title">
+              Session summary{session.data && ` · ${formatDate(session.data.date)} ${session.data.start}`}
+            </h1>
+            {data && <Tag todo={data.state === "draft"} go={data.state === "published"}>{SUMMARY_STATE_LABEL[data.state]}</Tag>}
+          </div>
         </div>
-        {data && <Tag todo={data.state === "draft"}>{SUMMARY_STATE_LABEL[data.state]}</Tag>}
         <CourseMenu courseId={courseId} />
         <AccountMenu />
       </header>
@@ -231,7 +233,7 @@ export function SummaryPage() {
                           {v.author === "ai" ? "AI" : "Lecturer"}, <Time at={v.createdAt} format="instant" />
                         </span>
                       </span>
-                      {isPublished && <Tag>Published</Tag>}
+                      {isPublished && <Tag go>Published</Tag>}
                       <span className="v-act">
                       {v.id !== latest?.id && (
                         <button

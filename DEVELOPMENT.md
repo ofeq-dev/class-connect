@@ -4,10 +4,10 @@ Node 22.12 or newer.
 
 ```sh
 npm install
-cp .env.example .env          # LECTURER_ID_NUMBER is 123456789; fill in the two secrets:
-npm run hash-password -- <pw> # → LECTURER_PASSWORD_HASH
-                              # COOKIE_SECRET: any long random string
 npm run dev                   # Hono on :3000, Vite on :5173 (proxies /api and /healthz)
+                              # First run: creates .env (LECTURER_ID_NUMBER 123456789) and fills
+                              # in the secrets, printing the Lecturer password once. To choose one:
+                              # npm run hash-password -- <pw> → LECTURER_PASSWORD_HASH
 ```
 
 Open `http://localhost:5173/lecturer` and sign in with the Lecturer ID and password.
