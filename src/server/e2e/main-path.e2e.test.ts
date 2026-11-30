@@ -177,6 +177,8 @@ describe("A scheduled Poll", () => {
     const secret = (await get<{ secret: string }>(coursePath("/projector"), lecturer)).secret;
     const projector = await openSse(`${server.url}/api/projector/${secret}/events`, "");
     await projector.next();
+    // The Lecturer's screens hear that a projector connected.
+    expect(await s.console.nextMessage()).toEqual({ type: "projector.changed", id: courseId });
 
     const topicId = (await get<{ id: number }[]>(coursePath("/topics"), lecturer))[0]!.id;
     const poll = await send<LecturerPoll>(

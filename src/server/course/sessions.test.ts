@@ -63,9 +63,10 @@ describe("Sessions", () => {
     const s = aSession(t, courseId);
     t.modules.course.updateSession(s.id, { end: "12:00" });
     t.modules.course.deleteSession(s.id);
-    expect(t.fakes.events.published).toEqual(
-      Array(3).fill({ courseId, audience: "all", notice: { type: "session.changed", id: s.id } }),
-    );
+    const changed = { courseId, audience: "all", notice: { type: "session.changed", id: s.id } };
+    const projector = (audience: string) => ({ courseId, audience, notice: { type: "projector.changed", id: courseId } });
+    // Deleting it also tells the projector, in case its QR was up.
+    expect(t.fakes.events.published).toEqual([changed, changed, changed, projector("projector"), projector("lecturer")]);
   });
 
   it("finds the next Session: the first, by date and start, that hasn't ended yet", () => {

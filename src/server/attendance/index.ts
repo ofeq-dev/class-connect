@@ -130,6 +130,8 @@ export interface AttendanceModule {
   /** Opens (or reopens) the window with the Lecturer's addresses; one row per opening. */
   openWindow(sessionId: number, lecturer: LecturerAddresses): void;
   closeWindow(sessionId: number): void;
+  /** The Course's Session whose Check-in window is open (the last opened, if several are), or null. */
+  openCheckIn(courseId: number): { sessionId: number; openedAt: Date } | null;
   /**
    * Records a Check-in from a claimed phone: Present from a Classroom network, else Pending.
    * Refused ("check-in.closed") when the Check-in window isn't open.
@@ -439,6 +441,20 @@ export function createAttendanceModule({
       closeRow(current);
       changed(sessionId, "all", true);
       scheduleChanged();
+    },
+
+    openCheckIn(courseId) {
+      const sessionIds = course.listSessions(courseId).map((s) => s.id);
+      if (!sessionIds.length) return null;
+      const now = clock.now();
+      const open = db
+        .select()
+        .from(checkInWindow)
+        .where(and(inArray(checkInWindow.sessionId, sessionIds), isNull(checkInWindow.closedAt), gte(checkInWindow.openedAt, new Date(now.getTime() - 2 * DAY))))
+        .orderBy(desc(checkInWindow.openedAt), desc(checkInWindow.id))
+        .all()
+        .find((w) => isOpen(w, now));
+      return open ? { sessionId: open.sessionId, openedAt: open.openedAt } : null;
     },
 
     checkIn(sessionId, rosterEntryId, ip, deviceToken) {

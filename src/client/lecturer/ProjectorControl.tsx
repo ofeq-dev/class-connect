@@ -1,88 +1,70 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+import type { ProjectorView } from "../../server/http/projector";
 import { api, ok } from "../api";
-import { useProjectorLink, useProjectorWindow } from "./projectorWindow";
-import { formatDate, useSessions } from "./queries";
+import { useProjectorWindow } from "./projectorWindow";
+import { useProjector } from "./queries";
 
-type Mode = "qr" | "blank";
+/** The live header's read-only "On screen: …" line. */
+export function onScreen(view: ProjectorView | undefined): string {
+  if (!view) return "…";
+  if (view.poll) return `${view.poll.shared ? "Results" : "Poll"}: “${view.poll.question || "Untitled poll"}”`;
+  if (view.checkIn) return "QR code and count";
+  return "Nothing";
+}
 
 /**
- * The console header's projector control: a Show QR switch for this Session (the QR and checked-in
- * count; a Poll the Poll column shows sits on top, with the QR in its corner while the switch is on),
- * whether the window is open, and Open / Show window, Copy link and New link. The mode is server
- * state, so a classroom PC agrees too. (The live thumbnail was dropped after the 2026-11-28 rehearsal, #68.)
+ * The live header's projector part. It only reports: whether a projector is connected (from the
+ * server, through the projector's own live connection, so a classroom PC counts), and what is on
+ * screen, which follows Check-in and the Polls. Take off screen is the one control; Open window opens
+ * (or brings forward) the projector window in this browser. `openOnArrival` opens it once the link
+ * has loaded, for Start Session (the click on the Course page still counts as the user's gesture).
  */
-export function ProjectorControl(props: { courseId: string; sessionId: string }) {
-  const { courseId, sessionId } = props;
+export function ProjectorControl({ courseId, openOnArrival }: { courseId: string; openOnArrival?: boolean }) {
   const client = useQueryClient();
-  const link = useProjectorLink(courseId);
-  const projector = link.projector;
-  const sessions = useSessions(courseId);
-  const { open: windowOpen, blocked, openWindow } = useProjectorWindow(projector.data?.secret);
+  const projector = useProjector(courseId);
+  const secret = projector.data?.secret;
+  const { open: windowOpen, blocked, openWindow } = useProjectorWindow(secret);
 
-  const setMode = useMutation({
-    mutationFn: async (projectorMode: Mode) =>
-      ok(
-        await api.api.lecturer.courses[":courseId"].sessions[":sessionId"].$patch({
-          param: { courseId, sessionId },
-          json: { projectorMode },
-        }),
-      ),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["projector"] }),
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!openOnArrival || !secret || opened.current) return;
+    opened.current = true;
+    openWindow();
+  }, [openOnArrival, secret, openWindow]);
+
+  const takeOff = useMutation({
+    mutationFn: async () =>
+      ok(await api.api.lecturer.courses[":courseId"].projector["take-off-screen"].$post({ param: { courseId } })),
+    onSuccess: (data) => client.setQueryData(["projector", "course", Number(courseId)], data),
   });
 
-  const view = projector.data?.view;
-  const ours = view?.sessionId === Number(sessionId);
-  const current = ours ? view?.mode : null;
-  const other = view && view.sessionId !== null && !ours ? sessions.data?.sessions.find((s) => s.id === view.sessionId) : null;
-
-  function choose(mode: Mode) {
-    setMode.mutate(mode);
-    if (!windowOpen) openWindow();
-  }
-
+  const data = projector.data;
+  const connected = !!data?.connected;
   return (
-    <div className="projctl">
-      <div className="projctl-side">
-        <span className="small muted" aria-live="polite">
-          {blocked
-            ? "The browser blocked the window. Allow pop-ups for this site."
-            : windowOpen
-              ? "Projector window open"
-              : "Projector window not open"}
-        </span>
-        <label className="projctl-qr">
-          Show QR
-          <button
-            type="button"
-            className="switch switch-sm"
-            role="switch"
-            aria-checked={current === "qr"}
-            disabled={!projector.data || setMode.isPending}
-            onClick={() => choose(current === "qr" ? "blank" : "qr")}
-          />
-        </label>
-        {ours && view?.poll && (
-          <span className="small muted">{current === "qr" ? "Poll on top, QR in the corner" : "Poll on screen"}</span>
-        )}
-        {other && (
-          <span className="small muted">Showing the {formatDate(other.date)} Session</span>
-        )}
-        {setMode.error && <span className="error small" role="alert">{setMode.error.message}</span>}
-        {projector.data && (
-          <span className="small row">
-            <button type="button" className="link" onClick={openWindow}>
-              {windowOpen ? "Show window" : "Open window"}
-            </button>
-            <button type="button" className="link" onClick={() => void link.copy()}>
-              {link.copied ? "Copied" : "Copy link"}
-            </button>
-            <button type="button" className="link" disabled={link.renew.isPending} onClick={link.makeNew}>
-              {link.renew.isPending ? "Making…" : "New link"}
-            </button>
-          </span>
-        )}
-        {link.renew.error && <span className="error small" role="alert">{link.renew.error.message}</span>}
+    <div className="projector">
+      <p aria-live="polite">
+        <span className={`lamp${connected ? " pulse" : " off"}`}>{connected ? "Projector connected" : "No projector connected"}</span>
+        <span>On screen: {onScreen(data?.view)}</span>
+      </p>
+      <div className="projector-actions">
+        <button type="button" className="btn inv" disabled={!data?.view.poll || takeOff.isPending} onClick={() => takeOff.mutate()}>
+          Take off screen
+        </button>
+        <button type="button" className="btn inv" disabled={!secret} onClick={openWindow}>
+          {windowOpen ? "Show window" : "Open window"}
+        </button>
       </div>
+      {blocked && (
+        <p className="projector-note" role="alert">
+          The browser blocked the projector window. Allow pop-ups for this site, then press Open window.
+        </p>
+      )}
+      {(takeOff.error ?? projector.error) && (
+        <p className="projector-note" role="alert">
+          {(takeOff.error ?? projector.error)!.message}
+        </p>
+      )}
     </div>
   );
 }

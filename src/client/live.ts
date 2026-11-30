@@ -1,5 +1,5 @@
 import { useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { Notice, NoticeType } from "../shared/notices";
 
 /**
@@ -50,9 +50,10 @@ export function applyReconnect(client: QueryClient): void {
   void client.invalidateQueries();
 }
 
-/** Opens the page's SSE stream and refetches on each notice. */
-export function useLiveEvents(url: string | null): void {
+/** Opens the page's SSE stream and refetches on each notice. Returns whether the stream is connected. */
+export function useLiveEvents(url: string | null): boolean {
   const client = useQueryClient();
+  const [connected, setConnected] = useState(false);
   useEffect(() => {
     if (!url) return;
     const source = new EventSource(url, { withCredentials: true });
@@ -60,10 +61,17 @@ export function useLiveEvents(url: string | null): void {
     source.onopen = () => {
       if (opened) applyReconnect(client);
       opened = true;
+      setConnected(true);
     };
+    // EventSource retries by itself; until it reopens, the page is offline.
+    source.onerror = () => setConnected(false);
     source.onmessage = (event: MessageEvent<string>) => {
       applyNotice(client, JSON.parse(event.data) as Notice);
     };
-    return () => source.close();
+    return () => {
+      source.close();
+      setConnected(false);
+    };
   }, [url, client]);
+  return connected;
 }
