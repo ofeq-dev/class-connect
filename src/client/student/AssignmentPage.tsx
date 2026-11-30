@@ -173,7 +173,7 @@ function CriteriaSection({ criteria, levels }: { criteria: StudentAssignmentView
   const byId = new Map((levels ?? []).map((l) => [l.criterionId, l]));
   return (
     <section className="hw-crit-sec" aria-labelledby="hw-crit-h">
-      <h2 className="st-h2" id="hw-crit-h">{levels ? "Your Review" : "Your work is read against"}</h2>
+      <h2 className="st-h2" id="hw-crit-h">{levels ? "Your Review" : "Criteria"}</h2>
       <ol className="hw-criteria">
         {criteria.map((c) => {
           const l = byId.get(c.id);

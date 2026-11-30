@@ -225,7 +225,7 @@
   animation: cc-drop var(--t) var(--ease);
 }
 .st-banner a { color: inherit; text-decoration: none; flex: 1; min-inline-size: 0; }
-.st-banner .link { color: var(--ink); min-block-size: 44px; }
+.st-banner .link { color: var(--ink); min-block-size: 44px; min-inline-size: 44px; }
 
 /* The anonymous switch at a phone's 44px target. */
 .st .switch { inline-size: 72px; block-size: 44px; }
