@@ -16,5 +16,5 @@
     "types": ["node", "vite/client"],
     "noEmit": true
   },
-  "include": ["src", "scripts", "eslint", "*.ts"]
+  "include": ["src", "scripts", "eslint", "e2e", "*.ts"]
 }

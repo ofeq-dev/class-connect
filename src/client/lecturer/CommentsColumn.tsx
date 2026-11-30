@@ -8,6 +8,8 @@ import { useToast } from "../toast";
 import { BackIcon, CheckIcon, IgnoreIcon, PinIcon } from "./icons";
 import { withStatus } from "./comment-status";
 import { STATUS_LABEL, useInbox, type CommentStatus } from "./queries";
+import { Chip, Plate } from "../ui/marks";
+import { filterInbox, type CommentFilter } from "./comment-filter";
 
 type Inbox = NonNullable<ReturnType<typeof useInbox>["data"]>;
 type Item = Inbox["open"][number];
@@ -64,83 +66,82 @@ export function useSetStatus(courseId: string) {
   return { mutate: mutation.mutate, error: mutation.error, toast: toast.view };
 }
 
-/** The live console's Comments column: Topic chips, pinned on top, grouped quick reactions, Dealt with. */
+/**
+ * The live screen's Comments column: filter chips (this Session plus General by default, each named
+ * Topic, All Topics), each with its open count by one rule (comment-filter.ts); pinned on top, grouped
+ * quick reactions, and Dealt with.
+ */
 export function CommentsColumn({ courseId, sessionId }: { courseId: string; sessionId: string }) {
   const inbox = useInbox(courseId, sessionId);
   const setStatus = useSetStatus(courseId);
-  const [topic, setTopic] = useState<number | "all">("all");
+  const [filter, setFilter] = useState<CommentFilter>("session");
   const [showDone, setShowDone] = useState(false);
   const data = inbox.data;
-  const sessionTopic = data?.topics[0]?.id;
-
-  const inTopic = (item: Item | LecturerComment) =>
-    topic === "all" || ("kind" in item && item.kind === "comment" ? item.comment.topicId : item.topicId) === topic;
-  const pinned = data?.pinned.filter(inTopic) ?? [];
-  const open = data?.open.filter(inTopic) ?? [];
-  const done = data?.dealtWith.filter(inTopic) ?? [];
-  const openCount = [...pinned, ...open].reduce((n, i) => n + (i.kind === "reactions" ? i.count : 1), 0);
-  const allOpen = data?.topics.reduce((n, x) => n + x.open, 0) ?? 0;
+  const sessionTopic = data?.topics.find((x) => x.kind === "session")?.id;
+  const named = data?.topics.filter((x) => x.kind === "named") ?? [];
+  // A named Topic archived since it was chosen falls back to the default.
+  const current = typeof filter === "number" && !named.some((x) => x.id === filter) ? "session" : filter;
+  const shown = data ? filterInbox(data, current) : null;
+  const pinned = shown?.pinned ?? [];
+  const open = shown?.open ?? [];
+  const done = shown?.dealtWith ?? [];
   const isNew = useArrivals(data && [...data.pinned, ...data.open].map(key));
 
   const act = (comments: { id: number; status: CommentStatus }[], status: CommentStatus) =>
     setStatus.mutate({ before: comments.map((c) => ({ id: c.id, status: c.status })), status });
 
   return (
-    <section className="sec" data-s="cm" aria-busy={!data}>
-      <div className="sec-head">
-        <h2><span className="hl">Comments</span></h2>
-        {data && <span className="small muted num">{openCount} open</span>}
-      </div>
-      {inbox.error && <p className="error">{inbox.error.message}</p>}
-      {data && (
-        <div className="filters" role="group" aria-label="Topic">
-          <button className={topic === "all" ? "on" : ""} aria-pressed={topic === "all"} onClick={() => setTopic("all")}>
-            All<b>{allOpen || ""}</b>
+    <section data-s="cm" aria-busy={!data}>
+      <Plate title="Comments">{shown && <span className="meta num">{shown.count} open</span>}</Plate>
+      <div className="body">
+        {inbox.error && <p className="error">{inbox.error.message}</p>}
+        {data && (
+          <div className="chips" role="group" aria-label="Show Comments from">
+            <Chip label="This Session" count={filterInbox(data, "session").count} noun="open Comment" pressed={current === "session"} onClick={() => setFilter("session")} />
+            {named.map((x) => (
+              <Chip key={x.id} label={x.name} count={filterInbox(data, x.id).count} noun="open Comment" pressed={current === x.id} onClick={() => setFilter(x.id)} />
+            ))}
+            <Chip label="All Topics" count={filterInbox(data, "all").count} noun="open Comment" pressed={current === "all"} onClick={() => setFilter("all")} />
+          </div>
+        )}
+        <div className="cm-list" aria-live="polite">
+          {pinned.map((item) => (
+            <ItemCard key={key(item)} item={item} pinned fresh={isNew(key(item))} sessionTopic={sessionTopic} showTopic act={act} />
+          ))}
+          {open.map((item) => (
+            <ItemCard key={key(item)} item={item} fresh={isNew(key(item))} sessionTopic={sessionTopic} showTopic act={act} />
+          ))}
+          {data && !pinned.length && !open.length && <p className="empty">All caught up.</p>}
+        </div>
+        {data && (
+          <button className="more" onClick={() => setShowDone(!showDone)} aria-expanded={showDone}>
+            {showDone ? "▾" : "▸"} Dealt with ({done.length})
           </button>
-          {data.topics.map((x) => (
-            <button key={x.id} className={topic === x.id ? "on" : ""} aria-pressed={topic === x.id} onClick={() => setTopic(x.id)}>
-              {x.name}<b>{x.open || ""}</b>
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="cm-list" aria-live="polite">
-        {pinned.map((item) => (
-          <ItemCard key={key(item)} item={item} pinned fresh={isNew(key(item))} sessionTopic={sessionTopic} showTopic={topic === "all"} act={act} />
-        ))}
-        {open.map((item) => (
-          <ItemCard key={key(item)} item={item} fresh={isNew(key(item))} sessionTopic={sessionTopic} showTopic={topic === "all"} act={act} />
-        ))}
-        {data && !pinned.length && !open.length && <p className="empty">All caught up.</p>}
-      </div>
-      {data && (
-        <button className="more" onClick={() => setShowDone(!showDone)} aria-expanded={showDone}>
-          {showDone ? "▾" : "▸"} Dealt with ({done.length})
-        </button>
-      )}
-      {showDone && (
-        <div className="cm-list">
-          {done.map((c) => (
-            <div className="card cm" key={c.id}>
-              <div className="body">
-                <div className="cm-text muted">{c.text}</div>
-                <div className="cm-meta">
-                  <CommentMeta c={c} sessionTopic={sessionTopic} showTopic={topic === "all"} />
-                  <span>{STATUS_LABEL[c.status]}</span>
+        )}
+        {showDone && (
+          <div className="cm-list">
+            {done.map((c) => (
+              <div className="card cm" key={c.id}>
+                <div className="body">
+                  <div className="cm-text">{c.text}</div>
+                  <div className="cm-meta">
+                    <CommentMeta c={c} sessionTopic={sessionTopic} showTopic />
+                    <span>{STATUS_LABEL[c.status]}</span>
+                  </div>
                 </div>
+                <span className="icons">
+                  <StatusSelect status={c.status} onChange={(status) => act([c], status)} />
+                  <button className="ib" aria-label="Back to the list" title="Back to the list" onClick={() => act([c], "new")}>
+                    <BackIcon />
+                  </button>
+                </span>
               </div>
-              <span className="icons">
-                <StatusSelect status={c.status} onChange={(status) => act([c], status)} />
-                <button className="ib" aria-label="Back to the list" title="Back to the list" onClick={() => act([c], "new")}>
-                  <BackIcon />
-                </button>
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-      {setStatus.error && <p className="error">{setStatus.error.message}</p>}
-      {setStatus.toast}
+            ))}
+          </div>
+        )}
+        {setStatus.error && <p className="error">{setStatus.error.message}</p>}
+        {setStatus.toast}
+      </div>
     </section>
   );
 }
@@ -234,14 +235,14 @@ export function StatusSelect({ status, onChange }: { status: CommentStatus; onCh
 }
 
 /**
- * One Comment with its actions, on the all-comments screen and the Course desk: pin, Addressed
- * and Ignore while open, Back to the list once dealt with, and the status select always.
+ * One Comment with its actions, on the all-comments screen and the Course page: pin, Addressed
+ * and Ignore while open, Back to the list once dealt with (one set of controls, as on the live screen).
  */
 export function CommentCard(props: {
   c: LecturerComment;
   act: (status: CommentStatus) => void;
   showDate?: boolean;
-  /** Grey out with age, as in a live list (the Course desk); off for the history screen. */
+  /** Grey out with age, as in a live list (the Course page); off for the history screen. */
   aged?: boolean;
   /** Arrived over Live events after the list loaded: animate it in. */
   fresh?: boolean;
@@ -287,7 +288,6 @@ export function CommentCard(props: {
             <BackIcon />
           </button>
         )}
-        <StatusSelect status={c.status} onChange={act} />
       </span>
     </div>
   );

@@ -1,146 +1,148 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, type CSSProperties } from "react";
 import type { ProjectorView as View } from "../../server/http/projector";
 import { qrModules } from "./qr";
 import "./projector.css";
 
 export type { View };
 
-/** "Monday 30 November" for a YYYY-MM-DD date, without shifting it through a time zone. */
-function longDate(date: string): string {
-  const [y, m, d] = date.split("-").map(Number);
-  return new Date(Date.UTC(y!, m! - 1, d!)).toLocaleDateString("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    timeZone: "UTC",
-  });
-}
+type CheckIn = NonNullable<View["checkIn"]>;
+type Poll = NonNullable<View["poll"]>;
 
 function QrCode({ text, label }: { text: string; label: string }) {
   const { size, path } = useMemo(() => qrModules(text), [text]);
   const quiet = 4; // The spec's quiet zone, in modules.
   return (
     <svg
+      className="p-qr"
       viewBox={`${-quiet} ${-quiet} ${size + 2 * quiet} ${size + 2 * quiet}`}
       shapeRendering="crispEdges"
       role="img"
       aria-label={label}
     >
       <rect x={-quiet} y={-quiet} width={size + 2 * quiet} height={size + 2 * quiet} fill="#fff" />
-      <path d={path} fill="#111" />
+      {/* Ink, the darkest colour in the system: a phone camera reads it like black. */}
+      <path d={path} fill="#14246B" />
     </svg>
   );
 }
 
-/** A QR code with its easy-to-type word link under it, for a phone that can't scan. */
-function QrWithLink({ url, wordLink, origin, label }: { url: string; wordLink: string; origin: string; label: string }) {
+/** The Word link split after the host, so it breaks at the slash and never mid-word. */
+function WordLink({ origin, words, small }: { origin: string; words: string; small?: string }) {
   return (
-    <div className="qr">
-      <QrCode text={url} label={label} />
-      <div className="p-link">
-        {new URL(origin).host}/{wordLink}
+    <p className="p-wl">
+      {small && <small>{small}</small>}
+      {new URL(origin).host}/<wbr />
+      <span className="nowrap">{words}</span>
+    </p>
+  );
+}
+
+/** A segmented meter, as on the Lecturer's readouts: one segment per Student on the Roster. */
+function Meter({ lit, total }: { lit: number; total: number }) {
+  if (total < 1 || total > 80) return null; // Past 80 the segments are too thin to read across a room.
+  return (
+    <div className="p-meter" style={{ "--n": total } as CSSProperties} aria-hidden="true">
+      {Array.from({ length: total }, (_, i) => (
+        <i key={i} className={i < lit ? undefined : "o"} />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * What the class sees, at 16:9 and always ink on white: the projector follows what's happening.
+ * - Nothing up: the Course name and "Nothing on screen yet".
+ * - Check-in open: a big QR code, the Word link and the checked-in count.
+ * - A Poll (open or closed) or its shared results: full screen, with its own QR in the side
+ *   column, and the Check-in QR under it while Check-in is open.
+ * Sized in container units, so it is the same picture at any window size.
+ */
+export function ProjectorView({ view, origin, live }: { view: View; origin: string; live: boolean }) {
+  if (view.poll) return <PollScreen poll={view.poll} checkIn={view.checkIn} origin={origin} />;
+  if (view.checkIn) return <CheckInScreen checkIn={view.checkIn} origin={origin} />;
+  return (
+    <div className="proj p-idle">
+      <h2>{view.courseName}</h2>
+      <p className="p-wait">Nothing on screen yet</p>
+      <p className={`p-conn${live ? "" : " off"}`} role="status">
+        {live ? "Connected" : "Reconnecting…"}
+      </p>
+    </div>
+  );
+}
+
+function CheckInScreen({ checkIn, origin }: { checkIn: CheckIn; origin: string }) {
+  return (
+    <div className="proj p-checkin">
+      <div className="p-qrbox">
+        <QrCode text={`${origin}/s/${checkIn.qrCode}`} label="QR code to check in" />
+      </div>
+      <div className="p-side">
+        <h2 className="p-sign">Scan to check in</h2>
+        <WordLink origin={origin} words={checkIn.wordLink} small="No camera? Type" />
+        <div className="p-ro" aria-live="polite">
+          <b className="num">{checkIn.checkedIn}</b>
+          <span>checked in</span>
+          <Meter lit={checkIn.checkedIn} total={checkIn.total} />
+        </div>
       </div>
     </div>
   );
 }
 
-const SAY = {
-  open: "Scan with your phone camera to check in",
-  "not-opened": "Scan with your phone camera. Check-in opens soon.",
-  closed: "Check-in is closed.",
-} as const;
-
-/**
- * What the class sees, at 16:9 and always light: the QR code, the Session and the live checked-in
- * count, or Blank; a Poll sits on top of either, with its own QR and word link, and a small Check-in
- * QR and count in the corner over QR. Sized in container units, so it fills the window at any size
- * and the console thumbnail is the same picture, smaller.
- */
-export function ProjectorView({ view, origin }: { view: View; origin: string }) {
-  if (view.poll) {
-    const corner = view.mode === "qr" && (
-      <aside className="corner">
-        <QrWithLink url={`${origin}/s/${view.session.qrCode}`} wordLink={view.wordLink} origin={origin} label="QR code to check in" />
-        <div className="p-say">
-          <span className="p-hl">{view.checkedIn}</span> checked in
-        </div>
-      </aside>
-    );
-    return <PollScreen poll={view.poll} corner={corner} origin={origin} />;
-  }
-  if (view.mode === "blank") {
-    return (
-      <div className="proj blank" aria-label="Blank">
-        <span>Class Connect</span>
-      </div>
-    );
-  }
-  const { session, checkedIn, window } = view;
+function PollScreen({ poll, checkIn, origin }: { poll: Poll; checkIn: CheckIn | null; origin: string }) {
+  const results = poll.shared;
+  const line = results ? "Results" : poll.status === "open" ? "Poll open, vote on your phone" : "Poll closed";
   return (
-    <div className="proj">
-      <QrWithLink url={`${origin}/s/${session.qrCode}`} wordLink={view.wordLink} origin={origin} label="QR code to check in" />
-      <div className="col">
-        <div className="p-course">{view.courseName}</div>
-        <h1>
-          {longDate(session.date)}
-          <br />
-          <span className="p-time">
-            {session.start}–{session.end}
-          </span>
-        </h1>
-        <div className="p-say">{SAY[window]}</div>
-        <div className="p-count" aria-live="polite">
-          <span className="p-big">
-            <span className="p-hl">{checkedIn}</span>
-          </span>
-          <span className="p-say">checked in</span>
-        </div>
+    <div className={`proj p-poll${checkIn ? " with-checkin" : ""}`}>
+      <div className="p-main">
+        <p className={`p-st${poll.status === "open" ? "" : " off"}`}>{line}</p>
+        <h2 dir="auto">{poll.question}</h2>
+        {results ? (
+          <ul className="p-bars">
+            {poll.options.map((o) => {
+              const n = o.votes ?? 0;
+              const pct = poll.votes ? Math.round((n * 100) / poll.votes) : 0;
+              return (
+                <li key={o.id}>
+                  <span className="l" dir="auto">{o.label}</span>
+                  <b className="num">{pct}%</b>
+                  <span className="tr" aria-hidden="true">
+                    <i style={{ inlineSize: `${pct}%` }} />
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <ol className="p-opts">
+            {poll.options.map((o) => (
+              <li key={o.id} dir="auto">
+                {o.label}
+              </li>
+            ))}
+          </ol>
+        )}
       </div>
-    </div>
-  );
-}
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-
-type Poll = NonNullable<View["poll"]>;
-
-function pollLine(poll: Poll) {
-  const votes = plural(poll.votes, "vote");
-  if (poll.status !== "closed") return `${votes} so far`;
-  return `Closed · ${votes}`;
-}
-
-/**
- * A Poll: its QR code and word link, the question and options with the vote count; each option's
- * share only once its results are shared.
- */
-function PollScreen({ poll, corner, origin }: { poll: Poll; corner: ReactNode; origin: string }) {
-  const shared = poll.shared;
-  return (
-    <div className={`proj poll${corner ? " with-qr" : ""}`}>
-      <QrWithLink url={`${origin}/${poll.wordLink}`} wordLink={poll.wordLink} origin={origin} label="QR code to open the Poll" />
-      <div className="col">
-        <div className="p-course">Poll · scan or type the link to vote</div>
-        <div className="pq" dir="auto">
-          {poll.question}
+      <div className="p-corner">
+        <div className="p-qrw">
+          <QrCode text={`${origin}/${poll.wordLink}`} label="QR code for this Poll" />
         </div>
-        <div className="po">
-          {poll.options.map((o) => {
-            const pct = shared && poll.votes ? Math.round(((o.votes ?? 0) * 100) / poll.votes) : 0;
-            return (
-              <div key={o.id}>
-                {shared && <i style={{ width: `${pct}%` }} />}
-                <span dir="auto">{o.label}</span>
-                {shared && <b>{pct}%</b>}
-              </div>
-            );
-          })}
+        <WordLink origin={origin} words={poll.wordLink} />
+        <div className="p-ro" aria-live="polite">
+          <b className="num">{poll.votes}</b>
+          <span>{poll.votes === 1 ? "vote" : "votes"}</span>
         </div>
-        <div className="p-say" aria-live="polite">
-          {pollLine(poll)}
-        </div>
+        {checkIn && (
+          <div className="p-late">
+            <QrCode text={`${origin}/s/${checkIn.qrCode}`} label="QR code to check in" />
+            <p>
+              <b>Scan to check in</b>
+              <span className="num">{checkIn.checkedIn} checked in</span>
+            </p>
+          </div>
+        )}
       </div>
-      {corner}
     </div>
   );
 }

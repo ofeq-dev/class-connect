@@ -10,13 +10,13 @@ This document states what Class Connect must do and how well, for the AI agents 
 
 ### 1.2 Scope
 
-Class Connect is a hosted web app with two surfaces: a **Student phone app** and a **Lecturer console**, plus a public **Projector window**. It covers attendance (tier 1), Comments and Polls (tier 2), and Session summaries and homework Reviews (tier 3). See the [README](README.md) for the problem and what is out of scope.
+Class Connect is a hosted web app with two surfaces: a **Student phone app** and the **Lecturer screens**, plus a public **Projector window**. It covers attendance (tier 1), Comments and Polls (tier 2), and Session summaries and homework Reviews (tier 3). See the [README](README.md) for the problem and what is out of scope.
 
 ### 1.3 Conventions
 
 - **Must** marks a requirement for the demo. **Should** marks one that may be cut if time runs out, in tier order.
 - IDs: `FR-<area>-<n>` for functional requirements, `NFR-<n>` for non-functional ones. Use cases in [use-cases.md](use-cases.md) cite these IDs.
-- Areas: `ID` identity, `ATT` attendance, `FB` Comments and Polls, `SUM` Session summaries, `HW` homework, `LC` Lecturer console, `SA` Student app.
+- Areas: `ID` identity, `ATT` attendance, `FB` Comments and Polls, `SUM` Session summaries, `HW` homework, `LC` Lecturer screens, `SA` Student app.
 
 ### 1.4 References
 
@@ -33,7 +33,7 @@ A new, self-contained system. It runs as one Node process on the developer's hom
 | Who | Device | Frequency | Needs |
 |---|---|---|---|
 | **Student** | Own phone, any current iOS Safari or Android Chrome | Every Session, a few taps | Check in with one scan, react or vote with one tap, no account or install |
-| **Lecturer** | Laptop on an extended display (console private, projector public) | Every Session; setup at the start of term | A calm live view of attendance, Comments and the current Poll; the Attendance sheet; review and publish LLM output |
+| **Lecturer** | Laptop on an extended display (live screen private, projector public) | Every Session; setup at the start of term | A calm live view of attendance, Comments and the current Poll; the Attendance sheet; review and publish LLM output |
 | **Classroom audience** | The projector, via the Projector window | During a Session | The QR code and live count, or the current Poll |
 
 There is exactly one Lecturer account. It can run several Courses.
@@ -81,16 +81,16 @@ There is exactly one Lecturer account. It can run several Courses.
 | FR-ATT-3 | When the window opens, the Lecturer's browser must look up its own public IPv4 and IPv6 addresses (ipify) and report both; they are captured afresh on every opening. |
 | FR-ATT-4 | Loading the QR code link on a claimed phone while the window is open must check the Student in with no tap. |
 | FR-ATT-5 | A Check-in from an address in the Lecturer's IPv4 `/24` or IPv6 `/64`, or in a block approved for this Session, must count as Present. IPv4 is compared only with IPv4 and IPv6 only with IPv6; IPv4-mapped IPv6 counts as IPv4. The client address is read from `CF-Connecting-IP`. |
-| FR-ATT-6 | A Check-in from any other network must be recorded as a Pending check-in, and the Student told "Checked in — waiting for your Lecturer to confirm". |
+| FR-ATT-6 | A Check-in from any other network must be recorded as a Pending check-in, and the Student told "Pending check-in: your Lecturer will confirm it". |
 | FR-ATT-7 | The Lecturer must see Pending check-ins grouped by network block, and a Network approval (one tap) must turn that block's Pending check-ins into Present. Later Check-ins from that block in the same Session count as Present. |
 | FR-ATT-8 | A Network approval must last for that Session only. No number of Pending check-ins approves a block automatically. |
 | FR-ATT-9 | A Pending check-in still unapproved when the window closes must read as Absent. |
 | FR-ATT-10 | A Check-in while the window is closed must be refused, telling the Student to ask the Lecturer to mark them present. |
-| FR-ATT-11 | The Lecturer must be able to Manual mark any Student present or absent for a Session at any time, window open or closed; a mark replaces whatever was recorded. A later Check-in never replaces a mark: after ✓ it changes nothing, and after ✕ it is a Held scan (FR-ATT-15). |
+| FR-ATT-11 | The Lecturer must be able to Manual mark any Student present or absent for a Session at any time, window open or closed; a mark replaces whatever was recorded. A later Check-in never replaces a mark: after ✓ it changes nothing, and after ✕ it is a Held check-in (FR-ATT-15). |
 | FR-ATT-12 | Attendance must belong to the Roster entry, never the phone. Each Check-in record logs the Roster entry, IP address, block and device token. |
-| FR-ATT-13 | The Lecturer must see attendance live: a count ("19 of 32 present") and lists of present, not here yet and waiting for approval. |
+| FR-ATT-13 | The Lecturer must see attendance live: a count ("19 of 32 present") and lists of present, not here yet and Pending check-in. |
 | FR-ATT-14 | The Lecturer must be able to download the per-Course Attendance sheet as xlsx: one row per Roster entry (including Students who never claimed), one column per Session by date, each cell Present, Manual or Absent; a per-Student total (count and %, Manual counting as attended) and a per-Session headcount row. Check-in times are stored but not shown. |
-| FR-ATT-15 | A Check-in from a Student Manual marked absent for the Session must be a Held scan: it leaves them Absent, is logged like any Check-in (Roster entry, time, IP, block, device token), and shows the Student "Checked in — waiting for your Lecturer to confirm". The Lecturer's console must pop up the Student's name live with **Allow** (Present from the scan's time) and **Keep absent** (the mark stands), both logged. A dismissed or unanswered Held scan stays listed beside the Pending check-ins and can be allowed after the window closes; until then it reads as Absent on the Attendance sheet. After Keep absent, the Student is told to ask the Lecturer rather than to scan again. |
+| FR-ATT-15 | A Check-in from a Student Manual marked absent for the Session must be a Held check-in: it leaves them Absent, is logged like any Check-in (Roster entry, time, IP, block, device token), and shows the Student "Held check-in: your Lecturer will confirm it". The Lecturer's live screen must pop up the Student's name live with **Allow** (Present from the scan's time) and **Keep absent** (the mark stands), both logged. A dismissed or unanswered Held check-in stays listed beside the Pending check-ins and can be allowed after the window closes; until then it reads as Absent on the Attendance sheet. After Keep absent, the Student is told to ask the Lecturer rather than to scan again. |
 
 ### 3.3 Comments and Polls — [#7](https://github.com/ofeq-dev/class-connect/issues/7), [#11](https://github.com/ofeq-dev/class-connect/issues/11), [#17](https://github.com/ofeq-dev/class-connect/issues/17)
 
@@ -99,6 +99,7 @@ There is exactly one Lecturer account. It can run several Courses.
 | ID | Requirement |
 |---|---|
 | FR-FB-1 | Every Course must have a General Topic and one Topic per Session (worked out by Feedback from the Course's Sessions, stored the first time a Comment or Poll uses it). The Lecturer must be able to add, rename and archive named Topics (such as "Assignment 2" or "Midterm"). Archiving hides a Topic from Students and keeps its Comments and Polls. |
+| FR-FB-1a | A Session, and its Topic, must always be named by its date and start time ("Tue 1 Dec 09:00", or "Today 16:00"), never numbered ("Session 4"). Everywhere a Topic is shown or picked (the Topics page, the Poll Topic picker, the Student Comment form, the All comments filter, the Topic chips on the Course page and live screen) Topics must sit in two labelled groups: **Sessions** (today's first, then upcoming soonest first, then earlier ones newest first, folded under "Earlier") and **Course & other Topics** (General, then the named Topics). Future Sessions stay open to Comments, for example on slides sent in advance. |
 
 **Comments**
 
@@ -151,48 +152,49 @@ There is exactly one Lecturer account. It can run several Courses.
 
 | ID | Requirement |
 |---|---|
-| FR-HW-3 | The Lecturer must be able to start a review run. Each Submission gets one structured LLM call producing, per Criterion, a level (Not yet / Partly / Secure), a short evidence quote and feedback. There is no overall mark. |
+| FR-HW-3 | The Lecturer must be able to start a review run. Each Submission gets one structured LLM call producing, per Criterion, a level (Not yet / Partly / Got it), a short evidence quote and feedback. There is no overall mark. |
 | FR-HW-4 | The Lecturer must see the run's progress and a Retry on each Submission whose review failed after 3 attempts. Other Submissions are unaffected. |
 | FR-HW-5 | Once every Submission's review has settled, the app must compute similarity (fingerprints plus one batched embedding call) and one class summary (counts per Criterion and common mistakes), over the Reviews that succeeded. A successful Retry re-runs both. |
-| FR-HW-6 | The Lecturer must see Submission pairs above a similarity threshold, each with a score, both signals and the overlapping passages side by side. A pair never changes a level or blocks Release. Students never see similarity. |
-| FR-HW-7 | The Lecturer must be able to edit any draft Review. |
+| FR-HW-6 | The Lecturer must see Submission pairs above a similarity threshold, each with a score, both signals and the overlapping passages side by side. A pair never changes a level or blocks Share reviews. Students never see similarity. |
+| FR-HW-7 | The Lecturer must be able to edit any draft Review. A Review is Checked once the Lecturer saves it or clicks Looks right; the Assignment shows "x of y checked". |
+| FR-HW-7a | Once the first review run starts, the Criteria and their wording are read-only. Before Share reviews, Edit Criteria discards every Review (after a confirm) so the Criteria can change and be reviewed again; after it they are locked for good. |
 
-**Release**
+**Share reviews**
 
 | ID | Requirement |
 |---|---|
-| FR-HW-8 | Release must publish every Review and the class summary of an Assignment at once, and open Help requests and offers. It is refused while any on-time Submission has no Review. |
-| FR-HW-9 | A Student must see, after Release, only their own Review and the class summary. Class aggregates are hidden below 5 Submissions and never contain names, rankings or classmates' text. |
-| FR-HW-10 | A Late Submission arriving after Release must get its own Review, join similarity, and be released on its own; the released class summary stays unchanged. |
+| FR-HW-8 | Share reviews must publish every Review and the class summary of an Assignment at once, and open Help requests and offers. It is refused while any on-time Submission has no Review. With unchecked automatic drafts it asks first ("5 Reviews are unchecked automatic drafts. Share anyway?"). An Assignment reads Open, Past due, Ready to share, then Reviews shared. |
+| FR-HW-9 | A Student must see, after Share reviews, only their own Review, and can always open their own Submission, and the class summary. Class aggregates are hidden below 5 Submissions and never contain names, rankings or classmates' text. |
+| FR-HW-10 | A Late Submission arriving after Share reviews must get its own Review, join similarity, and be shared on its own; the shared class summary stays unchanged. |
 
 **Help matching**
 
 | ID | Requirement |
 |---|---|
-| FR-HW-11 | After Release, a Student at Not yet or Partly on a Criterion must be able to make a Help request for it, and a Student at Secure on it must be able to offer to be a Helper. Neither knows who is on the other side. |
-| FR-HW-12 | The app (no LLM) must make Help matches in one pass at the match deadline (set at Release, default 2 days later), or earlier when the Lecturer presses Match now. Not yet requests go before Partly, ties to whoever asked first; each goes to the Helper with the fewest matches so far, at most 2 per Helper per Criterion. |
-| FR-HW-13 | Matched Students must see each other's names ("You and X are paired for Q2"); nobody ever sees anyone's level. An unmatched request reads "No Helper this time — ask your Lecturer"; an unmatched offer is thanked. |
+| FR-HW-11 | After Share reviews, a Student at Not yet or Partly on a Criterion must be able to make a Help request for it, and a Student at Got it on it must be able to offer to be a Helper. Neither knows who is on the other side. |
+| FR-HW-12 | The app (no LLM) must make Help matches in one pass at the match deadline (set at Share reviews, default 2 days later), or earlier when the Lecturer presses Match now. Not yet requests go before Partly, ties to whoever asked first; each goes to the Helper with the fewest matches so far, at most 2 per Helper per Criterion. |
+| FR-HW-13 | Matched Students must see each other's names ("You and X are matched for Main flow"); nobody ever sees anyone's level. An unmatched request reads "No Helper this time. Ask your Lecturer."; an unmatched offer is thanked. |
 | FR-HW-14 | After the pass, no more Help requests or offers are taken. The Lecturer sees all requests, offers and matches. |
 
-### 3.6 Lecturer console — [#17](https://github.com/ofeq-dev/class-connect/issues/17)
+### 3.6 Lecturer screens — [#17](https://github.com/ofeq-dev/class-connect/issues/17)
 
 | ID | Requirement |
 |---|---|
-| FR-LC-1 | The live console must show three columns, Attendance, Comments (widest) and Poll, each a summary with detail on demand, in the Binder look (Attendance yellow, Poll pink, Comments green, Roster blue). |
+| FR-LC-1 | The live screen must show three columns, Attendance, Comments (widest) and Poll, each a summary with detail on demand, in the Binder look (Attendance yellow, Poll pink, Comments green, Roster blue). |
 | FR-LC-2 | The header must show the Session, the time and Projector control (a **Show QR** switch for the QR and checked-in count; a Poll shown from the Poll column sits on top, with a small QR and count in the corner while Show QR is on), whether the Projector window is open, and the Projector link's copy and new-link actions. A ⋯ menu holds the Roster, Download attendance sheet and Diagnostics. |
 | FR-LC-3 | The Attendance column must show the count, the window state with one Close / Reopen button, one card per network with Pending check-ins and an **Approve network** button, and expandable lists with ✓ / ✕ Manual mark icons and Undo. |
 | FR-LC-4 | The Comments column must show Pinned Comments on top, Topic filter chips with open counts, icon actions (pin, Addressed, Ignore) with Undo, and Addressed and Ignored Comments folded under "Dealt with (n)". |
 | FR-LC-5 | The Poll column must show only the current Poll (the last one acted on, else open, else next scheduled); others sit behind "All polls (n)". **+ New poll** is always there. The New poll form shows the question and answers and **Open poll**; Topic, Opens and Closes sit under **More options**. **Show on projector / Hide from projector** is the only way to put a Poll on screen; showing one turns Show QR off. A closed Poll shows its totals to the Lecturer and a **Share results** button until shared. |
 | FR-LC-6 | IP addresses, network blocks and a short device ID (the first 6 characters of the stored device-token hash) must be shown only when the Diagnostics flag is on (off by default). |
-| FR-LC-7 | The Projector window must be its own page, updated live, showing either the QR code with the Session title and checked-in count, or nothing; a Poll the Lecturer shows sits on top, with its own QR code and vote count (totals only once its results are shared) and, while Show QR is on, a small Check-in QR and count in the corner. Each QR code has its Word link under it. It never shows Comments or Pending names. It opens from an unguessable per-Course link (`/p/<secret>`) with no sign-in, so a classroom PC can be set up once; the Lecturer can make a new link, which stops the old one working. It shows the Course's Session whose projector mode was set most recently, else Blank. The projector mode is server state, so the console, the window and a classroom PC always agree. |
-| FR-LC-8 | The console must show today's LLM request count against the 1000-a-day limit. |
-| FR-LC-9 | Outside a live Session, the Lecturer must work from a **Course desk** per Course: its Sessions (with **Open live console** for today's), Session summaries and Assignments, with the Roster, Topics, Course settings, Download attendance sheet and Diagnostics in its ⋯ menu. Those screens keep the live console's Binder look; tier 3 screens are minimal. |
+| FR-LC-7 | The Projector window must be its own page, updated live, showing either the QR code with the Session title and checked-in count, or nothing; a Poll the Lecturer shows sits on top, with its own QR code and vote count (totals only once its results are shared) and, while Show QR is on, a small Check-in QR and count in the corner. Each QR code has its Word link under it. It never shows Comments or Pending names. It opens from an unguessable per-Course link (`/p/<secret>`) with no sign-in, so a classroom PC can be set up once; the Lecturer can make a new link, which stops the old one working. It shows the Course's Session whose projector mode was set most recently, else Blank. The projector mode is server state, so the live screen, the window and a classroom PC always agree. |
+| FR-LC-8 | The account menu, on every Lecturer screen, must show today's AI request count against the 1000-a-day limit. |
+| FR-LC-9 | Outside a live Session, the Lecturer must work from a **Course page** per Course, named by the Course: its Sessions (with **Start Session**, or **Return to Session** once the Check-in window has been opened, and **Prepare** for today's), Session summaries, Comments and Assignments, with the Roster, Topics, All comments, the Attendance sheet and Course settings in its Course menu. The projector link is copied and renewed from Course settings. |
 
 ### 3.7 Student phone app — [#11](https://github.com/ofeq-dev/class-connect/issues/11)
 
 | ID | Requirement |
 |---|---|
-| FR-SA-1 | The app must have four bottom tabs in the Binder look, each with its own highlighter colour: **Today** (Session, Check-in status, shortcuts to open Polls and commenting, then a **Session summaries** list and an **Assignments** list, each opening a plain sub-page for reading a summary, handing in a Submission, reading a Review and asking for or offering help; yellow), **Polls** (open Polls, then closed ones with their results once shared; pink), **Comment** (Topic, text, anonymous switch, quick reactions, Send; green), **Mine** (own Comments with status; blue). |
+| FR-SA-1 | The app must have four bottom tabs in the Binder look, each with its own highlighter colour: **Today** (Session, Check-in status, shortcuts to open Polls and commenting, then a **Session summaries** list and an **Assignments** list, each opening a plain sub-page for reading a summary, handing in a Submission, reading a Review and asking for or offering help; yellow), **Polls** (open Polls, then closed ones with their results once shared; pink), **Comment** (a compact Topic picker, text, anonymous switch, quick reactions, Send; green), **My comments** (own Comments with status; blue). |
 | FR-SA-2 | Check-in status and its problems (off-network Pending, window closed) must show in the same spot on Today. |
 | FR-SA-3 | The app should offer a dark theme. |
 
@@ -201,7 +203,7 @@ There is exactly one Lecturer account. It can run several Courses.
 | ID | Quality | Requirement |
 |---|---|---|
 | NFR-1 | Simplicity | Check-in takes zero taps after the scan on a claimed phone; a Vote and a quick reaction take one tap each. Students install nothing and type no password. |
-| NFR-2 | Responsiveness | A Check-in, Comment or Vote appears on the Lecturer console without a reload, within a couple of seconds on the classroom Wi-Fi. |
+| NFR-2 | Responsiveness | A Check-in, Comment or Vote appears on the Lecturer’s live screen without a reload, within a couple of seconds on the classroom Wi-Fi. |
 | NFR-3 | Real-time robustness | Live streams send a heartbeat every ~25 s so Cloudflare keeps them open; after a reconnect, a page refetches everything it shows. |
 | NFR-4 | Capacity | One Course of about 30–40 Students checking in within a minute, on one process and one SQLite file. |
 | NFR-5 | LLM budget | At most 1000 OpenRouter requests a day, at most ~15 a minute, one at a time. A Session summary costs ~2–5 requests; a review run of 30 costs ~35. |
@@ -219,7 +221,7 @@ There is exactly one Lecturer account. It can run several Courses.
 | Interface | Direction | Purpose |
 |---|---|---|
 | Student browser | HTTPS + SSE | Student phone app at `cc.ofeq.dev` |
-| Lecturer browser | HTTPS + SSE | Lecturer console and Projector window |
+| Lecturer browser | HTTPS + SSE | Lecturer screens and Projector window |
 | ipify (`api4` / `api6.ipify.org`) | Lecturer browser → ipify | The Lecturer's own public IPv4 and IPv6 when the window opens |
 | OpenRouter | Server → OpenRouter | Chat completions (summaries, translations, Reviews, class summary, Criteria drafts) and embeddings |
 | Cloudflare Tunnel | Internet → server | TLS, routing, `CF-Connecting-IP` |
@@ -231,7 +233,7 @@ There is exactly one Lecturer account. It can run several Courses.
 The data each module owns is drawn table by table in the [class diagram](diagrams/class-diagram.md#tables-each-module-owns). Rules that cut across it:
 
 - Time-dependent states are worked out from timestamps and the Clock when read, never stored: whether a Poll is open, whether the Check-in window has closed at midnight, whether a Submission is Late.
-- Attendance is one row per Session per Roster entry, overwritten by each Check-in and Manual mark, except that a Check-in never replaces a Manual mark; Absent is the absence of a row, an unapproved Pending row after the window closed, or a Manual absent row (whether or not a Held scan waits on it). Held scans are logged in their own table with the Lecturer's decision.
+- Attendance is one row per Session per Roster entry, overwritten by each Check-in and Manual mark, except that a Check-in never replaces a Manual mark; Absent is the absence of a row, an unapproved Pending row after the window closed, or a Manual absent row (whether or not a Held check-in waits on it). Held check-ins are logged in their own table with the Lecturer's decision.
 - Uploaded files are stored on disk under their content hash; their extracted text is stored in the database.
 - The server stores the author of an anonymous Comment and the voter of every Vote, but no read model shows them to the Lecturer.
 

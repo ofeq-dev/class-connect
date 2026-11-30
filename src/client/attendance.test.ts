@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkInLine, dismissedFrom, heldKey, heldPopup, lecturerAddresses, markAfterTap, networkCard, undoMark, whoGroups, windowButton } from "./attendance";
+import { checkInLine, dismissedFrom, heldKey, heldPopup, lecturerAddresses, markAfterTap, networkCard, undoMark, whoFilter, whoGroups, windowButton, windowStatus } from "./attendance";
 
 /** A fetch that answers each ipify host with a body, or fails it. */
 function fakeFetch(answers: Record<string, string | Error>): typeof fetch {
@@ -40,15 +40,13 @@ describe("the Student's Check-in line on Today", () => {
     expect(checkInLine({ status: "present", at }, time).title).toBe("Checked in at 10:18");
   });
 
-  it("says a Pending check-in is waiting for the Lecturer", () => {
-    expect(checkInLine({ status: "pending", at }, time).title).toBe(
-      "Checked in — waiting for your Lecturer to confirm",
-    );
+  it("names a Pending check-in and says the Lecturer will confirm it", () => {
+    expect(checkInLine({ status: "pending", at }, time).title).toBe("Pending check-in: your Lecturer will confirm it");
   });
 
-  it("says a held scan is waiting for the Lecturer too, in the same tone, without blaming the network", () => {
+  it("names a Held check-in, in the same tone, without blaming the network", () => {
     const held = checkInLine({ status: "held", at }, time);
-    expect(held.title).toBe("Checked in — waiting for your Lecturer to confirm");
+    expect(held.title).toBe("Held check-in: your Lecturer will confirm it");
     expect(held.tone).toBe(checkInLine({ status: "pending", at }, time).tone);
     expect(held.detail).not.toMatch(/network/);
   });
@@ -65,38 +63,36 @@ describe("the Student's Check-in line on Today", () => {
   });
 });
 
-describe("the console's one Check-in window button", () => {
+describe("the console's one Check-in control", () => {
   it("opens, closes, then reopens", () => {
-    expect(windowButton("not-opened")).toBe("Open");
-    expect(windowButton("open")).toBe("Close");
-    expect(windowButton("closed")).toBe("Reopen");
+    expect(windowButton("not-opened")).toBe("Open check-in");
+    expect(windowButton("open")).toBe("Close check-in");
+    expect(windowButton("closed")).toBe("Reopen check-in");
+  });
+
+  it("says the QR is on the projector exactly while Check-in is open", () => {
+    expect(windowStatus("open")).toBe("Check-in open · QR on the projector");
+    expect(windowStatus("closed")).toBe("Check-in closed");
+    expect(windowStatus("not-opened")).toBe("Check-in not opened yet");
   });
 });
 
-describe("the console's card for a network with Pending check-ins", () => {
+describe("the console's banner for a network with Pending check-ins", () => {
   const names = (...n: string[]) => n.map((name, i) => ({ rosterEntryId: i + 1, name }));
 
-  it("names the Students by first name", () => {
-    expect(networkCard(names("Ariel Ben-David", "Neta Shapiro"))).toBe(
-      "2 Students checked in from another network (Ariel, Neta)",
-    );
-    expect(networkCard(names("Omar Haddad"))).toBe("1 Student checked in from another network (Omar)");
-  });
-
-  it("keeps a long list short", () => {
-    expect(networkCard(names("Ariel A", "Neta B", "Dana C", "Omar D", "Irina E", "Noa F"))).toBe(
-      "6 Students checked in from another network (Ariel, Neta, Dana, Omar +2)",
-    );
+  it("gives a count, not names", () => {
+    expect(networkCard(names("Ariel Ben-David", "Neta Shapiro"))).toBe("2 Pending check-ins from another network");
+    expect(networkCard(names("Omar Haddad"))).toBe("1 Pending check-in from another network");
   });
 });
 
 describe("Who's here", () => {
-  const row = (name: string, status: "present" | "waiting" | "absent") => ({ name, status });
+  const row = (name: string, status: "present" | "waiting" | "absent", studentId = "1") => ({ name, status, studentId });
 
-  it("splits the Roster into waiting for approval, not here yet and present", () => {
+  it("splits the Roster into Pending check-ins, not here yet and present", () => {
     const groups = whoGroups([row("Dana", "present"), row("Omar", "waiting"), row("Irina", "absent"), row("Noa", "present")]);
     expect(groups.map((g) => [g.title, g.rows.map((r) => r.name)])).toEqual([
-      ["Waiting for approval", ["Omar"]],
+      ["Pending check-in", ["Omar"]],
       ["Not here yet", ["Irina"]],
       ["Present", ["Dana", "Noa"]],
     ]);
@@ -104,6 +100,17 @@ describe("Who's here", () => {
 
   it("leaves out an empty group", () => {
     expect(whoGroups([row("Dana", "present")]).map((g) => g.title)).toEqual(["Present"]);
+  });
+
+  it("filters by any part of a name or student ID as you type, ignoring case and accents", () => {
+    const rows = [row("Dana Levi", "present", "1001"), row("Omar Haddad", "waiting", "1002"), row("Zoë Adler", "absent", "2003")];
+    const names = (q: string) => whoFilter(rows, q).map((r) => r.name);
+    expect(names("")).toEqual(["Dana Levi", "Omar Haddad", "Zoë Adler"]);
+    expect(names("  lev ")).toEqual(["Dana Levi"]);
+    expect(names("ZOE")).toEqual(["Zoë Adler"]);
+    expect(names("100")).toEqual(["Dana Levi", "Omar Haddad"]);
+    expect(names("ad")).toEqual(["Omar Haddad", "Zoë Adler"]);
+    expect(names("nobody")).toEqual([]);
   });
 });
 

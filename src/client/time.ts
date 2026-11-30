@@ -1,6 +1,6 @@
 /*
  * Every time the app shows or takes is on the 24-hour clock, whatever the browser's locale
- * (#66): formatting pins `hourCycle: "h23"`, and time fields are TimeInput, not a native
+ * (#66): formatting pins `hourCycle: "h23"`, and time fields are TimeField (ui/TimeField.tsx), not a native
  * `type="time"` (which follows the locale and shows a 12-hour picker in some browsers).
  */
 
@@ -15,6 +15,10 @@ export const instantLabel = (at: string | Date) =>
 
 /** "27 Nov" for an instant's day, in the browser's time zone. */
 export const dayLabel = (at: string | Date) => new Date(at).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+
+/** "Tue 1 Dec" for an instant's day, in the browser's time zone. */
+export const weekdayLabel = (at: string | Date) =>
+  new Date(at).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
 
 /** "Fri 23:59" for an instant, in the browser's time zone. */
 export const dayClock = (at: string | Date) => new Date(at).toLocaleString("en-GB", { weekday: "short", ...H23 });

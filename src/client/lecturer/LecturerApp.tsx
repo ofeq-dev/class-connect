@@ -1,8 +1,9 @@
 import { Route, Routes } from "react-router";
 import { ApiError } from "../api";
+import { ErrorPage, NotFound } from "../ui/Page";
 import { AssignmentPage } from "./AssignmentPage";
 import { CommentsPage } from "./CommentsPage";
-import { CourseDesk } from "./CourseDesk";
+import { CoursePage } from "./CoursePage";
 import { CourseSettingsPage } from "./CourseSettingsPage";
 import { CoursesPage } from "./CoursesPage";
 import { LiveConsole } from "./LiveConsole";
@@ -17,11 +18,11 @@ export function LecturerApp() {
 
   if (me.isPending) return null;
   if (me.error instanceof ApiError && me.error.status === 401) return <SignInPage />;
-  if (me.error) return <p className="page error">{me.error.message}</p>;
+  if (me.error) return <ErrorPage error={me.error} />;
   return (
     <Routes>
       <Route index element={<CoursesPage />} />
-      <Route path="courses/:courseId" element={<CourseDesk />} />
+      <Route path="courses/:courseId" element={<CoursePage />} />
       <Route path="courses/:courseId/roster" element={<RosterPage />} />
       <Route path="courses/:courseId/settings" element={<CourseSettingsPage />} />
       <Route path="courses/:courseId/comments" element={<CommentsPage />} />
@@ -30,7 +31,7 @@ export function LecturerApp() {
       <Route path="courses/:courseId/sessions/:sessionId/summary" element={<SummaryPage />} />
       <Route path="courses/:courseId/assignments/new" element={<AssignmentPage />} />
       <Route path="courses/:courseId/assignments/:assignmentId" element={<AssignmentPage />} />
-      <Route path="*" element={<p className="page">Nothing here. <a href="/lecturer">Your Courses</a></p>} />
+      <Route path="*" element={<NotFound backTo="/lecturer" backLabel="Your Courses" />} />
     </Routes>
   );
 }

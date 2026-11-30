@@ -126,4 +126,4 @@ The work is accepted when:
 2. In the classroom, a classmate's phone scanning the Session QR code claims and checks in with no further tap, and the Lecturer's console shows it live.
 3. The Lecturer downloads an Attendance sheet showing every Roster entry against every Session.
 4. A quick-reaction Comment and a Poll Vote from a phone reach the Lecturer console live, and the Poll's results appear on the phones when it closes.
-5. A Session summary and a homework Review can be generated, edited and released on the demo path.
+5. A Session summary and a homework Review can be generated, edited and shared on the demo path.

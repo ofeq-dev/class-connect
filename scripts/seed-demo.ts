@@ -9,6 +9,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { createAttendanceModule } from "../src/server/attendance";
 import { DEFAULT_TIME_ZONE } from "../src/server/clock";
+import { lecturerIdNumberFrom } from "../src/server/config";
 import { createCourseModule } from "../src/server/course";
 import { openDatabase } from "../src/server/db";
 import { createRehearsalGateway, loadRehearsalFixtures, seedDemo } from "../src/server/demo";
@@ -61,7 +62,7 @@ const homework = createHomeworkModule({ db, clock, course, llm, files, events, j
 
 try {
   const result = await seedDemo(
-    { modules: { course, attendance, feedback, summaries, homework }, jobs, clock, lecturerId: lecturer.id, timeZone },
+    { modules: { course, attendance, feedback, summaries, homework }, jobs, clock, lecturerId: lecturer.id, lecturerIdNumber: lecturerIdNumberFrom(env), timeZone },
     { date: values.date, start: values.start, end: values.end, replace: values.replace },
   );
   console.log(result.report);

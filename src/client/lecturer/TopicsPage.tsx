@@ -1,139 +1,194 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
+import { groupTopics, TOPIC_GROUPS } from "../../shared/topics";
 import { api, ok } from "../api";
+import { useConfirm } from "../ui/confirm";
+import { Actions, Dialog } from "../ui/Dialog";
+import { ErrorMessage, Field, useFormErrors } from "../ui/fields";
+import { DownIcon } from "../ui/icons";
+import { Plate } from "../ui/marks";
+import { ErrorPage, Page } from "../ui/Page";
 import { EditIcon, TrashIcon } from "./icons";
-import { formatDate, useCourse, useCourseLive, useTopics } from "./queries";
+import { AccountMenu, CourseMenu } from "./menus";
+import { useCourse, useCourseLive, useSessions, useTopics } from "./queries";
 
-/** General, one Topic per Session, and the named Topics the Lecturer adds, renames and archives. */
+type Topic = NonNullable<ReturnType<typeof useTopics>["data"]>[number];
+
+/** The two Topic groups: Sessions (today, upcoming, Earlier folded), then General and the named Topics the Lecturer adds, renames and archives. */
 export function TopicsPage() {
+  const confirm = useConfirm();
   const { courseId = "" } = useParams();
   useCourseLive(courseId);
   const course = useCourse(courseId);
   const topics = useTopics(courseId, true);
+  const sessions = useSessions(courseId);
   const client = useQueryClient();
-  const routes = api.api.lecturer.courses[":courseId"].topics;
-  const refresh = () => client.invalidateQueries({ queryKey: ["topics"] });
-
-  const [name, setName] = useState("");
-  const add = useMutation({
-    mutationFn: async () => ok(await routes.$post({ param: { courseId }, json: { name } })),
-    onSuccess: () => {
-      setName("");
-      return refresh();
-    },
-  });
+  const [dialog, setDialog] = useState<{ topic?: Topic } | null>(null);
   const archive = useMutation({
     mutationFn: async (topicId: number) =>
-      ok(await routes[":topicId"].archive.$post({ param: { courseId, topicId: String(topicId) } })),
-    onSuccess: refresh,
+      ok(await api.api.lecturer.courses[":courseId"].topics[":topicId"].archive.$post({ param: { courseId, topicId: String(topicId) } })),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["topics"] }),
   });
-
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    add.mutate();
-  }
+  if (course.error) return <ErrorPage error={course.error} backTo="/lecturer" backLabel="Your Courses" />;
 
   const all = topics.data ?? [];
-  const named = all.filter((x) => x.kind === "named" && !x.archived);
-  const archived = all.filter((x) => x.archived);
-  const fixed = all.filter((x) => x.kind !== "named");
+  const groups = groupTopics(all, sessions.data?.today ?? "");
+  const named = groups.other.filter((x) => x.kind === "named" && !x.archived);
+  const archived = groups.other.filter((x) => x.archived);
+  const general = groups.other.filter((x) => x.kind === "general");
+  const current = [...groups.today, ...groups.upcoming];
 
   return (
-    <div className="page">
+    <Page title={["Topics", course.data?.name]}>
       <header className="top">
         <div className="top-stack">
           <Link className="crumb" to={`/lecturer/courses/${courseId}`}>← {course.data?.name ?? "Course"}</Link>
-          <span className="title">Topics</span>
+          <h1 className="title">Topics</h1>
         </div>
+        <CourseMenu courseId={courseId} />
+        <AccountMenu />
       </header>
-      <section className="sec" data-s="cm">
-        <div className="sec-head"><h2><span className="hl">Named Topics</span></h2></div>
-        <p className="muted small">Students can comment on these besides the Sessions, for example an assignment or an exam.</p>
-        <form className="form-row" onSubmit={submit}>
-          <label className="field">
-            <span>New Topic</span>
-            <input type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Assignment 2" />
-          </label>
-          <button className="btn" type="submit" disabled={add.isPending || !name.trim()}>Add</button>
-        </form>
-        {add.error && <p className="error">{add.error.message}</p>}
-        {named.length === 0 && <p className="empty">No named Topics yet.</p>}
-        <ul className="list" aria-label="Named Topics">
-          {named.map((x) => (
-            <NamedTopic key={x.id} courseId={courseId} topic={x} onArchive={() => archive.mutate(x.id)} />
-          ))}
-        </ul>
-        {archive.error && <p className="error">{archive.error.message}</p>}
-        {archived.length > 0 && (
-          <>
-            <h3 className="small muted">Archived (hidden from Students, Comments kept)</h3>
-            <ul className="list" aria-label="Archived Topics">
-              {archived.map((x) => <li key={x.id} className="muted">{x.name}</li>)}
+      <p className="lede">Students choose a Topic for each Comment, and each Poll has one.</p>
+
+      <div className="cols2" aria-busy={topics.isPending || sessions.isPending || undefined}>
+        <section className="rack" aria-labelledby="t-sessions-h">
+          <Plate title={<span id="t-sessions-h">{TOPIC_GROUPS.sessions}</span>} />
+          <div className="pad stack">
+            <p className="meta">Each Session is a Topic. Students can comment on upcoming ones too, for example on slides sent in advance.</p>
+            {current.length + groups.earlier.length === 0 && <p className="empty">No Sessions yet.</p>}
+            {current.length > 0 && (
+              <ul className="rowlist topic-list" aria-label={`${TOPIC_GROUPS.sessions}: today and upcoming`}>
+                {current.map((x) => <li key={x.id}><span className="num">{x.name}</span></li>)}
+              </ul>
+            )}
+          </div>
+          {groups.earlier.length > 0 && (
+            <details className="past">
+              <summary>
+                <DownIcon />
+                {TOPIC_GROUPS.earlier} <span className="num">{groups.earlier.length}</span>
+              </summary>
+              <div className="pad">
+                <ul className="rowlist topic-list" aria-label={`${TOPIC_GROUPS.sessions}: ${TOPIC_GROUPS.earlier}`}>
+                  {groups.earlier.map((x) => <li key={x.id}><span className="num">{x.name}</span></li>)}
+                </ul>
+              </div>
+            </details>
+          )}
+        </section>
+
+        <section className="rack" aria-labelledby="t-other-h">
+          <Plate title={<span id="t-other-h">{TOPIC_GROUPS.other}</span>}>
+            <button type="button" className="btn inv" onClick={() => setDialog({})}>New Topic</button>
+          </Plate>
+          <div className="pad stack">
+            <p className="meta">General is always there. Add your own Topics, for example an assignment or an exam.</p>
+            <ul className="rowlist topic-list" aria-label={TOPIC_GROUPS.other}>
+              {general.map((x) => <li key={x.id}><span>{x.name}</span></li>)}
+              {named.map((x) => (
+                <li key={x.id}>
+                  <span dir="auto">{x.name}</span>
+                  <span className="tools">
+                    <button className="icon-btn" aria-label={`Rename ${x.name}`} title="Rename" onClick={() => setDialog({ topic: x })}>
+                      <EditIcon />
+                    </button>
+                    <button
+                      className="icon-btn del"
+                      aria-label={`Archive ${x.name}`}
+                      title="Archive"
+                      disabled={archive.isPending}
+                      onClick={async () => {
+                        const yes = await confirm({
+                          title: `Archive “${x.name}”?`,
+                          body: "Students won’t see it any more; its Comments are kept.",
+                          action: "Archive Topic",
+                        });
+                        if (yes) archive.mutate(x.id);
+                      }}
+                    >
+                      <TrashIcon />
+                    </button>
+                  </span>
+                </li>
+              ))}
             </ul>
-          </>
-        )}
-      </section>
-      <section className="sec" data-s="att">
-        <div className="sec-head"><h2><span className="hl">Always there</span></h2></div>
-        <ul className="list">
-          {fixed.map((x) => (
-            <li key={x.id}>
-              <span className="grow">{x.name}</span>
-              {x.sessionDate && <span className="muted small">{formatDate(x.sessionDate)}</span>}
-            </li>
-          ))}
-        </ul>
-      </section>
-    </div>
+            {archive.error && <p className="error" role="alert">{archive.error.message}</p>}
+          </div>
+          {archived.length > 0 && (
+            <details className="past">
+              <summary>
+                <DownIcon />
+                Archived <span className="num">{archived.length}, hidden from Students, Comments kept</span>
+              </summary>
+              <div className="pad">
+                <ul className="rowlist topic-list" aria-label="Archived Topics">
+                  {archived.map((x) => <li key={x.id}><span dir="auto" className="muted">{x.name}</span></li>)}
+                </ul>
+              </div>
+            </details>
+          )}
+        </section>
+      </div>
+      <TopicDialog courseId={courseId} open={dialog !== null} topic={dialog?.topic} onClose={() => setDialog(null)} />
+    </Page>
   );
 }
 
-function NamedTopic(props: { courseId: string; topic: { id: number; name: string }; onArchive: () => void }) {
+/** New Topic, or Rename one. */
+function TopicDialog(props: { courseId: string; open: boolean; topic?: Topic; onClose: () => void }) {
+  return (
+    <Dialog open={props.open} onClose={props.onClose} title={props.topic ? `Rename “${props.topic.name}”` : "New Topic"}>
+      {props.open && <TopicForm {...props} />}
+    </Dialog>
+  );
+}
+
+function TopicForm(props: { courseId: string; topic?: Topic; onClose: () => void }) {
   const client = useQueryClient();
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(props.topic.name);
-  const rename = useMutation({
+  const [name, setName] = useState(props.topic?.name ?? "");
+  const routes = api.api.lecturer.courses[":courseId"].topics;
+  const save = useMutation({
     mutationFn: async () =>
-      ok(
-        await api.api.lecturer.courses[":courseId"].topics[":topicId"].$patch({
-          param: { courseId: props.courseId, topicId: String(props.topic.id) },
-          json: { name },
-        }),
-      ),
+      props.topic
+        ? ok(await routes[":topicId"].$patch({ param: { courseId: props.courseId, topicId: String(props.topic.id) }, json: { name } }))
+        : ok(await routes.$post({ param: { courseId: props.courseId }, json: { name } })),
     onSuccess: async () => {
       await client.invalidateQueries({ queryKey: ["topics"] });
-      setEditing(false);
+      props.onClose();
     },
   });
-  if (editing) {
-    return (
-      <li>
-        <form className="form-row grow" onSubmit={(e) => { e.preventDefault(); rename.mutate(); }}>
-          <input type="text" aria-label="Topic name" value={name} onChange={(e) => setName(e.target.value)} />
-          <button className="btn" type="submit" disabled={rename.isPending}>Save</button>
-          <button className="link" type="button" onClick={() => setEditing(false)}>Cancel</button>
-          {rename.error && <p className="error">{rename.error.message}</p>}
-        </form>
-      </li>
-    );
+  const { errors, check, clear, fieldId } = useFormErrors<"name">();
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (check({ name: !name.trim() && "Enter the Topic’s name." })) save.mutate();
   }
   return (
-    <li>
-      <span className="grow">{props.topic.name}</span>
-      <button className="ib" aria-label="Rename Topic" title="Rename" onClick={() => setEditing(true)}>
-        <EditIcon />
-      </button>
-      <button
-        className="ib bad"
-        aria-label="Archive Topic"
-        title="Archive"
-        onClick={() => {
-          if (confirm(`Archive "${props.topic.name}"? Students won't see it; its Comments are kept.`)) props.onArchive();
-        }}
-      >
-        <TrashIcon />
-      </button>
-    </li>
+    <form className="stack-form" noValidate onSubmit={submit}>
+      <Field label="Name" id={fieldId("name")} error={errors.name} hint={props.topic ? undefined : "For example Assignment 2 or an exam."}>
+        {(a11y) => (
+          <input
+            {...a11y}
+            type="text"
+            dir="auto"
+            autoComplete="off"
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              clear("name");
+            }}
+          />
+        )}
+      </Field>
+      {save.error && (
+        <p role="alert">
+          <ErrorMessage>{save.error.message}</ErrorMessage>
+        </p>
+      )}
+      <Actions>
+        <button className="btn" type="button" onClick={props.onClose}>Cancel</button>
+        <button className="btn primary" type="submit" disabled={save.isPending}>{props.topic ? "Rename Topic" : "Add Topic"}</button>
+      </Actions>
+    </form>
   );
 }

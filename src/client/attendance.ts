@@ -44,13 +44,13 @@ export function checkInLine(
       return { title: `Checked in at ${at ? time(at) : ""}`.trim(), detail: "You’re on the attendance sheet for this Session.", tone: "ok" };
     case "pending":
       return {
-        title: "Checked in — waiting for your Lecturer to confirm",
-        detail: "Your phone isn’t on the classroom network. Your Lecturer can approve it.",
+        title: "Pending check-in: your Lecturer will confirm it",
+        detail: "Your phone isn’t on the Classroom network yet. Your Lecturer can approve it.",
         tone: "wait",
       };
     case "held":
       return {
-        title: "Checked in — waiting for your Lecturer to confirm",
+        title: "Held check-in: your Lecturer will confirm it",
         detail: "Your Lecturer marked you absent earlier, so they’ll confirm this Check-in.",
         tone: "wait",
       };
@@ -61,44 +61,53 @@ export function checkInLine(
         tone: "bad",
       };
     case "open":
-      return { title: "Not checked in yet", detail: "Scan the code on the board with your phone camera.", tone: "todo" };
+      return { title: "Not checked in yet", detail: "Scan the QR code on the board with your phone camera.", tone: "todo" };
     case "not-opened":
       return {
         title: "Check-in hasn’t opened yet",
-        detail: "When your Lecturer opens it, scan the code on the board.",
+        detail: "When your Lecturer opens it, scan the QR code on the board.",
         tone: "todo",
       };
   }
 }
 
-/** The console's one window button, beside the "Check-in open / closed" line: Open, Close, Reopen. */
-export function windowButton(state: WindowState): "Open" | "Close" | "Reopen" {
-  return ({ "not-opened": "Open", open: "Close", closed: "Reopen" } as const)[state];
+/** The Attendance column's one Check-in button: Open, Close, Reopen. */
+export function windowButton(state: WindowState): "Open check-in" | "Close check-in" | "Reopen check-in" {
+  return ({ "not-opened": "Open check-in", open: "Close check-in", closed: "Reopen check-in" } as const)[state];
 }
 
-const SHOWN_NAMES = 4;
+/** The state line above it. While the Check-in window is open, and only then, the QR is on the projector. */
+export function windowStatus(state: WindowState): string {
+  return { "not-opened": "Check-in not opened yet", open: "Check-in open · QR on the projector", closed: "Check-in closed" }[state];
+}
 
-/** An orange card's line: "2 Students checked in from another network (Ariel, Neta)". */
+/** A network's banner: "2 Pending check-ins from another network" (the names are in Who's here). */
 export function networkCard(students: PendingNetwork["students"]): string {
-  const first = students.map((s) => s.name.trim().split(/\s+/)[0] ?? s.name);
-  const shown = first.slice(0, SHOWN_NAMES).join(", ");
-  const more = first.length > SHOWN_NAMES ? ` +${first.length - SHOWN_NAMES}` : "";
-  const count = students.length === 1 ? "1 Student" : `${students.length} Students`;
-  return `${count} checked in from another network (${shown}${more})`;
+  const n = students.length;
+  return `${n} Pending check-in${n === 1 ? "" : "s"} from another network`;
 }
 
 const GROUPS = [
-  { status: "waiting", title: "Waiting for approval" },
+  { status: "waiting", title: "Pending check-in" },
   { status: "absent", title: "Not here yet" },
   { status: "present", title: "Present" },
 ] as const;
 
-/** "Who's here" expanded: waiting for approval, not here yet, present; empty groups left out. */
+/** "Who's here" expanded: Pending check-in, not here yet, present; empty groups left out. */
 export function whoGroups<R extends Pick<WhoRow, "status">>(rows: R[]) {
   return GROUPS.map((g) => ({ ...g, rows: rows.filter((r) => r.status === g.status) })).filter((g) => g.rows.length);
 }
 
-/** What a dismissed popup is remembered by: the Student and their first held scan, so a new hold pops up again. */
+const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** "Who's here" filtered as the Lecturer types: any part of a name or student ID, ignoring case and accents. */
+export function whoFilter<R extends Pick<WhoRow, "name" | "studentId">>(rows: R[], query: string): R[] {
+  const q = fold(query.trim());
+  if (!q) return rows;
+  return rows.filter((r) => fold(r.name).includes(q) || r.studentId.includes(q));
+}
+
+/** What a dismissed popup is remembered by: the Student and their first held Check-in, so a new hold pops up again. */
 export const heldKey = (h: HeldStudent) => `${h.rosterEntryId}@${h.at}`;
 
 /** Dismissed popups as saved in the tab's sessionStorage; anything unreadable counts as none. */
@@ -111,7 +120,7 @@ export function dismissedFrom(raw: string | null): Set<string> {
   }
 }
 
-/** Who the held-scan popup names: the first held Student the Lecturer hasn't dismissed, or no one. */
+/** Who the Held check-in popup names: the first held Student the Lecturer hasn't dismissed, or no one. */
 export function heldPopup(held: HeldStudent[], dismissed: ReadonlySet<string>): HeldStudent | null {
   return held.find((h) => !dismissed.has(heldKey(h))) ?? null;
 }

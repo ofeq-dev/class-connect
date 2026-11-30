@@ -397,7 +397,7 @@ describe("Publishing and forStudent", () => {
   });
 });
 
-describe("The Course desk section", () => {
+describe("The Course page section", () => {
   it("lists each Session with its summary state", async () => {
     const later = aSession(t, courseId, { date: "2026-12-07" }).id;
     await summaries().uploadTranscript(sessionId, { text: "Some words." });

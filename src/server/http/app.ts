@@ -11,6 +11,7 @@ import type { LiveEvents } from "../live-events";
 import type { LlmGateway } from "../llm";
 import type { SummariesModule } from "../summaries";
 import type { WordLinksModule } from "../word-links";
+import type { ProjectorModule } from "../projector";
 import { lecturerRoutes } from "./lecturer";
 import { projectorRoutes } from "./projector";
 import { studentRoutes } from "./student";
@@ -22,6 +23,7 @@ export interface AppDeps {
   summaries: SummariesModule;
   homework: HomeworkModule;
   wordLinks: WordLinksModule;
+  projector: ProjectorModule;
   llm: Pick<LlmGateway, "usageToday">;
   events: LiveEvents;
   lecturer: { id: number; passwordHash: string };

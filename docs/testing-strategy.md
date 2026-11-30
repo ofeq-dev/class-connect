@@ -44,6 +44,14 @@ Interface: `importRoster`, `claim`, `resetClaim`, `whoIs(token)`, and Session cr
 - **Sessions**: each Session gets a unique QR code, `/s/<code>`. Its start and end times are stored, and deleting it removes the Session. Every Session shows a Topic (checked with Feedback).
 - **Projector link**: `projectorCourse(secret)` resolves the Course's current link. A new link stops the old one resolving.
 
+### Projector
+
+Interface: `view(course)`, `takeOffScreen`, `connect` / `connected`.
+
+- **What it shows** follows what's happening, worked out from Check-in, the Polls and the Clock: the QR code and count exactly while a Check-in window is open (gone at midnight); a Poll as soon as it opens (by hand, on schedule, Reopened or Restarted), with the QR in the corner while Check-in is open; its results once shared. The newest replaces the last.
+- **Take off screen** clears the Poll or results, never the QR while Check-in is open; the next Poll or shared results go up again.
+- **Presence**: connected while any projector's live connection for the Course is open; the Lecturer hears when that changes.
+
 ### Attendance
 
 Interface: `openWindow(session, {ipv4, ipv6})`, `closeWindow`, `checkIn → Present | Pending | Held`, `approveNetwork`, `mark`, `allowHeld`, `keepAbsent`, `sheet`, `exportXlsx`, `isPresent`.
@@ -135,14 +143,14 @@ Interface: `setAssignment`, `submit`, `startReviewRun`, `editReview`, `release`,
   - A Submission whose scripted reply fails is retried up to 3 times, then shown as failed with a per-Submission Retry. The other Submissions are unaffected.
 - **Comparison**:
   - Near-copies give a similarity pair with both signals and the overlapping passages. Unrelated texts don't.
-  - A pair changes no level and doesn't block Release.
+  - A pair changes no level and doesn't block Share reviews.
   - Student aggregates are hidden below 5 Submissions and never include names or text.
-- **Review and Release**:
+- **Review and Share reviews**:
   - The Lecturer can edit any draft Review.
-  - Students see nothing before Release, then their own Review and the class summary.
-  - A Late Submission reviewed after Release is released on its own, and the class summary and Help matches stay as they were.
+  - Students see nothing before Share reviews, then their own Review and the class summary.
+  - A Late Submission reviewed after Share reviews is shared on its own, and the class summary and Help matches stay as they were.
 - **Help matching**, the most rule-heavy logic. It runs with no LLM and gets table-style tests:
-  - A Student can make a Help request only for a Criterion where they reached Not yet or Partly. A Student can offer to be a Helper only for a Criterion where they reached Secure. Both open only after Release.
+  - A Student can make a Help request only for a Criterion where they reached Not yet or Partly. A Student can offer to be a Helper only for a Criterion where they reached Got it. Both open only after Share reviews.
   - Not yet requests are matched before Partly. Ties go to whoever asked first.
   - Each request goes to the Helper with the fewest matches so far, and no Helper gets more than 2 matches per Criterion.
   - An unmatched request reads as "No Helper this time — ask your Lecturer", and an unmatched offer is thanked.
@@ -198,7 +206,7 @@ The demo runs live in class on classmates' phones, and there is no fallback host
    - Send a quick-reaction Comment and undo it.
    - Open a Poll, vote, close it, and see the results on the phones.
    - Generate and publish a Session summary, then switch its language.
-   - Run a review run, then Release, a Help request and Match now.
+   - Run a review run, check the Reviews, then Share reviews, a Help request and Match now.
    - Download the Attendance sheet.
    - Watch the Lecturer console update without reloading. Leave a phone idle for two minutes and check that its stream survives (the heartbeat through Cloudflare).
 3. **One real-LLM dry run** the day before class, with the OpenRouter adapter. Summarise the ~5-minute Transcript clip, and run a small review run, to check that the fallback list and timeouts hold against today's free models. Make the 90-minute Session summary before class as planned.

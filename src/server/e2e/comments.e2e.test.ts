@@ -102,15 +102,15 @@ describe("Comments, from the phone to the console", () => {
   });
 });
 
-describe("Topics, from the Course desk", () => {
+describe("Topics, from the Course page", () => {
   it("adds, renames and archives a named Topic; Students stop seeing it once archived", async () => {
     const created = (await (await send("POST", lecturerPath("/topics"), { name: "Midterm" }, lecturer)).json()) as { id: number };
     await send("PATCH", lecturerPath(`/topics/${created.id}`), { name: "Final exam" }, lecturer);
     const names = async (cookie: string, path: string) =>
       ((await (await get(path, cookie)).json()) as { name: string }[]).map((x) => x.name);
-    expect(await names(dana, "/api/student/topics")).toEqual(["Session 1", "General", "Final exam"]);
+    expect(await names(dana, "/api/student/topics")).toEqual(["Today 10:00", "General", "Final exam"]);
     await send("POST", lecturerPath(`/topics/${created.id}/archive`), {}, lecturer);
-    expect(await names(dana, "/api/student/topics")).toEqual(["Session 1", "General"]);
+    expect(await names(dana, "/api/student/topics")).toEqual(["Today 10:00", "General"]);
     expect(await names(lecturer, lecturerPath("/topics?archived=1"))).toContain("Final exam");
   });
 });

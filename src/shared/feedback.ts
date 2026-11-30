@@ -9,7 +9,7 @@ export type Timing = (typeof TIMINGS)[number];
 /** New and Pinned Comments are open; Addressed and Ignored are dealt with. */
 export const isOpen = (status: CommentStatus) => status === "new" || status === "pinned";
 
-/** Open Comments per Topic, most first (ties by name), for the Course desk. Topics with none open are left out. */
+/** Open Comments per Topic, most first (ties by name), for the Course page. Topics with none open are left out. */
 export function openByTopic(
   comments: readonly { topicId: number; topicName: string; status: CommentStatus }[],
 ): { topicId: number; name: string; open: number }[] {

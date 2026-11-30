@@ -129,14 +129,18 @@ export function useAssignment(courseId: string, assignmentId: string | undefined
 /** "Mon 7 Dec, 23:59" for an instant, in the browser's time zone, on the 24-hour clock. */
 export const formatInstant = (iso: string): string => instantLabel(iso);
 
+/**
+ * An Assignment's state as the Course page and the Assignment page show it (AssignmentStateTag
+ * draws it: Ready to share is the yellow "waiting on you" tag, Reviews shared a stamp).
+ */
 export const ASSIGNMENT_STATE_LABEL = {
   open: "Open",
-  due: "Due",
-  reviewing: "Reviewing",
-  reviewed: "Ready to Release",
-  released: "Released",
-  matched: "Matched",
-} as const;
+  "past-due": "Past due",
+  "ready-to-share": "Ready to share",
+  shared: "Reviews shared",
+} as const satisfies Record<AssignmentState, string>;
+
+export type AssignmentState = "open" | "past-due" | "ready-to-share" | "shared";
 
 /** The Course's Topics; with archived ones on the Topics screen. */
 export function useTopics(courseId: string, includeArchived = false) {
@@ -172,7 +176,7 @@ export interface CommentQuery {
   timing?: string;
 }
 
-/** The all-comments screen and the Course desk's section. */
+/** The all-comments screen and the Course page's section. */
 export function useComments(courseId: string, filter: CommentQuery = {}) {
   const query = {
     topicId: filter.topicId || undefined,
@@ -222,7 +226,10 @@ export function useSessionPolls(courseId: string, sessionId: string) {
 
 export type LecturerPoll = NonNullable<ReturnType<typeof useSessionPolls>["data"]>[number];
 
-/** The Poll column's one Poll: the focused one, else an open one, else the next scheduled. */
+/**
+ * The Poll column's one Poll: the focused one, else an open one, else the next scheduled, else the
+ * most recent (so a closed or shared Poll stays put after a reload until a new one is made).
+ */
 export function currentPoll(polls: LecturerPoll[] | undefined, focus: number | null): LecturerPoll | undefined {
   if (!polls) return undefined;
   return (
@@ -230,6 +237,13 @@ export function currentPoll(polls: LecturerPoll[] | undefined, focus: number | n
     polls.find((p) => p.status === "open") ??
     polls
       .filter((p) => p.status === "scheduled")
-      .sort((a, b) => (a.opensAt ?? "").localeCompare(b.opensAt ?? ""))[0]
+      .sort((a, b) => (a.opensAt ?? "").localeCompare(b.opensAt ?? ""))[0] ??
+    polls.reduce<LecturerPoll | undefined>((best, p) => (!best || lastTouched(p) >= lastTouched(best) ? p : best), undefined)
   );
+}
+
+/** When a Poll was last made, opened or closed (ISO strings compare in time order). */
+function lastTouched(p: LecturerPoll): string {
+  const now = new Date().toISOString();
+  return [p.createdAt, p.opensAt, p.closesAt].filter((t): t is string => t !== null && t <= now).sort().at(-1)!;
 }

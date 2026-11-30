@@ -2,9 +2,13 @@ import { useState } from "react";
 import { Time, wallClock } from "../Time";
 import { Link, NavLink, Route, Routes, useLocation, useParams } from "react-router";
 import { checkInLine } from "../attendance";
+import { ClockIcon, HourglassIcon, NextIcon, QrIcon, StopIcon, TickIcon } from "../ui/icons";
+import { CountBadge } from "../ui/marks";
+import { NotFound, usePageTitle } from "../ui/Page";
 import { useLiveEvents } from "../live";
 import { SummaryView } from "../markdown/SummaryView";
 import { AssignmentPage } from "./AssignmentPage";
+import { BackLink } from "./BackLink";
 import { CommentTab, MineTab } from "./CommentTabs";
 import { NewPollBanner, PollsTab, unvoted, useNewPollBanner } from "./PollsTab";
 import {
@@ -20,12 +24,15 @@ const TABS = [
   { path: "/", key: "today", label: "Today" },
   { path: "/polls", key: "polls", label: "Polls" },
   { path: "/comment", key: "comment", label: "Comment" },
-  { path: "/mine", key: "mine", label: "Mine" },
+  { path: "/mine", key: "mine", label: "My comments" },
 ] as const;
 
 type Me = Extract<NonNullable<ReturnType<typeof useStudentMe>["data"]>, { claimed: true }>;
 
-/** The Student app at /: four ring-binder tabs, each with its own highlighter. */
+/** The first word of a name, for the plate: "Lena" for "Lena Ortiz". */
+const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
+
+/** The Student app at /: the Course plate on top, the sheet, and four tabs along the bottom. */
 export function StudentShell() {
   const me = useStudentMe();
   const claimed = me.data?.claimed === true;
@@ -39,6 +46,7 @@ export function StudentShell() {
   if (me.error) {
     return (
       <main className="flow">
+        <Title parts={["Something went wrong"]} />
         <p className="eyebrow">Class Connect</p>
         <h1>Something went wrong</h1>
         <p className="err">{me.error.message}</p>
@@ -50,15 +58,20 @@ export function StudentShell() {
   const tab = TABS.find((t) => t.path === pathname)?.key ?? "today";
   return (
     <div className="binder" data-tab={tab}>
+      {/* The Course on a sign plate above every screen: the same top on every tab, so no heading is clipped. */}
+      <header className="plate st-plate">
+        <b dir="auto">{me.data.course.name}</b>
+        <span dir="auto">{firstName(me.data.me.name)}</span>
+      </header>
       <main className="page-sheet" key={pathname}>
         <Routes>
           <Route index element={<Today me={me.data} />} />
           <Route path="polls" element={<PollsTab />} />
-          <Route path="comment" element={<CommentTab myName={me.data.me.name} />} />
+          <Route path="comment" element={<CommentTab myName={me.data.me.name} today={me.data.today} />} />
           <Route path="mine" element={<MineTab />} />
           <Route path="assignments/:assignmentId" element={<AssignmentPage />} />
           <Route path="summaries/:sessionId" element={<SummaryRead />} />
-          <Route path="*" element={<Today me={me.data} />} />
+          <Route path="*" element={<NotFound bare backTo="/" backLabel="Back to Today" />} />
         </Routes>
       </main>
       <nav className="tabbar" aria-label="Sections">
@@ -66,7 +79,7 @@ export function StudentShell() {
           <NavLink key={t.key} to={t.path} end className="tab" data-k={t.key}>
             {t.label}
             {t.key === "polls" && badge > 0 && (
-              <span className="badge" aria-label={`${badge} waiting for your vote`}>{badge}</span>
+              <CountBadge count={badge} noun="Poll to vote on" plural="Polls to vote on" />
             )}
           </NavLink>
         ))}
@@ -78,9 +91,9 @@ export function StudentShell() {
 
 function Today({ me }: { me: Me }) {
   const { session } = me;
+  usePageTitle("Today", me.course.name);
   return (
     <>
-      <p className="bd-course">{me.course.name}</p>
       {session ? (
         <>
           <h1 className="bd-title">Today’s Session</h1>
@@ -88,7 +101,7 @@ function Today({ me }: { me: Me }) {
             {longDate(session.date)}, <Time at={wallClock(session.date, session.start)} /> to{" "}
             <Time at={wallClock(session.date, session.end)} />
           </p>
-          {me.checkIn && <CheckInLine checkIn={me.checkIn} />}
+          {me.checkIn && <CheckInLine checkIn={me.checkIn} name={me.me.name} start={wallClock(session.date, session.start)} />}
         </>
       ) : (
         <>
@@ -96,14 +109,15 @@ function Today({ me }: { me: Me }) {
           <p className="bd-when">{longDate(me.today)}</p>
         </>
       )}
-      <Assignments />
-      <div className="quick">
-        <OpenPolls />
+      <OpenPolls />
+      <section className="st-sec" aria-labelledby="st-comment">
+        <h2 className="st-h2" id="st-comment">Comment</h2>
         <Link className="qa" to="/comment">
-          <b>Message the Lecturer</b>
+          <b>{me.session ? "Comment on today’s Session" : "Comment to the Lecturer"}</b>
           <span>With your name or anonymously</span>
         </Link>
-      </div>
+      </section>
+      <Assignments />
       <Summaries />
       <p className="bd-who">
         This phone is set up for <b>{me.me.name}</b>.
@@ -119,25 +133,58 @@ function OpenPolls() {
   if (!open) return null;
   const waiting = unvoted(polls.data);
   return (
-    <Link className="qa" to="/polls">
-      <b>{open === 1 ? "1 open poll" : `${open} open polls`}</b>
-      <span>{waiting ? "Waiting for your vote" : "You’ve voted"}</span>
-    </Link>
+    <section className="st-sec" aria-labelledby="st-polls">
+      <h2 className="st-h2" id="st-polls">Polls</h2>
+      <Link className="qa" to="/polls">
+        <b>{open === 1 ? "1 open Poll" : `${open} open Polls`}</b>
+        {waiting ? <span className="tag todo">Not voted yet</span> : <span>You’ve voted</span>}
+      </Link>
+    </section>
   );
 }
 
-const MARK = { ok: "✓", wait: "?", todo: "", bad: "!" } as const;
+/** One icon per Check-in state: never an empty box that reads as a checkbox. */
+const CHECK_IN_ICON = {
+  "not-opened": ClockIcon,
+  open: QrIcon,
+  pending: HourglassIcon,
+  held: HourglassIcon,
+  closed: StopIcon,
+  present: TickIcon,
+} as const;
 
-/** Today's one Check-in spot: checked in, waiting for the Lecturer, not yet, or closed. */
-function CheckInLine({ checkIn }: { checkIn: NonNullable<Me["checkIn"]> }) {
+/** Today's one Check-in spot: a readout once checked in; otherwise an icon, what it means and what to do. */
+function CheckInLine({ checkIn, name, start }: { checkIn: NonNullable<Me["checkIn"]>; name: string; start: Date }) {
   const line = checkInLine(checkIn);
+  if (checkIn.status === "present" && checkIn.at) {
+    return (
+      <div className="st-ci-ok" role="status">
+        <div className="ro okro">
+          <p className="lamp">You’re checked in</p>
+          <p className="tm num">
+            <Time at={checkIn.at} />
+          </p>
+          <dl>
+            <dt>Session</dt>
+            <dd className="num">
+              Today <Time at={start} />
+            </dd>
+            <dt>Name</dt>
+            <dd dir="auto">{name}</dd>
+          </dl>
+        </div>
+        <p className="bd-when">{line.detail}</p>
+      </div>
+    );
+  }
+  const Icon = CHECK_IN_ICON[checkIn.status];
   return (
-    <div className="bd-check" data-tone={line.tone} role="status">
-      <span className="bd-box" aria-hidden="true" key={line.tone}>
-        {MARK[line.tone]}
+    <div className="st-ci" data-tone={line.tone} data-status={checkIn.status} role="status">
+      <span className="st-ci-icon" aria-hidden="true">
+        <Icon />
       </span>
       <div>
-        <b className={line.tone === "ok" ? "hl" : undefined}>{line.title}</b>
+        <b>{line.title}</b>
         <span>{line.detail}</span>
       </div>
     </div>
@@ -148,8 +195,8 @@ function Assignments() {
   const assignments = useStudentAssignments();
   if (!assignments.data?.length) return null;
   return (
-    <section className="hw-list">
-      <h2 className="st-h2">Assignments</h2>
+    <section className="st-sec" aria-labelledby="st-assignments">
+      <h2 className="st-h2" id="st-assignments">Assignments</h2>
       <ul aria-label="Assignments">
         {assignments.data.map((a) => (
           <li key={a.id}>
@@ -159,7 +206,7 @@ function Assignments() {
                 Due <Time at={a.dueAt} format="instant" />
                 {" · "}
                 {a.submitted ? "Handed in" : a.state !== "open" ? "Not handed in" : "To do"}
-                {a.late && <span className="hw-late">Late</span>}
+                {a.late && <span className="tag st-late">Late</span>}
               </span>
             </Link>
           </li>
@@ -174,8 +221,8 @@ function Summaries() {
   const list = useStudentSummaries();
   if (!list.data?.length) return null;
   return (
-    <section className="st-summaries">
-      <h2 className="st-h2">Session summaries</h2>
+    <section className="st-sec" aria-labelledby="st-summaries">
+      <h2 className="st-h2" id="st-summaries">Session summaries</h2>
       <div className="quick">
         {list.data.map((s) => (
           <Link key={s.sessionId} className="qa" to={`/summaries/${s.sessionId}`}>
@@ -194,14 +241,18 @@ function SummaryRead() {
   // The browser's language by default; the server falls back to the source when there's no translation.
   const [lang, setLang] = useState(() => navigator.language);
   const summary = useStudentSummary(sessionId, lang);
+  usePageTitle("Session summary", summary.data && longDate(summary.data.date));
   return (
     <>
-      <Link className="st-back" to="/">← Today</Link>
+      <BackLink />
       {summary.isPending ? null : summary.error ? (
-        <p className="empty">This summary isn’t available.</p>
+        <>
+          <h1 className="bd-title">Summary not available</h1>
+          <p className="empty">This summary isn’t available.</p>
+        </>
       ) : (
         <>
-          <p className="bd-course">Session summary</p>
+          <p className="st-eyebrow">Session summary</p>
           <h1 className="bd-title">{longDate(summary.data.date)}</h1>
           {summary.data.languages.length > 0 && (
             <label className="field">
@@ -222,22 +273,28 @@ function SummaryRead() {
 }
 
 function Welcome() {
+  usePageTitle("Welcome");
   return (
     <main className="flow">
       <p className="eyebrow">Class Connect</p>
-      <h1>Scan the code on the board</h1>
+      <h1>Scan the QR code on the board</h1>
       <p>
-        <b>Student?</b> Scan your Lecturer’s QR code with your phone camera. The first time, you’ll enter your student
+        Scan your Lecturer’s QR code with your phone camera. The first time, you’ll enter your student
         ID; after that, one scan checks you in.
-      </p>
-      <p>
-        <b>Lecturer?</b> <a href="/lecturer">Sign in to Class Connect</a>
       </p>
       <span className="grow" />
       {/* A full page load: the Lecturer app is its own route tree. */}
-      <a className="lecturer-link" href="/lecturer">Lecturer sign-in →</a>
+      <a className="lecturer-link" href="/lecturer">
+        Lecturer sign-in <NextIcon />
+      </a>
     </main>
   );
+}
+
+/** Sets the page title from inside a branch that can't call the hook itself. */
+function Title({ parts }: { parts: string[] }) {
+  usePageTitle(...parts);
+  return null;
 }
 
 /** "ar" → "العربية", in the language's own name where the browser knows it. */

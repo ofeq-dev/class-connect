@@ -48,13 +48,15 @@ describe("Polls", () => {
     const p = pace();
     expect(p).toMatchObject({
       topicId,
-      topicName: "Session 1",
+      topicName: "Today 10:00",
       question: "How is the pace so far?",
       status: "draft",
       complete: true,
       opensAt: null,
       closesAt: null,
       votes: 0,
+      rerunnable: false,
+      closedPoll: null,
     });
     expect(p.options.map((o) => o.label)).toEqual(["Too slow", "About right", "Too fast"]);
   });
@@ -71,14 +73,10 @@ describe("Polls", () => {
     expect(refusal(() => pace({ options: ["Only one"], opensAt: "now" }))).toBe("poll.incomplete");
   });
 
-  it("finishes a draft later, and refuses an edit once it has opened", () => {
+  it("finishes a draft later", () => {
     const half = pace({ question: "", options: [] });
     const done = feedback().updatePoll(courseId, half.id, { topicId, question: "Ready?", options: ["Yes", "No"] });
     expect(done).toMatchObject({ question: "Ready?", complete: true });
-    feedback().openPoll(courseId, half.id);
-    expect(refusal(() => feedback().updatePoll(courseId, half.id, { topicId, question: "X", options: ["a", "b"] }))).toBe(
-      "poll.not-draft",
-    );
   });
 
   it("refuses an archived Topic, or one of another Course", () => {
@@ -91,7 +89,7 @@ describe("Polls", () => {
     expect(() => pace({ topicId: theirs })).toThrow(/Topic/);
   });
 
-  it("opens and closes by hand; a closed Poll never reopens, but can be copied as a new draft", () => {
+  it("opens and closes by hand; Open won't reopen a closed Poll, which can be copied as a new draft", () => {
     const p = pace();
     feedback().openPoll(courseId, p.id);
     expect(status(p)).toBe("open");
@@ -143,12 +141,6 @@ describe("Polls", () => {
     expect(status(p)).toBe("open");
     t.fakes.clock.advance(2 * MIN);
     expect(status(p)).toBe("closed");
-  });
-
-  it("allows several Polls open at once", () => {
-    const a = pace({ opensAt: "now" });
-    const b = pace({ question: "Ready for the exercise?", opensAt: "now" });
-    expect([status(a), status(b)]).toEqual(["open", "open"]);
   });
 
   it("lists this Session's Polls for the console: its own Topic, General and named Topics, not other Sessions'", () => {
@@ -260,6 +252,7 @@ describe("Votes", () => {
     const old = pace({ question: "Old", opensAt: "now" });
     t.fakes.clock.advance(MIN);
     feedback().closePoll(courseId, old.id);
+    feedback().reopenPoll(courseId, p.id); // opening Old closed it
     feedback().vote(p.id, roster[0]!.id, p.options[0]!.id);
     const mine = feedback().studentPolls(courseId, roster[0]!.id);
     expect(mine.open.map((x) => [x.question, x.myVote])).toEqual([["How is the pace so far?", p.options[0]!.id]]);
@@ -307,5 +300,242 @@ describe("Poll notices", () => {
       ["all", "poll.changed", p.id],
       ["projector", "poll.changed", p.id],
     ]);
+  });
+});
+
+describe("One open Poll per Course", () => {
+  it("opening a Poll closes the open one and says which", () => {
+    const a = pace({ opensAt: "now" });
+    expect(a.closedPoll).toBeNull();
+    t.fakes.clock.advance(MIN);
+    const b = pace({ question: "Ready for the exercise?" });
+    const opened = feedback().openPoll(courseId, b.id);
+    expect(opened.closedPoll).toEqual({ id: a.id, question: "How is the pace so far?" });
+    expect([status(a), status(b)]).toEqual(["closed", "open"]);
+    expect(feedback().results(courseId, a.id, "lecturer").closesAt).toBe("2026-11-30T08:01:00.000Z");
+  });
+
+  it("creating a Poll that opens now closes the open one", () => {
+    const a = pace({ opensAt: "now" });
+    const b = pace({ question: "Second", opensAt: "now" });
+    expect(b.closedPoll).toEqual({ id: a.id, question: a.question });
+    expect([status(a), status(b)]).toEqual(["closed", "open"]);
+  });
+
+  it("a Poll opening on schedule closes the open one, read from the Clock", () => {
+    const a = pace({ opensAt: "now" });
+    const b = pace({ question: "Scheduled", opensAt: new Date("2026-11-30T08:05:00Z") });
+    expect(b.closedPoll).toBeNull();
+    expect(status(a)).toBe("open");
+    t.fakes.clock.advance(5 * MIN);
+    expect([status(a), status(b)]).toEqual(["closed", "open"]);
+    expect(refusal(() => feedback().vote(a.id, roster[0]!.id, a.options[0]!.id))).toBe("vote.not-open");
+  });
+
+  it("announces the Poll a scheduled open closes, too", () => {
+    const a = pace({ opensAt: "now" });
+    const b = pace({ question: "Scheduled", opensAt: new Date("2026-11-30T08:05:00Z") });
+    t.fakes.events.clear();
+    feedback().announce(new Date("2026-11-30T08:04:59Z"), new Date("2026-11-30T08:05:00Z"));
+    expect(notices()).toEqual(
+      expect.arrayContaining([
+        ["all", "poll.changed", a.id],
+        ["all", "poll.changed", b.id],
+      ]),
+    );
+  });
+
+  it("another Course's open Poll stays open", () => {
+    const other = aCourse(t, "Other");
+    aSession(t, other.id);
+    const theirTopic = feedback().listTopics(other.id).find((x) => x.kind === "session")!.id;
+    const theirs = feedback().createPoll(other.id, { topicId: theirTopic, question: "Q", options: ["a", "b"], opensAt: "now" });
+    const mine = pace({ opensAt: "now" });
+    expect(mine.closedPoll).toBeNull();
+    expect(feedback().results(other.id, theirs.id, "lecturer").status).toBe("open");
+  });
+
+  it("tells everyone and the projector about the Poll it closed", () => {
+    const a = pace({ opensAt: "now" });
+    const b = pace({ question: "Second" });
+    t.fakes.events.clear();
+    feedback().openPoll(courseId, b.id);
+    expect(notices()).toEqual(
+      expect.arrayContaining([
+        ["all", "poll.changed", a.id],
+        ["projector", "poll.changed", a.id],
+        ["all", "poll.changed", b.id],
+      ]),
+    );
+  });
+});
+
+describe("Reopen and Restart", () => {
+  let p: LecturerPoll;
+  beforeEach(() => {
+    p = pace({ opensAt: "now" });
+    feedback().vote(p.id, roster[0]!.id, optionId(p, "Too fast"));
+    feedback().vote(p.id, roster[1]!.id, optionId(p, "Too slow"));
+    t.fakes.clock.advance(MIN);
+    feedback().closePoll(courseId, p.id);
+    t.fakes.clock.advance(MIN);
+  });
+
+  it("says whether a Poll can be Reopened or Restarted", () => {
+    expect(feedback().results(courseId, p.id, "lecturer").rerunnable).toBe(true);
+    expect(pace({ question: "Draft" }).rerunnable).toBe(false);
+    t.fakes.clock.set("2026-12-01T08:00:00Z");
+    expect(feedback().results(courseId, p.id, "lecturer").rerunnable).toBe(false);
+  });
+
+  it("Reopen opens a closed Poll with its Votes kept; Students can vote and change their Vote again", () => {
+    const again = feedback().reopenPoll(courseId, p.id);
+    expect(again).toMatchObject({ status: "open", votes: 2, closesAt: null, closedPoll: null });
+    expect(feedback().results(courseId, p.id, { rosterEntryId: roster[0]!.id }).myVote).toBe(optionId(p, "Too fast"));
+    feedback().vote(p.id, roster[0]!.id, optionId(p, "About right"));
+    feedback().vote(p.id, roster[2]!.id, optionId(p, "About right"));
+    expect(feedback().results(courseId, p.id, "lecturer").options.map((o) => o.votes)).toEqual([1, 2, 0]);
+  });
+
+  it("Restart clears every Vote and opens the Poll again", () => {
+    const again = feedback().restartPoll(courseId, p.id);
+    expect(again).toMatchObject({ status: "open", votes: 0 });
+    expect(again.options.map((o) => o.label)).toEqual(["Too slow", "About right", "Too fast"]);
+    expect(feedback().results(courseId, p.id, { rosterEntryId: roster[0]!.id }).myVote).toBeNull();
+  });
+
+  it("both close the open Poll and say which", () => {
+    const b = pace({ question: "Second", opensAt: "now" });
+    expect(feedback().reopenPoll(courseId, p.id).closedPoll).toEqual({ id: b.id, question: "Second" });
+    expect(status(b)).toBe("closed");
+    feedback().closePoll(courseId, p.id);
+    feedback().reopenPoll(courseId, b.id); // the Undo: b back, p closed
+    expect([status(p), status(b)]).toEqual(["closed", "open"]);
+    expect(feedback().restartPoll(courseId, p.id).closedPoll).toEqual({ id: b.id, question: "Second" });
+  });
+
+  it("are refused once the results are shared, suggesting Copy", () => {
+    feedback().shareResults(courseId, p.id);
+    for (const fn of [feedback().reopenPoll, feedback().restartPoll]) {
+      expect(refusal(() => fn(courseId, p.id))).toBe("poll.shared");
+    }
+    expect(() => feedback().reopenPoll(courseId, p.id)).toThrow(/copy/i);
+  });
+
+  it("are refused for a Poll that isn't closed", () => {
+    const draft = pace({ question: "Draft" });
+    expect(refusal(() => feedback().reopenPoll(courseId, draft.id))).toBe("poll.not-closed");
+    feedback().reopenPoll(courseId, p.id);
+    expect(refusal(() => feedback().restartPoll(courseId, p.id))).toBe("poll.not-closed");
+  });
+
+  it("are refused for an earlier Session's Poll, suggesting Copy", () => {
+    t.fakes.clock.set("2026-12-01T08:00:00Z"); // the next day: p's Session was yesterday
+    for (const fn of [feedback().reopenPoll, feedback().restartPoll]) {
+      expect(refusal(() => fn(courseId, p.id))).toBe("poll.not-today");
+    }
+    expect(() => feedback().restartPoll(courseId, p.id)).toThrow(/copy/i);
+  });
+
+  it("are refused for a later Session's Poll opened early, too: only today's Session counts", () => {
+    const next = aSession(t, courseId, { date: "2026-12-07" });
+    const nextTopic = feedback().listTopics(courseId).find((x) => x.sessionId === next.id)!.id;
+    const early = pace({ topicId: nextTopic, opensAt: "now" });
+    feedback().closePoll(courseId, early.id);
+    expect(refusal(() => feedback().reopenPoll(courseId, early.id))).toBe("poll.not-today");
+  });
+
+  it("count a General or named-Topic Poll as today's if it was opened today", () => {
+    const general = feedback().listTopics(courseId).find((x) => x.kind === "general")!.id;
+    const g = pace({ topicId: general, question: "General", opensAt: "now" });
+    feedback().closePoll(courseId, g.id);
+    expect(feedback().reopenPoll(courseId, g.id).status).toBe("open");
+    feedback().closePoll(courseId, g.id);
+    t.fakes.clock.set("2026-12-01T08:00:00Z");
+    expect(refusal(() => feedback().reopenPoll(courseId, g.id))).toBe("poll.not-today");
+  });
+
+  it("tell everyone and the projector", () => {
+    t.fakes.events.clear();
+    feedback().restartPoll(courseId, p.id);
+    expect(notices()).toEqual(
+      expect.arrayContaining([
+        ["all", "poll.changed", p.id],
+        ["projector", "poll.changed", p.id],
+      ]),
+    );
+  });
+});
+
+describe("Editing a Poll", () => {
+  const edit = (p: LecturerPoll, patch: { question?: string; options?: string[]; topicId?: number }, clearVotes?: boolean) =>
+    feedback().updatePoll(
+      courseId,
+      p.id,
+      { topicId, question: p.question, options: p.options.map((o) => o.label), ...patch },
+      { clearVotes },
+    );
+
+  it("changes the question of an open or closed Poll and keeps its Votes", () => {
+    const p = pace({ opensAt: "now" });
+    feedback().vote(p.id, roster[0]!.id, optionId(p, "Too fast"));
+    expect(edit(p, { question: "How's the pace?" })).toMatchObject({ question: "How's the pace?", status: "open", votes: 1 });
+    feedback().closePoll(courseId, p.id);
+    expect(edit(p, { question: "Pace?" })).toMatchObject({ question: "Pace?", status: "closed", votes: 1 });
+  });
+
+  it("changing, adding or removing an answer on a Poll with Votes needs an explicit go-ahead, then clears them", () => {
+    const p = pace({ opensAt: "now" });
+    feedback().vote(p.id, roster[0]!.id, optionId(p, "Too fast"));
+    feedback().vote(p.id, roster[1]!.id, optionId(p, "Too slow"));
+    for (const options of [
+      ["Too slow", "Just right", "Too fast"],
+      ["Too slow", "About right", "Too fast", "No idea"],
+      ["Too slow", "Too fast"],
+    ]) {
+      expect(refusal(() => edit(p, { options }))).toBe("poll.clears-votes");
+    }
+    expect(() => edit(p, { options: ["a", "b"] })).toThrow("This clears 2 Votes.");
+    expect(feedback().results(courseId, p.id, "lecturer").votes).toBe(2);
+    const changed = edit(p, { options: ["Too slow", "Just right", "Too fast"] }, true);
+    expect(changed).toMatchObject({ status: "open", votes: 0 });
+    expect(changed.options.map((o) => o.label)).toEqual(["Too slow", "Just right", "Too fast"]);
+    expect(feedback().results(courseId, p.id, { rosterEntryId: roster[0]!.id }).myVote).toBeNull();
+  });
+
+  it("changing answers on a Poll with no Votes needs no go-ahead", () => {
+    const p = pace({ opensAt: "now" });
+    expect(edit(p, { options: ["Yes", "No"] }).options.map((o) => o.label)).toEqual(["Yes", "No"]);
+  });
+
+  it("keeps an opened Poll's times, Topic and completeness", () => {
+    const p = pace({ opensAt: "now", closeAfterMinutes: 5 });
+    const after = edit(p, { question: "Pace?" });
+    expect(after).toMatchObject({ status: "open", opensAt: p.opensAt, closesAt: p.closesAt });
+    const general = feedback().listTopics(courseId).find((x) => x.kind === "general")!.id;
+    expect(refusal(() => edit(p, { topicId: general }))).toBe("poll.topic-locked");
+    expect(refusal(() => edit(p, { options: ["Only one"] }))).toBe("poll.incomplete");
+  });
+
+  it("refuses to edit a Poll whose results are shared, suggesting Copy", () => {
+    const p = pace({ opensAt: "now" });
+    feedback().closePoll(courseId, p.id);
+    feedback().shareResults(courseId, p.id);
+    expect(refusal(() => edit(p, { question: "Pace?" }))).toBe("poll.shared");
+    expect(() => edit(p, { question: "Pace?" })).toThrow(/copy/i);
+  });
+
+  it("tells everyone about an edit to an open or closed Poll, only the Lecturer about a draft", () => {
+    const p = pace({ opensAt: "now" });
+    const draft = pace({ question: "Draft" });
+    t.fakes.events.clear();
+    edit(p, { question: "Pace?" });
+    expect(notices()).toEqual([
+      ["all", "poll.changed", p.id],
+      ["projector", "poll.changed", p.id],
+    ]);
+    t.fakes.events.clear();
+    edit(draft, { question: "Draft 2" });
+    expect(notices()).toEqual([["lecturer", "poll.changed", draft.id]]);
   });
 });

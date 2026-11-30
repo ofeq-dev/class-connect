@@ -1,5 +1,5 @@
 import { useQueryClient, type QueryClient, type QueryKey } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { Notice, NoticeType } from "../shared/notices";
 
 /**
@@ -22,14 +22,14 @@ export const noticeQueryKeys: { [T in NoticeType]: (id: number) => QueryKey[] } 
   // checked-in count on the Projector window.
   "attendance.changed": (sessionId) => [
     ["attendance", sessionId],
-    ["sessions"], // the Course desk's headcounts
+    ["sessions"], // the Course page's headcounts
     ["student", "me"],
     ["student", "entry"],
     ["projector"],
   ],
   // Topic lists (the Student's Comment tab too) and the Comments that show Topic names.
   "topic.changed": () => [["topics"], ["comments"], ["student", "topics"]],
-  // Lecturer scope only: the console's column, the Course desk section, the all-comments screen.
+  // Lecturer scope only: the console's column, the Course page section, the all-comments screen.
   "comment.changed": () => [["comments"]],
   "assignment.changed": (id) => [["assignment", id], ["assignments"], ["student", "assignment", id], ["student", "assignments"]],
   // Lecturer only: a review run moved on (and may have spent LLM requests).
@@ -50,9 +50,10 @@ export function applyReconnect(client: QueryClient): void {
   void client.invalidateQueries();
 }
 
-/** Opens the page's SSE stream and refetches on each notice. */
-export function useLiveEvents(url: string | null): void {
+/** Opens the page's SSE stream and refetches on each notice. Returns whether the stream is connected. */
+export function useLiveEvents(url: string | null): boolean {
   const client = useQueryClient();
+  const [connected, setConnected] = useState(false);
   useEffect(() => {
     if (!url) return;
     const source = new EventSource(url, { withCredentials: true });
@@ -60,10 +61,17 @@ export function useLiveEvents(url: string | null): void {
     source.onopen = () => {
       if (opened) applyReconnect(client);
       opened = true;
+      setConnected(true);
     };
+    // EventSource retries by itself; until it reopens, the page is offline.
+    source.onerror = () => setConnected(false);
     source.onmessage = (event: MessageEvent<string>) => {
       applyNotice(client, JSON.parse(event.data) as Notice);
     };
-    return () => source.close();
+    return () => {
+      source.close();
+      setConnected(false);
+    };
   }, [url, client]);
+  return connected;
 }

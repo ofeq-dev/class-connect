@@ -1,8 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
+import { Actions } from "../ui/Dialog";
+import { Plate } from "../ui/marks";
+import { ErrorPage, Page } from "../ui/Page";
 import { api, ok } from "../api";
 import { useCourse, useCourseLive } from "./queries";
+import { ErrorMessage, Field, useFormErrors } from "../ui/fields";
+import { useProjectorLink } from "./projectorWindow";
+import { AccountMenu, CourseMenu } from "./menus";
 
 /** The translation languages offered for Session summaries. */
 const LANGUAGES = [
@@ -41,50 +47,112 @@ export function CourseSettingsPage() {
     },
   });
 
+  const { errors, check, clear, fieldId } = useFormErrors<"name">();
   function submit(e: FormEvent) {
     e.preventDefault();
     setSaved(false);
-    save.mutate();
+    if (check({ name: !name.trim() && "Enter the Course’s name." })) save.mutate();
   }
 
+  if (course.error) return <ErrorPage error={course.error} backTo="/lecturer" backLabel="Your Courses" />;
   return (
-    <div className="page">
+    <Page title={["Course settings", course.data?.name]}>
       <header className="top">
         <div className="top-stack">
           <Link className="crumb" to={`/lecturer/courses/${courseId}`}>← {course.data?.name ?? "Course"}</Link>
-          <span className="title">Course settings</span>
+          <h1 className="title">Course settings</h1>
         </div>
+        <CourseMenu courseId={courseId} />
+        <AccountMenu />
       </header>
-      <form className="sec" style={{ maxWidth: 560 }} onSubmit={submit}>
-        <label className="field">
-          <span>Course name</span>
-          <input type="text" required value={name} onChange={(e) => setName(e.target.value)} />
-        </label>
-        <fieldset className="field">
-          <legend>Translation languages for Session summaries</legend>
-          {/* Any other code set earlier stays listed, so it can be unticked. */}
-          {[...LANGUAGES, ...languages.filter((c) => !LANGUAGES.some((l) => l.code === c)).map((code) => ({ code, name: code }))].map(
-            (l) => (
-              <label key={l.code} className="row">
-                <input
-                  type="checkbox"
-                  checked={languages.includes(l.code)}
-                  onChange={(e) =>
-                    setLanguages(e.target.checked ? [...languages, l.code] : languages.filter((c) => c !== l.code))
-                  }
-                />
-                <span dir="auto">{l.name}</span>
-              </label>
-            ),
+      <div className="settings">
+      <section className="rack" aria-labelledby="course-h">
+        <Plate title={<span id="course-h">Course</span>} />
+        <form className="pad stack-form" noValidate onSubmit={submit}>
+          <Field label="Course name" id={fieldId("name")} error={errors.name}>
+            {(a11y) => (
+              <input
+                {...a11y}
+                type="text"
+                dir="auto"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setSaved(false);
+                  clear("name");
+                }}
+              />
+            )}
+          </Field>
+          <fieldset className="field checks" aria-describedby="languages-hint">
+            <legend>Translations of Session summaries</legend>
+            <small className="hint" id="languages-hint">Each shared Session summary is translated into the languages ticked here.</small>
+            {/* Any other code set earlier stays listed, so it can be unticked. */}
+            {[...LANGUAGES, ...languages.filter((c) => !LANGUAGES.some((l) => l.code === c)).map((code) => ({ code, name: code }))].map(
+              (l) => (
+                <label key={l.code} className="check-row">
+                  <input
+                    type="checkbox"
+                    checked={languages.includes(l.code)}
+                    onChange={(e) => {
+                      setSaved(false);
+                      setLanguages(e.target.checked ? [...languages, l.code] : languages.filter((c) => c !== l.code));
+                    }}
+                  />
+                  <span dir="auto">{l.name}</span>
+                </label>
+              ),
+            )}
+          </fieldset>
+          {save.error && (
+            <p role="alert">
+              <ErrorMessage>{save.error.message}</ErrorMessage>
+            </p>
           )}
-        </fieldset>
-        <p className="notice">Each published Session summary is translated into the languages ticked here.</p>
-        {save.error && <p className="error">{save.error.message}</p>}
-        <div className="row">
-          <button className="btn" type="submit" disabled={save.isPending}>Save</button>
-          {saved && <span className="muted" role="status">Saved.</span>}
-        </div>
-      </form>
-    </div>
+          <Actions>
+            <span className="meta" role="status">{saved ? "Saved." : ""}</span>
+            <button className="btn primary" type="submit" disabled={save.isPending}>Save settings</button>
+          </Actions>
+        </form>
+      </section>
+      <ProjectorSettings courseId={courseId} />
+      </div>
+    </Page>
+  );
+}
+
+/**
+ * The Course's projector link. Opening it on any browser shows the projector screen with no
+ * sign-in, so a classroom PC can keep it open all term. New link replaces it; the old one stops.
+ */
+function ProjectorSettings({ courseId }: { courseId: string }) {
+  const { projector, url, copied, copy, renew, makeNew } = useProjectorLink(courseId);
+  return (
+    <section className="rack" aria-labelledby="projector-h">
+      <Plate title={<span id="projector-h">Projector</span>} />
+      <div className="pad stack">
+        <p>
+          Start Session opens the projector screen on this laptop. To run it on a classroom PC instead, open this link in
+          that PC’s browser once and leave it there: it needs no sign-in and follows each Session by itself.
+        </p>
+        <p className="meta">Anyone with the link sees what the projector shows. If it gets shared, make a new one.</p>
+        {projector.error && <p className="error" role="alert">{projector.error.message}</p>}
+        {projector.data && (
+          <>
+            <input className="linkbox" type="text" readOnly value={url} aria-label="Projector link" onFocus={(e) => e.target.select()} />
+            <Actions start>
+              <button type="button" className="btn primary" onClick={() => void copy()}>
+                {copied ? "Copied" : "Copy link"}
+              </button>
+              <button type="button" className="btn" disabled={renew.isPending} onClick={makeNew}>
+                {renew.isPending ? "Making…" : "New link"}
+              </button>
+              <span role="status" className="vh">{copied ? "Projector link copied." : ""}</span>
+            </Actions>
+          </>
+        )}
+        {renew.error && <p className="error" role="alert">{renew.error.message}</p>}
+      </div>
+    </section>
   );
 }

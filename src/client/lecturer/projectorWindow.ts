@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from "react";
 import { api, ok } from "../api";
 import { watchProjector } from "../projector/presence";
 import { projectorUrl, useProjector } from "./queries";
+import { useConfirm } from "../ui/confirm";
 
 /**
- * The Projector window this tab opened, shared by the Course desk and the console so either can
+ * The Projector window this tab opened, shared by the Course page and the console so either can
  * bring it forward. Opened without noopener on purpose: a noopener window can't be found by name
  * again, so the next open made a second window (#68).
  */
@@ -62,6 +63,7 @@ export function useProjectorWindow(secret: string | undefined) {
 
 /** Copy the Projector link, or make a new one (the old one stops working at once). */
 export function useProjectorLink(courseId: string) {
+  const confirm = useConfirm();
   const client = useQueryClient();
   const projector = useProjector(courseId);
   const [copied, setCopied] = useState(false);
@@ -86,8 +88,13 @@ export function useProjectorLink(courseId: string) {
     }
   }
 
-  function makeNew() {
-    if (confirm("Make a new projector link? The old one stops working at once, including on a classroom PC.")) {
+  async function makeNew() {
+    const yes = await confirm({
+      title: "Make a new projector link?",
+      body: "The old one stops working at once, including on a classroom PC.",
+      action: "Make new link",
+    });
+    if (yes) {
       renew.mutate();
     }
   }

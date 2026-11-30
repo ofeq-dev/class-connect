@@ -1,10 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link, useParams } from "react-router";
+import { ErrorPage, Page } from "../ui/Page";
+import { Actions } from "../ui/Dialog";
+import { Field } from "../ui/fields";
+import { FileDrop } from "../ui/FileDrop";
+import { Plate, Tag } from "../ui/marks";
+import { applyFormat, FORMATS, type Format } from "../markdown/format";
 import { api, ok } from "../api";
 import { Time } from "../Time";
 import { SummaryView } from "../markdown/SummaryView";
 import { formatDate, SUMMARY_STATE_LABEL, useCourse, useCourseLive, useSummary } from "./queries";
+import { useConfirm } from "../ui/confirm";
+import { AccountMenu, CourseMenu } from "./menus";
 
 /**
  * The Session summary screen (lavender), minimal: Transcript upload, Generate, the
@@ -13,6 +21,7 @@ import { formatDate, SUMMARY_STATE_LABEL, useCourse, useCourseLive, useSummary }
  * language switcher, per-language status and an editor without history.
  */
 export function SummaryPage() {
+  const confirm = useConfirm();
   const { courseId = "", sessionId = "" } = useParams();
   useCourseLive(courseId);
   const course = useCourse(courseId);
@@ -80,33 +89,48 @@ export function SummaryPage() {
 
   const data = summary.data;
   const latest = data?.versions[0];
+  const missing = course.error ?? session.error;
+  if (missing) {
+    return course.error
+      ? <ErrorPage error={course.error} backTo="/lecturer" backLabel="Your Courses" />
+      : <ErrorPage error={missing} backTo={`/lecturer/courses/${courseId}`} backLabel={course.data?.name ?? "The Course"} />;
+  }
   const busy = data?.state === "summarising";
 
   return (
-    <div className="page wide">
+    <Page title={["Session summary", session.data && `${formatDate(session.data.date)} ${session.data.start}`, course.data?.name]}>
       <header className="top">
         <div className="top-stack">
           <Link className="crumb" to={`/lecturer/courses/${courseId}`}>← {course.data?.name ?? "Course"}</Link>
-          <span className="title">
+          <h1 className="title">
             Session summary{session.data && ` · ${formatDate(session.data.date)} ${session.data.start}`}
-          </span>
+          </h1>
         </div>
-        {data && <span className="chip c-mute">{SUMMARY_STATE_LABEL[data.state]}</span>}
+        {data && <Tag todo={data.state === "draft"}>{SUMMARY_STATE_LABEL[data.state]}</Tag>}
+        <CourseMenu courseId={courseId} />
+        <AccountMenu />
       </header>
-      {summary.error && <p className="error">{summary.error.message}</p>}
+      {summary.error && <p className="error" role="alert">{summary.error.message}</p>}
 
       <div className="sum-layout">
         <div className="sum-main">
-          <section className="sec" data-s="sum">
-            <div className="sec-head">
-              <h2><span className="hl">Draft</span></h2>
+          <section className="rack" aria-labelledby="draft-h" aria-busy={summary.isPending || undefined}>
+            <Plate title={<span id="draft-h">Draft</span>}>
               {/* Regenerating is offered only once a different Transcript is uploaded (canGenerate). */}
               {data?.canGenerate && data.state !== "failed" && (
                 <button
-                  className="btn"
+                  className="btn primary"
                   disabled={generate.isPending}
-                  onClick={() => {
-                    if (!latest || confirm("Generate a new draft from the new Transcript? It's added as a new version; nothing is lost.")) {
+                  onClick={async () => {
+                    if (
+                      !latest ||
+                      (await confirm({
+                        title: "Generate a new draft?",
+                        body: "It's made from the new Transcript and added as a new version; nothing is lost.",
+                        action: "Generate draft",
+                        tone: "primary",
+                      }))
+                    ) {
                       generate.mutate();
                     }
                   }}
@@ -114,7 +138,8 @@ export function SummaryPage() {
                   {latest ? "Generate from the new Transcript" : "Generate"}
                 </button>
               )}
-            </div>
+            </Plate>
+            <div className="pad stack">
             {data && !data.transcript && <p className="empty">Upload a Transcript to generate a summary.</p>}
             {busy && <p role="status"><b>Summarising…</b> <span className="muted">This can take a few minutes.</span></p>}
             {data?.state === "failed" && (
@@ -122,7 +147,7 @@ export function SummaryPage() {
                 <b>The summary couldn't be made.</b>
                 <span>{data.error}</span>
                 <div className="row">
-                  <button className="btn-line" disabled={retry.isPending} onClick={() => retry.mutate()}>Retry</button>
+                  <button className="btn" disabled={retry.isPending} onClick={() => retry.mutate()}>Retry</button>
                 </div>
               </div>
             )}
@@ -138,7 +163,8 @@ export function SummaryPage() {
                 onDiscard={() => setEdited(null)}
               />
             )}
-            {save.error && <p className="error">{save.error.message}</p>}
+            {save.error && <p className="error" role="alert">{save.error.message}</p>}
+            </div>
           </section>
 
           {data && data.translations.length > 0 && (
@@ -146,72 +172,81 @@ export function SummaryPage() {
           )}
         </div>
         <aside className="sum-side">
-          <section className="sec" data-s="sum">
-            <div className="sec-head"><h2><span className="hl">Transcript</span></h2></div>
-            <p className="notice">A Zoom <code>.vtt</code> or a <code>.txt</code> file, or paste the text. A new upload replaces the old one, and a different Transcript can be summarised again.</p>
-            <input
-              type="file"
-              accept=".vtt,.txt,text/vtt,text/plain"
-              aria-label="Transcript file"
-              disabled={upload.isPending}
-              onChange={(e) => {
-                void chooseFile(e.target.files?.[0]);
-                e.target.value = "";
-              }}
-            />
-            <label className="field">
-              <span>Or paste it</span>
-              <textarea dir="auto" rows={4} value={pasted} onChange={(e) => setPasted(e.target.value)} />
-            </label>
-            <div className="row">
-              <button
-                className="btn-line"
-                disabled={!pasted.trim() || upload.isPending}
-                onClick={() => upload.mutate({ text: pasted, fileName: undefined })}
-              >
-                Use pasted text
-              </button>
+          <section className="rack" aria-labelledby="transcript-h">
+            <Plate title={<span id="transcript-h">Transcript</span>} />
+            <div className="pad stack">
+              <FileDrop
+                name="Transcript file"
+                button="Choose file…"
+                accept=".vtt,.txt,text/vtt,text/plain"
+                disabled={upload.isPending}
+                hint="A Zoom .vtt or a .txt file. A new upload replaces the old one, and a different Transcript can be summarised again."
+                sample="00:12:05.000 --> 00:12:09.000"
+                onFile={(file) => void chooseFile(file)}
+              />
+              <Field label="Or paste it">
+                {(a11y) => <textarea {...a11y} dir="auto" rows={4} value={pasted} onChange={(e) => setPasted(e.target.value)} />}
+              </Field>
+              <Actions start>
+                <button
+                  className="btn"
+                  disabled={!pasted.trim() || upload.isPending}
+                  onClick={() => upload.mutate({ text: pasted, fileName: undefined })}
+                >
+                  Use pasted text
+                </button>
+              </Actions>
+              {upload.isPending && <p role="status">Uploading…</p>}
+              {upload.error && <p className="error" role="alert">{upload.error.message}</p>}
+              {warning && <p className="report has-problems" role="status">{warning}</p>}
+              {data?.transcript && (
+                <details className="transcript-box">
+                  <summary className="meta">
+                    {data.transcript.fileName ?? "Pasted text"} · {data.transcript.text.split("\n").length} lines
+                    {!data.transcript.hasTimestamps && " · no timestamps"}
+                  </summary>
+                  <pre className="transcript" dir="auto" tabIndex={0} aria-label="Transcript">{data.transcript.text}</pre>
+                </details>
+              )}
             </div>
-            {upload.error && <p className="error">{upload.error.message}</p>}
-            {warning && <p className="report has-problems" role="status">{warning}</p>}
-            {data?.transcript && (
-              <details>
-                <summary className="muted small">
-                  {data.transcript.fileName ?? "Pasted text"} · {data.transcript.text.split("\n").length} lines
-                  {!data.transcript.hasTimestamps && " · no timestamps"}
-                </summary>
-                <pre className="transcript" dir="auto">{data.transcript.text}</pre>
-              </details>
-            )}
           </section>
 
           {data && data.versions.length > 0 && (
-            <section className="sec" data-s="sum">
-              <div className="sec-head"><h2><span className="hl">Versions</span></h2></div>
-              <p className="notice">
+            <section className="rack" aria-labelledby="versions-h">
+              <Plate title={<span id="versions-h">Versions</span>} />
+              <div className="pad stack">
+              <p className="meta">
                 {data.publishedVersionId
                   ? "Students see the published version only, until you publish another."
                   : "Students see nothing until you publish a version."}
               </p>
-              <ul className="list" aria-label="Versions">
+              <ul className="versions" aria-label="Versions">
                 {data.versions.map((v) => {
                   const isPublished = v.id === data.publishedVersionId;
                   return (
                     <li key={v.id}>
-                      <span className="grow num">
-                        Version {v.number}
-                        {isPublished && <> <span className="chip c-mute">Published</span></>}
+                      <span className="v-what">
+                        <b className="num">Version {v.number}</b>
+                        <span className="meta num">
+                          {v.author === "ai" ? "AI" : "Lecturer"}, <Time at={v.createdAt} format="instant" />
+                        </span>
                       </span>
-                      <span className="muted small">{v.author === "ai" ? "AI" : "Lecturer"}</span>
-                      <span className="muted small num">
-                        <Time at={v.createdAt} format="short" />
-                      </span>
+                      {isPublished && <Tag>Published</Tag>}
+                      <span className="v-act">
                       {v.id !== latest?.id && (
                         <button
-                          className="btn-line"
+                          className="btn sm"
+                          aria-label={`Restore version ${v.number}`}
                           disabled={restore.isPending}
-                          onClick={() => {
-                            if (edited === null || confirm("Discard your unsaved edit and restore this version?")) {
+                          onClick={async () => {
+                            if (
+                              edited === null ||
+                              (await confirm({
+                                title: `Restore version ${v.number}?`,
+                                body: "Your unsaved edit is discarded.",
+                                action: "Discard edit and restore",
+                              }))
+                            ) {
                               restore.mutate(v.id);
                             }
                           }}
@@ -221,36 +256,45 @@ export function SummaryPage() {
                       )}
                       {!isPublished && (
                         <button
-                          className="btn"
+                          className="btn sm primary"
+                          aria-label={`Publish version ${v.number}`}
                           disabled={publish.isPending}
-                          onClick={() => {
-                            const message = data.translations.length
-                              ? `Publish version ${v.number}? Students will see it on their phones, and every translation is made again from it. Edits to the translations will be overwritten.`
-                              : `Publish version ${v.number}? Students will see it on their phones.`;
-                            if (confirm(message)) {
-                              publish.mutate(v.id);
-                            }
+                          onClick={async () => {
+                            const yes = await confirm({
+                              title: `Publish version ${v.number}?`,
+                              body: data.translations.length
+                                ? "Students will see it on their phones, and every translation is made again from it. Edits to the translations will be overwritten."
+                                : "Students will see it on their phones.",
+                              action: "Publish version",
+                              tone: "primary",
+                            });
+                            if (yes) publish.mutate(v.id);
                           }}
                         >
-                          Publish this version
+                          Publish
                         </button>
                       )}
+                      </span>
                     </li>
                   );
                 })}
               </ul>
-              {restore.error && <p className="error">{restore.error.message}</p>}
-              {publish.error && <p className="error">{publish.error.message}</p>}
+              {restore.error && <p className="error" role="alert">{restore.error.message}</p>}
+              {publish.error && <p className="error" role="alert">{publish.error.message}</p>}
+              </div>
             </section>
           )}
 
         </aside>
       </div>
-    </div>
+    </Page>
   );
 }
 
-/** The Markdown source beside its live preview, rendered as Students will see it. */
+/**
+ * The Markdown source with a formatting toolbar, beside its live preview (rendered as Students
+ * will see it; it scrolls, so it takes keyboard focus).
+ */
 function Editor(props: {
   markdown: string;
   onChange: (markdown: string) => void;
@@ -259,34 +303,67 @@ function Editor(props: {
   onSave: () => void;
   onDiscard: () => void;
   note?: string;
+  /** Names the editor's fields when there are two on the screen ("Markdown, Hebrew"). */
+  name?: string;
 }) {
+  const confirm = useConfirm();
+  const area = useRef<HTMLTextAreaElement>(null);
+  const suffix = props.name ? `, ${props.name}` : "";
+
+  function format(kind: Format) {
+    const el = area.current;
+    if (!el) return;
+    const next = applyFormat({ text: el.value, start: el.selectionStart, end: el.selectionEnd }, kind);
+    props.onChange(next.text);
+    // After React writes the new value, put the selection back where the change leaves it.
+    requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(next.start, next.end);
+    });
+  }
+
   return (
     <>
       <div className="editor">
-        <label className="field">
-          <span>Markdown</span>
-          <textarea
-            dir="auto"
-            rows={20}
-            value={props.markdown}
-            onChange={(e) => props.onChange(e.target.value)}
-          />
-        </label>
+        <Field label={`Markdown${suffix}`}>
+          {(a11y) => (
+            <div className="md-box">
+              <div className="md-tools" role="toolbar" aria-label={`Formatting${suffix}`} aria-controls={a11y.id}>
+                {FORMATS.map((f) => (
+                  <button key={f.kind} type="button" className={`md-tool md-${f.kind}`} onClick={() => format(f.kind)}>
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+              <textarea {...a11y} ref={area} dir="auto" rows={20} value={props.markdown} onChange={(e) => props.onChange(e.target.value)} />
+            </div>
+          )}
+        </Field>
         <div className="field">
-          <span>Preview</span>
-          <SummaryView markdown={props.markdown} className="preview" />
+          <span aria-hidden="true">Preview</span>
+          <div className="preview" tabIndex={0} role="region" aria-label={`Preview${suffix}`}>
+            <SummaryView markdown={props.markdown} />
+          </div>
         </div>
       </div>
-      <div className="row">
-        <button className="btn" disabled={!props.dirty || props.saving} onClick={props.onSave}>
-          Save
-        </button>
-        {props.dirty && (
-          <button className="btn-line" onClick={props.onDiscard}>
-            Discard edit
+      <div className="editor-foot">
+        <span className="meta">{props.note ?? "Saving adds a new version; nothing is lost."}</span>
+        <Actions>
+          {props.dirty && (
+            <button
+              className="btn"
+              onClick={async () => {
+                const yes = await confirm({ title: "Discard your edit?", body: "Your unsaved changes are lost.", action: "Discard edit" });
+                if (yes) props.onDiscard();
+              }}
+            >
+              Discard edit
+            </button>
+          )}
+          <button className="btn primary" disabled={!props.dirty || props.saving} onClick={props.onSave}>
+            Save
           </button>
-        )}
-        <span className="muted small">{props.note ?? "Saving adds a new version; nothing is lost."}</span>
+        </Actions>
       </div>
     </>
   );
@@ -309,6 +386,7 @@ function Translations(props: {
   translations: Translation[];
   onChange: () => Promise<unknown>;
 }) {
+  const confirm = useConfirm();
   const [chosen, setChosen] = useState<string | null>(null);
   const current = props.translations.find((x) => x.language === chosen) ?? props.translations[0]!;
   const [edited, setEdited] = useState<string | null>(null);
@@ -326,26 +404,24 @@ function Translations(props: {
     onSuccess: props.onChange,
   });
 
-  function choose(language: string) {
-    if (edited === null || confirm("Discard your unsaved edit to this translation?")) {
+  async function choose(language: string) {
+    if (
+      edited === null ||
+      (await confirm({ title: "Discard your edit?", body: "Your unsaved edit to this translation is lost.", action: "Discard edit" }))
+    ) {
       setEdited(null);
       setChosen(language);
     }
   }
 
   return (
-    <section className="sec" data-s="sum">
-      <div className="sec-head"><h2><span className="hl">Translations</span></h2></div>
-      <p className="notice">Made from the published version. Publishing again makes them afresh.</p>
-      <div className="row" role="tablist" aria-label="Translation language">
+    <section className="rack" aria-labelledby="translations-h">
+      <Plate title={<span id="translations-h">Translations</span>} />
+      <div className="pad stack">
+      <p className="meta">Made from the published version. Publishing again makes them afresh.</p>
+      <div className="segs" role="group" aria-label="Translation language">
         {props.translations.map((x) => (
-          <button
-            key={x.language}
-            role="tab"
-            aria-selected={x.language === current.language}
-            className={x.language === current.language ? "btn" : "btn-line"}
-            onClick={() => choose(x.language)}
-          >
+          <button key={x.language} type="button" aria-pressed={x.language === current.language} onClick={() => choose(x.language)}>
             {x.language} · {TRANSLATION_STATE_LABEL[x.state]}
             {x.edited && " · edited"}
           </button>
@@ -357,7 +433,7 @@ function Translations(props: {
           <b>This translation couldn't be made.</b>
           <span>{current.error}</span>
           <div className="row">
-            <button className="btn-line" disabled={retry.isPending} onClick={() => retry.mutate()}>Retry</button>
+            <button className="btn" disabled={retry.isPending} onClick={() => retry.mutate()}>Retry</button>
           </div>
         </div>
       )}
@@ -371,10 +447,12 @@ function Translations(props: {
           onSave={() => edited !== null && save.mutate(edited)}
           onDiscard={() => setEdited(null)}
           note="Saving replaces this translation; there is no history."
+          name={current.language}
         />
       )}
-      {save.error && <p className="error">{save.error.message}</p>}
-      {retry.error && <p className="error">{retry.error.message}</p>}
+      {save.error && <p className="error" role="alert">{save.error.message}</p>}
+      {retry.error && <p className="error" role="alert">{retry.error.message}</p>}
+      </div>
     </section>
   );
 }

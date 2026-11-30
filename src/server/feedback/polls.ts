@@ -1,10 +1,10 @@
 import { and, eq, inArray } from "drizzle-orm";
-import type { Clock } from "../clock";
+import { localDate, type Clock } from "../clock";
 import type { CourseModule } from "../course";
 import type { Db } from "../db";
 import { DomainError, NotFoundError } from "../errors";
 import type { LiveEvents } from "../live-events";
-import { poll as pollTable, pollOption, vote as voteTable } from "./schema";
+import { poll as pollTable, pollOption, topic as topicTable, vote as voteTable } from "./schema";
 import type { Topic } from "./index";
 
 /**
@@ -44,6 +44,9 @@ export interface LecturerPoll extends PollBase {
   closeAfterMinutes: number | null;
   votes: number;
   options: { id: number; label: string; votes: number }[];
+  /** Closed, unshared and today's: it can be Reopened or Restarted (else only copied). */
+  rerunnable: boolean;
+  createdAt: string;
 }
 
 /** A Student's view: their own Vote, and the totals only once the Lecturer shares them. */
@@ -60,6 +63,17 @@ export interface ProjectorPoll extends PollBase {
   options: { id: number; label: string; votes: number | null }[];
 }
 
+/**
+ * What an action that may open a Poll returns: the Poll, and the other Poll it closed to keep one
+ * open per Course (the client's "Closed '…'" toast with Undo), else null.
+ */
+export type PollChange = LecturerPoll & { closedPoll: { id: number; question: string } | null };
+
+export interface EditOptions {
+  /** The Lecturer confirmed that changing the answers clears the Poll's Votes. */
+  clearVotes?: boolean;
+}
+
 export type PollViewer = "lecturer" | "projector" | { rosterEntryId: number };
 export type PollResults<V extends PollViewer> = V extends "lecturer"
   ? LecturerPoll
@@ -67,13 +81,26 @@ export type PollResults<V extends PollViewer> = V extends "lecturer"
     ? ProjectorPoll
     : StudentPoll;
 
+/**
+ * One open Poll per Course: opening, reopening or restarting one closes the open one, and a Poll
+ * opening on schedule closes it too (worked out from the Clock, like every scheduled change).
+ */
 export interface PollOps {
-  createPoll(courseId: number, input: PollInput): LecturerPoll;
-  /** Rewrites a Poll that hasn't opened yet (finishing a draft, or moving its schedule). */
-  updatePoll(courseId: number, pollId: number, input: PollInput): LecturerPoll;
-  openPoll(courseId: number, pollId: number): LecturerPoll;
-  /** Closes an open Poll for good; there is no reopen. Its totals stay the Lecturer's until shared. */
+  createPoll(courseId: number, input: PollInput): PollChange;
+  /**
+   * A draft or scheduled Poll is rewritten whole (finishing a draft, or moving its schedule). An open
+   * or closed one keeps its Topic and times: only the question and answers change, and changing the
+   * answers of a Poll with Votes clears them, so it's refused unless `clearVotes`. A Poll whose
+   * results are shared can't be edited.
+   */
+  updatePoll(courseId: number, pollId: number, input: PollInput, options?: EditOptions): PollChange;
+  openPoll(courseId: number, pollId: number): PollChange;
+  /** Stops voting. Its totals stay the Lecturer's until shared. */
   closePoll(courseId: number, pollId: number): LecturerPoll;
+  /** Opens a closed Poll again with its Votes kept: today's Polls only, and not once shared. */
+  reopenPoll(courseId: number, pollId: number): PollChange;
+  /** Clears a closed Poll's Votes and opens it again: today's Polls only, and not once shared. */
+  restartPoll(courseId: number, pollId: number): PollChange;
   /** Shows a closed Poll's totals to the Students and the projector; can't be undone. */
   shareResults(courseId: number, pollId: number): LecturerPoll;
   /** A new draft with the same Topic, question and options (the way to run a closed Poll again). */
@@ -85,6 +112,12 @@ export interface PollOps {
   sessionPolls(sessionId: number): LecturerPoll[];
   /** A Student's Polls tab: open ones (oldest first), then closed ones' results (newest first). */
   studentPolls(courseId: number, rosterEntryId: number): { open: StudentPoll[]; closed: StudentPoll[] };
+  /**
+   * The Poll that most recently opened (by hand, on schedule, Reopened or Restarted) or had its
+   * results shared, and when: the projector shows it until something newer replaces it. Today's
+   * only, so each day's class starts with a clear projector.
+   */
+  lastShown(courseId: number): { pollId: number; at: Date } | null;
   /** The earliest scheduled open or close strictly after `after`, for the next-event timer. */
   nextMoment(after: Date): Date | null;
   /** Publishes poll.changed for every scheduled open or close in (since, until]; changes nothing. */
@@ -101,6 +134,7 @@ interface PollDeps {
   /** The Course a Topic belongs to. */
   topicCourse: (topicId: number) => number;
   scheduleChanged: () => void;
+  timeZone: string;
 }
 
 const MAX_OPTIONS = 6;
@@ -116,18 +150,34 @@ const earliest = (...dates: (Date | null)[]) => {
   return set.length ? new Date(Math.min(...set.map((d) => d.getTime()))) : null;
 };
 
-/** When a Poll opens and closes: a manual action wins, because it is always the earlier one. */
-function moments(row: PollRow) {
-  const opensAt = earliest(row.openedAt, row.scheduledOpenAt);
+const opensAtOf = (row: PollRow) => earliest(row.openedAt, row.scheduledOpenAt);
+
+/**
+ * When a Poll opens and closes: a manual action wins, because it is always the earlier one. `course`
+ * is every Poll of its Course: the first to open after it closes it (one open Poll per Course).
+ */
+function moments(row: PollRow, course: PollRow[]) {
+  const opensAt = opensAtOf(row);
+  const supersededAt =
+    opensAt &&
+    earliest(
+      ...course.map((other) => {
+        const at = other.id === row.id ? null : opensAtOf(other);
+        // One closed by hand before this opened never closes it.
+        if (!at || (other.closedAt && other.closedAt <= opensAt)) return null;
+        return at > opensAt || (at.getTime() === opensAt.getTime() && other.id > row.id) ? at : null;
+      }),
+    );
   const closesAt = earliest(
     row.closedAt,
     opensAt && row.closeAfterMinutes !== null ? new Date(opensAt.getTime() + row.closeAfterMinutes * MIN) : null,
+    supersededAt,
   );
   return { opensAt, closesAt };
 }
 
-function statusAt(row: PollRow, now: Date): PollStatus {
-  const { opensAt, closesAt } = moments(row);
+function statusAt(row: PollRow, course: PollRow[], now: Date): PollStatus {
+  const { opensAt, closesAt } = moments(row, course);
   if (!opensAt || now < opensAt) return row.scheduledOpenAt ? "scheduled" : "draft";
   if (closesAt && now >= closesAt) return "closed";
   return "open";
@@ -155,7 +205,19 @@ function cleanInput(input: PollInput) {
 const incomplete = () =>
   new DomainError("poll.incomplete", "A Poll needs a question and two answers before it can open.");
 
-export function createPollOps({ db, clock, events, course, topics, readTopic, topicCourse, scheduleChanged }: PollDeps): PollOps {
+const sameAnswers = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
+
+export function createPollOps({
+  db,
+  clock,
+  events,
+  course,
+  topics,
+  readTopic,
+  topicCourse,
+  scheduleChanged,
+  timeZone,
+}: PollDeps): PollOps {
   function optionRows(pollIds: number[]): OptionRow[] {
     if (!pollIds.length) return [];
     return db.select().from(pollOption).where(inArray(pollOption.pollId, pollIds)).all();
@@ -174,19 +236,29 @@ export function createPollOps({ db, clock, events, course, topics, readTopic, to
     return { row, topic };
   }
 
-  function views(rows: { row: PollRow; topic: Topic }[], viewer: PollViewer) {
+  /** Every Poll on the Course's Topics, for working out which one a later open closed. */
+  function courseRows(courseId: number): PollRow[] {
+    return pollsOn(topics(courseId)).map((r) => r.row);
+  }
+
+  function statusOf(courseId: number, row: PollRow) {
+    return statusAt(row, courseRows(courseId), clock.now());
+  }
+
+  function views(courseId: number, rows: { row: PollRow; topic: Topic }[], viewer: PollViewer) {
+    const siblings = courseRows(courseId);
     const ids = rows.map((r) => r.row.id);
     const options = optionRows(ids).sort((a, b) => a.position - b.position);
     const votes = voteRows(ids);
     const now = clock.now();
     return rows.map(({ row, topic }) => {
-      const status = statusAt(row, now);
+      const status = statusAt(row, siblings, now);
       const mine = options.filter((o) => o.pollId === row.id);
       const cast = votes.filter((v) => v.pollId === row.id);
       const count = (optionId: number) => cast.filter((v) => v.optionId === optionId).length;
       const base = { id: row.id, question: row.question, status, shared: row.resultsSharedAt !== null };
       if (viewer === "lecturer") {
-        const { opensAt, closesAt } = moments(row);
+        const { opensAt, closesAt } = moments(row, siblings);
         return {
           ...base,
           topicId: topic.id,
@@ -197,6 +269,8 @@ export function createPollOps({ db, clock, events, course, topics, readTopic, to
           closeAfterMinutes: row.closeAfterMinutes,
           votes: cast.length,
           options: mine.map((o) => ({ id: o.id, label: o.label, votes: count(o.id) })),
+          rerunnable: status === "closed" && !base.shared && today(row, topic, siblings),
+          createdAt: row.createdAt.toISOString(),
         } satisfies LecturerPoll;
       }
       // Sharing is only possible once closed, so shared alone means the totals are final.
@@ -214,7 +288,69 @@ export function createPollOps({ db, clock, events, course, topics, readTopic, to
   }
 
   function view<V extends PollViewer>(courseId: number, pollId: number, viewer: V): PollResults<V> {
-    return views([ownPoll(courseId, pollId)], viewer)[0] as PollResults<V>;
+    return views(courseId, [ownPoll(courseId, pollId)], viewer)[0] as PollResults<V>;
+  }
+
+  /**
+   * Runs `open` (which opens a Poll) with any other open Poll of the Course closed now, in one
+   * transaction, and tells everyone about the one it closed. Returns it, or null.
+   */
+  function openingOne(courseId: number, pollId: number | null, open: () => number) {
+    const now = clock.now();
+    const siblings = courseRows(courseId);
+    const before = siblings.filter((r) => r.id !== pollId && statusAt(r, siblings, now) === "open");
+    const id = db.transaction(() => {
+      const id = open();
+      for (const r of before) db.update(pollTable).set({ closedAt: now }).where(eq(pollTable.id, r.id)).run();
+      return id;
+    });
+    const closed = before.find((r) => r.id !== id);
+    for (const r of before) changed(courseId, r.id, "all", true);
+    return { id, closedPoll: closed ? { id: closed.id, question: closed.question } : null };
+  }
+
+  /** The Lecturer's view of a Poll after an action that may have closed another. */
+  function change(courseId: number, pollId: number, closedPoll: PollChange["closedPoll"]): PollChange {
+    return { ...view(courseId, pollId, "lecturer"), closedPoll };
+  }
+
+  /** A Poll of today's Session, or, on General or a named Topic, one opened today. */
+  function today(row: PollRow, topic: Topic, siblings: PollRow[]) {
+    const date = localDate(clock.now(), timeZone);
+    if (topic.kind === "session") return topic.sessionDate === date;
+    const { opensAt } = moments(row, siblings);
+    return opensAt !== null && localDate(opensAt, timeZone) === date;
+  }
+
+  /** Reopen and Restart: a closed, unshared Poll of today's. */
+  function rerunnable(courseId: number, pollId: number, verb: "Reopened" | "Restarted") {
+    const { row, topic } = ownPoll(courseId, pollId);
+    const siblings = courseRows(courseId);
+    if (row.resultsSharedAt !== null) {
+      throw new DomainError("poll.shared", `Its results are shared, so this Poll can't be ${verb}. Copy it instead.`);
+    }
+    if (statusAt(row, siblings, clock.now()) !== "closed") {
+      throw new DomainError("poll.not-closed", `Only a closed Poll can be ${verb}.`);
+    }
+    if (!today(row, topic, siblings)) {
+      throw new DomainError("poll.not-today", `Only today's Polls can be ${verb}. Copy this one instead.`);
+    }
+    return row;
+  }
+
+  function rerun(courseId: number, pollId: number, clearVotes: boolean): PollChange {
+    const now = clock.now();
+    const { closedPoll } = openingOne(courseId, pollId, () => {
+      if (clearVotes) db.delete(voteTable).where(eq(voteTable.pollId, pollId)).run();
+      db.update(pollTable)
+        .set({ openedAt: now, closedAt: null, scheduledOpenAt: null })
+        .where(eq(pollTable.id, pollId))
+        .run();
+      return pollId;
+    });
+    changed(courseId, pollId, "all", true);
+    scheduleChanged();
+    return change(courseId, pollId, closedPoll);
   }
 
   /** Open and close are for everyone; the projector hears too, but only ever reads counts. */
@@ -258,43 +394,94 @@ export function createPollOps({ db, clock, events, course, topics, readTopic, to
     });
   }
 
-  function afterWrite(courseId: number, pollId: number) {
-    const { row } = ownPoll(courseId, pollId);
-    const open = statusAt(row, clock.now()) === "open";
-    changed(courseId, pollId, open ? "all" : "lecturer", open);
+  /** A draft or scheduled Poll written whole; if that opens it now, the open one closes. */
+  function writeWhole(courseId: number, input: PollInput, existing?: PollRow): PollChange {
+    const opensNow = input.opensAt === "now" || (input.opensAt instanceof Date && input.opensAt <= clock.now());
+    const { id, closedPoll } = opensNow
+      ? openingOne(courseId, existing?.id ?? null, () => write(courseId, input, existing))
+      : { id: write(courseId, input, existing), closedPoll: null };
+    const { row } = ownPoll(courseId, id);
+    const open = statusOf(courseId, row) === "open";
+    changed(courseId, id, open ? "all" : "lecturer", open);
     scheduleChanged();
-    return view(courseId, pollId, "lecturer");
+    return change(courseId, id, closedPoll);
+  }
+
+  /** An open or closed Poll: question and answers only; new answers clear the Votes. */
+  function editOpened(courseId: number, row: PollRow, input: PollInput, clearVotes: boolean): PollChange {
+    if (input.topicId !== row.topicId) {
+      throw new DomainError("poll.topic-locked", "A Poll that has opened stays on its Topic. Copy it to ask about another.");
+    }
+    const clean = cleanInput(input);
+    if (!clean.complete) throw incomplete();
+    const before = optionRows([row.id]).sort((a, b) => a.position - b.position);
+    const answersChange = !sameAnswers(
+      before.map((o) => o.label),
+      clean.options,
+    );
+    const votes = voteRows([row.id]).length;
+    if (answersChange && votes > 0 && !clearVotes) {
+      throw new DomainError("poll.clears-votes", `This clears ${votes} Vote${votes === 1 ? "" : "s"}.`);
+    }
+    db.transaction(() => {
+      db.update(pollTable).set({ question: clean.question }).where(eq(pollTable.id, row.id)).run();
+      if (answersChange) {
+        db.delete(voteTable).where(eq(voteTable.pollId, row.id)).run();
+        db.delete(pollOption).where(eq(pollOption.pollId, row.id)).run();
+        db.insert(pollOption)
+          .values(clean.options.map((label, position) => ({ pollId: row.id, label, position })))
+          .run();
+      }
+    });
+    changed(courseId, row.id, "all", true);
+    return change(courseId, row.id, null);
   }
 
   return {
     createPoll(courseId, input) {
-      return afterWrite(courseId, write(courseId, input));
+      return writeWhole(courseId, input);
     },
 
-    updatePoll(courseId, pollId, input) {
+    updatePoll(courseId, pollId, input, options = {}) {
       const { row } = ownPoll(courseId, pollId);
-      const status = statusAt(row, clock.now());
-      if (status !== "draft" && status !== "scheduled") {
-        throw new DomainError("poll.not-draft", "A Poll that has opened can't be edited; copy it instead.");
+      if (row.resultsSharedAt !== null) {
+        throw new DomainError("poll.shared", "Its results are shared, so this Poll can't be edited. Copy it instead.");
       }
-      return afterWrite(courseId, write(courseId, input, row));
+      const status = statusOf(courseId, row);
+      if (status === "draft" || status === "scheduled") return writeWhole(courseId, input, row);
+      return editOpened(courseId, row, input, options.clearVotes === true);
     },
 
     openPoll(courseId, pollId) {
       const { row } = ownPoll(courseId, pollId);
-      const status = statusAt(row, clock.now());
-      if (status === "open") return view(courseId, pollId, "lecturer");
-      if (status === "closed") throw new DomainError("poll.closed", "A closed Poll can't reopen; copy it instead.");
+      const status = statusOf(courseId, row);
+      if (status === "open") return change(courseId, pollId, null);
+      if (status === "closed") {
+        throw new DomainError("poll.closed", "That Poll has closed. Reopen or Restart it, or copy it.");
+      }
       if (!view(courseId, pollId, "lecturer").complete) throw incomplete();
-      db.update(pollTable).set({ openedAt: clock.now() }).where(eq(pollTable.id, pollId)).run();
+      const { closedPoll } = openingOne(courseId, pollId, () => {
+        db.update(pollTable).set({ openedAt: clock.now() }).where(eq(pollTable.id, pollId)).run();
+        return pollId;
+      });
       changed(courseId, pollId, "all", true);
       scheduleChanged();
-      return view(courseId, pollId, "lecturer");
+      return change(courseId, pollId, closedPoll);
+    },
+
+    reopenPoll(courseId, pollId) {
+      rerunnable(courseId, pollId, "Reopened");
+      return rerun(courseId, pollId, false);
+    },
+
+    restartPoll(courseId, pollId) {
+      rerunnable(courseId, pollId, "Restarted");
+      return rerun(courseId, pollId, true);
     },
 
     closePoll(courseId, pollId) {
       const { row } = ownPoll(courseId, pollId);
-      if (statusAt(row, clock.now()) !== "open") throw new DomainError("poll.not-open", "That Poll isn't open.");
+      if (statusOf(courseId, row) !== "open") throw new DomainError("poll.not-open", "That Poll isn't open.");
       db.update(pollTable).set({ closedAt: clock.now() }).where(eq(pollTable.id, pollId)).run();
       changed(courseId, pollId, "all", true);
       scheduleChanged();
@@ -304,7 +491,7 @@ export function createPollOps({ db, clock, events, course, topics, readTopic, to
     shareResults(courseId, pollId) {
       const { row } = ownPoll(courseId, pollId);
       if (row.resultsSharedAt !== null) return view(courseId, pollId, "lecturer");
-      if (statusAt(row, clock.now()) !== "closed") {
+      if (statusOf(courseId, row) !== "closed") {
         throw new DomainError("poll.not-closed", "Close the Poll before sharing its results.");
       }
       db.update(pollTable).set({ resultsSharedAt: clock.now() }).where(eq(pollTable.id, pollId)).run();
@@ -316,10 +503,7 @@ export function createPollOps({ db, clock, events, course, topics, readTopic, to
       const source = view(courseId, pollId, "lecturer");
       const topicId = readTopic(courseId, source.topicId).archived ? undefined : source.topicId;
       if (topicId === undefined) throw new DomainError("poll.topic-archived", "That Poll's Topic is archived.");
-      return afterWrite(
-        courseId,
-        write(courseId, { topicId, question: source.question, options: source.options.map((o) => o.label) }),
-      );
+      return writeWhole(courseId, { topicId, question: source.question, options: source.options.map((o) => o.label) });
     },
 
     vote(pollId, rosterEntryId, optionId) {
@@ -327,7 +511,7 @@ export function createPollOps({ db, clock, events, course, topics, readTopic, to
       if (!row) throw new NotFoundError("Poll");
       const courseId = topicCourse(row.topicId);
       if (!course.listRoster(courseId).some((e) => e.id === rosterEntryId)) throw new NotFoundError("Roster entry");
-      if (statusAt(row, clock.now()) !== "open") throw new DomainError("vote.not-open", "This Poll has closed.");
+      if (statusOf(courseId, row) !== "open") throw new DomainError("vote.not-open", "This Poll has closed.");
       const option = db
         .select()
         .from(pollOption)
@@ -347,12 +531,14 @@ export function createPollOps({ db, clock, events, course, topics, readTopic, to
     sessionPolls(sessionId) {
       const { courseId } = course.readSession(sessionId);
       const scope = topics(courseId).filter((x) => x.kind !== "session" || x.sessionId === sessionId);
-      return views(pollsOn(scope), "lecturer") as LecturerPoll[];
+      return views(courseId, pollsOn(scope), "lecturer") as LecturerPoll[];
     },
 
     studentPolls(courseId, rosterEntryId) {
-      const all = views(pollsOn(topics(courseId)), { rosterEntryId }) as StudentPoll[];
-      const closedAt = new Map(pollsOn(topics(courseId)).map(({ row }) => [row.id, moments(row).closesAt?.getTime() ?? 0]));
+      const rows = pollsOn(topics(courseId));
+      const all = views(courseId, rows, { rosterEntryId }) as StudentPoll[];
+      const siblings = rows.map((r) => r.row);
+      const closedAt = new Map(rows.map(({ row }) => [row.id, moments(row, siblings).closesAt?.getTime() ?? 0]));
       return {
         open: all.filter((p) => p.status === "open"),
         closed: all
@@ -361,26 +547,56 @@ export function createPollOps({ db, clock, events, course, topics, readTopic, to
       };
     },
 
+    lastShown(courseId) {
+      const now = clock.now();
+      const today = localDate(now, timeZone);
+      const rows = courseRows(courseId);
+      let last: { pollId: number; at: Date } | null = null;
+      for (const row of rows) {
+        const { opensAt } = moments(row, rows);
+        for (const at of [opensAt, row.resultsSharedAt]) {
+          if (!at || at > now || localDate(at, timeZone) !== today) continue;
+          if (!last || at > last.at || (at.getTime() === last.at.getTime() && row.id > last.pollId)) last = { pollId: row.id, at };
+        }
+      }
+      return last;
+    },
+
     nextMoment(after) {
-      const future = livePolls()
-        .flatMap((row) => {
-          const { opensAt, closesAt } = moments(row);
-          return [row.openedAt ? null : opensAt, row.closedAt ? null : closesAt];
-        })
+      const future = scheduledMoments()
+        .flatMap((m) => m.at)
         .filter((d): d is Date => d !== null && d > after);
       return earliest(...future);
     },
 
     announce(since, until) {
-      for (const row of livePolls()) {
-        const { opensAt, closesAt } = moments(row);
-        const scheduled = [row.openedAt ? null : opensAt, row.closedAt ? null : closesAt];
-        if (scheduled.some((d) => d !== null && d > since && d <= until)) {
-          changed(topicCourse(row.topicId), row.id, "all", true);
-        }
+      for (const { courseId, row, at } of scheduledMoments()) {
+        if (at.some((d) => d !== null && d > since && d <= until)) changed(courseId, row.id, "all", true);
       }
     },
   };
+
+  /**
+   * Each Poll not closed by hand, with its opens and closes still to happen by schedule: its own
+   * time or timer, or a scheduled open of another Poll that closes it.
+   */
+  function scheduledMoments() {
+    const all = db
+      .select({ row: pollTable, courseId: topicTable.courseId })
+      .from(pollTable)
+      .innerJoin(topicTable, eq(topicTable.id, pollTable.topicId))
+      .all();
+    const byCourse = new Map<number, PollRow[]>();
+    for (const { row, courseId } of all) byCourse.set(courseId, [...(byCourse.get(courseId) ?? []), row]);
+    return [...byCourse].flatMap(([courseId, rows]) =>
+      rows
+        .filter((row) => row.closedAt === null)
+        .map((row) => {
+          const { opensAt, closesAt } = moments(row, rows);
+          return { courseId, row, at: [row.openedAt ? null : opensAt, closesAt] };
+        }),
+    );
+  }
 
   function pollsOn(scope: Topic[]): { row: PollRow; topic: Topic }[] {
     const byId = new Map(scope.map((x) => [x.id, x]));
@@ -392,14 +608,5 @@ export function createPollOps({ db, clock, events, course, topics, readTopic, to
       .all()
       .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id - b.id)
       .map((row) => ({ row, topic: byId.get(row.topicId)! }));
-  }
-
-  /** Polls with something still to happen by schedule: not closed by hand. */
-  function livePolls(): PollRow[] {
-    return db
-      .select()
-      .from(pollTable)
-      .all()
-      .filter((row) => row.closedAt === null && (row.scheduledOpenAt !== null || row.closeAfterMinutes !== null));
   }
 }

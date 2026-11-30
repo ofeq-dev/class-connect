@@ -1,6 +1,8 @@
 import { eq, inArray } from "drizzle-orm";
 import { isOpen as isOpenStatus, type CommentStatus, type Timing } from "../../shared/feedback";
 import { reactionLabel } from "../../shared/reactions";
+import { sessionName } from "../../shared/sessions";
+import { orderTopics } from "../../shared/topics";
 import { localInstant, type Clock } from "../clock";
 import type { AttendanceModule } from "../attendance";
 import type { CourseModule, Session } from "../course";
@@ -11,7 +13,9 @@ import { createPollOps, type PollOps } from "./polls";
 import { comment as commentTable, poll as pollTable, topic as topicTable, vote as voteTable } from "./schema";
 
 export type {
+  EditOptions,
   LecturerPoll,
+  PollChange,
   PollInput,
   PollResults,
   PollStatus,
@@ -28,13 +32,16 @@ export interface Topic {
   sessionId: number | null;
   /** The Session's date (YYYY-MM-DD) on a Session Topic, else null. */
   sessionDate: string | null;
+  /** The Session's start (HH:MM) on a Session Topic, else null. */
+  sessionStart: string | null;
+  /** A Session Topic is named by its Session's date and start: "Tue 1 Dec 09:00", "Today 16:00". */
   name: string;
   archived: boolean;
 }
 
 export type { CommentStatus, Timing } from "../../shared/feedback";
 
-/** A Comment as its author sees it on the Mine tab. */
+/** A Comment as its author sees it on My comments. */
 export interface MyComment {
   id: number;
   topicId: number;
@@ -101,7 +108,7 @@ export type InboxItem = { kind: "comment"; comment: LecturerComment } | Reaction
 /** The live console's Comments column for one Session. */
 export interface Inbox {
   /** Topic filter chips: this Session's Topic, General and the named Topics, with open counts. */
-  topics: { id: number; name: string; open: number }[];
+  topics: { id: number; kind: Topic["kind"]; name: string; open: number }[];
   /** Pinned on those Topics, and Pinned from earlier Sessions until Addressed; newest first. */
   pinned: InboxItem[];
   /** New, newest first, quick reactions grouped. */
@@ -112,8 +119,9 @@ export interface Inbox {
 
 export interface FeedbackModule extends PollOps {
   /**
-   * The Course's Topics: today's Session first, then General, the named Topics and the other
-   * Sessions newest first. Archived named Topics only when asked for (the Lecturer's Topics screen).
+   * The Course's Topics in their two groups (shared/topics.ts): the Sessions (today's, the one in
+   * progress first; then upcoming soonest first; then earlier newest first), then General and the
+   * named Topics. Archived named Topics only when asked for (the Lecturer's Topics screen).
    */
   listTopics(courseId: number, options?: { includeArchived?: boolean }): Topic[];
   /** A Topic of this Course, else NotFoundError. */
@@ -202,34 +210,37 @@ export function createFeedbackModule({
     const sessions = course.listSessions(courseId);
     const today = course.today();
     const toTopic = (r: TopicRow): Topic | null => {
-      const base = { id: r.id, courseId, archived: r.archivedAt !== null, sessionId: null, sessionDate: null };
+      const base = { id: r.id, courseId, archived: r.archivedAt !== null, sessionId: null, sessionDate: null, sessionStart: null };
       if (r.kind === "general") return { ...base, kind: "general", name: "General" };
       if (r.kind === "named") return { ...base, kind: "named", name: r.name ?? "" };
-      const index = sessions.findIndex((s) => s.id === r.sessionId);
-      const s = sessions[index];
+      const s = sessions.find((x) => x.id === r.sessionId);
       // A deleted Session's Topic is gone from every list.
       if (!s) return null;
-      return { ...base, kind: "session", sessionId: s.id, sessionDate: s.date, name: `Session ${index + 1}` };
+      return {
+        ...base,
+        kind: "session",
+        sessionId: s.id,
+        sessionDate: s.date,
+        sessionStart: s.start,
+        name: sessionName(s.date, s.start, today),
+      };
     };
     const all = topicRows(courseId, sessions)
       .map(toTopic)
       .filter((x): x is Topic => x !== null);
-    const startOf = (x: Topic) => sessions.find((s) => s.id === x.sessionId)?.start ?? "";
     const now = clock.now();
-    const started = (x: Topic) => localInstant(x.sessionDate!, startOf(x), timeZone) <= now;
-    // Today's Sessions first: the one in progress (latest started), then any still to start, soonest first.
-    const rank = (x: Topic) =>
-      x.kind === "session" && x.sessionDate === today
-        ? started(x) ? 0 : 1
-        : x.kind === "general" ? 2 : x.kind === "named" ? 3 : 4;
-    const newestFirst = (a: Topic, b: Topic) =>
-      `${b.sessionDate}${startOf(b)}`.localeCompare(`${a.sessionDate}${startOf(a)}`);
-    return all.sort(
-      (a, b) =>
-        rank(a) - rank(b) ||
-        (rank(a) === 1 ? -newestFirst(a, b) : a.kind === "session" ? newestFirst(a, b) : 0) ||
-        a.id - b.id,
-    );
+    const started = (x: Topic) => localInstant(x.sessionDate!, x.sessionStart!, timeZone) <= now;
+    // Today's Sessions: the one in progress (latest started) first, then any still to start, soonest first.
+    const todays = all
+      .filter((x) => x.kind === "session" && x.sessionDate === today)
+      .sort((a, b) => {
+        const [sa, sb] = [started(a), started(b)];
+        if (sa !== sb) return sa ? -1 : 1;
+        const order = a.sessionStart!.localeCompare(b.sessionStart!);
+        return (sa ? -order : order) || a.id - b.id;
+      });
+    const rest = all.filter((x) => !todays.includes(x)).sort((a, b) => a.id - b.id);
+    return orderTopics([...todays, ...rest], today);
   }
 
   function readTopic(courseId: number, topicId: number): Topic {
@@ -385,6 +396,7 @@ export function createFeedbackModule({
       return row.courseId;
     },
     scheduleChanged,
+    timeZone,
   });
 
   return {
@@ -530,7 +542,7 @@ export function createFeedbackModule({
       const here = all.filter((c) => scope.has(c.topicId));
       const isOpen = (c: LecturerComment) => isOpenStatus(c.status);
       return {
-        topics: inScope.map((x) => ({ id: x.id, name: x.name, open: here.filter((c) => c.topicId === x.id && isOpen(c)).length })),
+        topics: inScope.map((x) => ({ id: x.id, kind: x.kind, name: x.name, open: here.filter((c) => c.topicId === x.id && isOpen(c)).length })),
         // Pinned carries over from any Topic until it is Addressed (or moved back).
         pinned: grouped(all.filter((c) => c.status === "pinned")),
         open: grouped(here.filter((c) => c.status === "new")),

@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
-import { and, asc, desc, eq, isNotNull } from "drizzle-orm";
-import { localDate, type Clock } from "../clock";
+import { and, asc, desc, eq } from "drizzle-orm";
+import { localDate, localInstant, type Clock } from "../clock";
 import type { Db } from "../db";
 import { DomainError, NotFoundError } from "../errors";
 import type { LiveEvents } from "../live-events";
@@ -10,7 +10,7 @@ import { course, lecturer, rosterEntry, session } from "./schema";
 export interface Lecturer {
   id: number;
   name: string;
-  /** The Lecturer ID: shown beside their name and asked for at sign-in. Null only before the first start sets it. */
+  /** The Lecturer ID: asked for at sign-in and never shown after it. Null only before the first start sets it. */
   idNumber: string | null;
 }
 
@@ -50,10 +50,6 @@ export interface Session {
   start: string;
   end: string;
   qrCode: string;
-  /** What the Projector window shows under any Poll while this is the Course's projected Session; null until set. */
-  projectorMode: ProjectorMode | null;
-  /** The Poll shown on top of projectorMode, else null. */
-  projectedPollId: number | null;
 }
 
 export interface SessionInput {
@@ -62,35 +58,13 @@ export interface SessionInput {
   end: string;
 }
 
-/**
- * "qr" shows the QR code, Session and checked-in count; "blank" nothing. A projected Poll sits on top:
- * full screen over Blank, with a small QR and count in the corner over QR.
- */
-export const PROJECTOR_MODES = ["qr", "blank"] as const;
-export type ProjectorMode = (typeof PROJECTOR_MODES)[number];
-
-export interface SessionChanges extends Partial<SessionInput> {
-  projectorMode?: ProjectorMode;
-  /**
-   * A Poll to show on top (null takes it off). Showing one switches the mode to Blank unless a mode
-   * is given too. Course stores the id; checking the Poll is the caller's (Feedback owns Polls).
-   */
-  projectedPollId?: number | null;
-}
-
-/**
- * What a Course's Projector window shows: the Session whose projector mode was set most recently,
- * in that mode; Blank (with no Session) when none has been set.
- */
-export type Projection =
-  | { mode: ProjectorMode; session: Session; pollId: number | null }
-  | { mode: "blank"; session: null; pollId: null };
+export type SessionChanges = Partial<SessionInput>;
 
 export interface CourseModule {
   /** The one Lecturer (real accounts are v2). Creates the row on first start. */
   ensureLecturer(name: string): Lecturer;
   readLecturer(lecturerId: number): Lecturer;
-  /** Sets the Lecturer ID: shown beside the Lecturer's name, and asked for at sign-in. */
+  /** Sets the Lecturer ID the Lecturer signs in with. */
   setLecturerIdNumber(lecturerId: number, idNumber: string): Lecturer;
 
   createCourse(lecturerId: number, name: string): Course;
@@ -136,17 +110,18 @@ export interface CourseModule {
   createSession(courseId: number, input: SessionInput): Session;
   /** By id, or by the code in its QR link. */
   readSession(idOrQrCode: number | string): Session;
-  /** Changes the times and/or the projector mode; setting the mode makes this the projected Session. */
+  /** Changes the Session's date and times. */
   updateSession(sessionId: number, changes: SessionChanges): Session;
   deleteSession(sessionId: number): void;
   listSessions(courseId: number): Session[];
+  /** The first Session, by date and start, that hasn't ended yet (one under way counts), or null. */
+  nextSession(courseId: number): Session | null;
   /** The secret in the Course's Projector window link, /p/<secret>. */
   projectorSecret(courseId: number): string;
   /** The Course whose current projector link has this secret, or null (an old link resolves nothing). */
   projectorCourse(secret: string): Course | null;
   /** Replaces the Course's projector link; the old one stops working at once. Returns the new secret. */
   newProjectorLink(courseId: number): string;
-  projection(courseId: number): Projection;
 
   /** Today's date in the app's time zone, from the Clock. */
   today(): string;
@@ -233,17 +208,23 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
     start: row.start,
     end: row.end,
     qrCode: row.qrCode,
-    // "poll" is the old Poll mode, which only ever showed the Poll over nothing.
-    projectorMode: row.projectorMode === "poll" ? "blank" : row.projectorMode,
-    projectedPollId: row.projectedPollId,
   });
+
+  const listSessions = (courseId: number) =>
+    db
+      .select()
+      .from(session)
+      .where(eq(session.courseId, courseId))
+      .orderBy(asc(session.date), asc(session.start))
+      .all()
+      .map(toSession);
 
   const courseChanged = (id: number) => events.publish(null, "lecturer", { type: "course.changed", id });
   const rosterChanged = (courseId: number) =>
     events.publish(courseId, "lecturer", { type: "roster.changed", id: courseId });
   const sessionChanged = (s: { id: number; courseId: number }) =>
     events.publish(s.courseId, "all", { type: "session.changed", id: s.id });
-  /** The Projector window hears only this (and the count); the Lecturer hears it for the console's projector control. */
+  /** A window still open on the old link refetches, finds it refused, and says so; the Lecturer's screens hear too. */
   const projectorChanged = (courseId: number) => {
     events.publish(courseId, "projector", { type: "projector.changed", id: courseId });
     events.publish(courseId, "lecturer", { type: "projector.changed", id: courseId });
@@ -528,27 +509,13 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
 
     updateSession(sessionId, changes) {
       const current = sessionRow(sessionId);
-      const { projectorMode } = changes;
-      if (projectorMode !== undefined && !(PROJECTOR_MODES as readonly string[]).includes(projectorMode)) {
-        throw new DomainError("session.bad-projector-mode", "Choose QR + count or Blank.");
-      }
-      const { projectedPollId } = changes;
-      const projectorTouched = projectorMode !== undefined || projectedPollId !== undefined;
-      const retimed = changes.date !== undefined || changes.start !== undefined || changes.end !== undefined;
-      const set: Partial<typeof session.$inferInsert> = sessionTimes({
+      const set = sessionTimes({
         date: changes.date ?? current.date,
         start: changes.start ?? current.start,
         end: changes.end ?? current.end,
       });
-      if (projectorTouched) {
-        const showing = typeof projectedPollId === "number";
-        const mode = projectorMode ?? (showing ? "blank" : (toSession(current).projectorMode ?? "blank"));
-        Object.assign(set, { projectorMode: mode, projectorSetAt: clock.now() });
-        if (projectedPollId !== undefined) set.projectedPollId = projectedPollId;
-      }
       const row = db.update(session).set(set).where(eq(session.id, sessionId)).returning().get()!;
-      if (retimed || !projectorTouched) sessionChanged(row);
-      if (projectorTouched) projectorChanged(row.courseId);
+      sessionChanged(row);
       return toSession(row);
     },
 
@@ -556,17 +523,15 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
       const row = sessionRow(sessionId);
       db.delete(session).where(eq(session.id, sessionId)).run();
       sessionChanged(row);
-      if (row.projectorMode !== null) projectorChanged(row.courseId);
+      // Its QR may have been on the projector.
+      projectorChanged(row.courseId);
     },
 
-    listSessions(courseId) {
-      return db
-        .select()
-        .from(session)
-        .where(eq(session.courseId, courseId))
-        .orderBy(asc(session.date), asc(session.start))
-        .all()
-        .map(toSession);
+    listSessions,
+
+    nextSession(courseId) {
+      const now = clock.now().getTime();
+      return listSessions(courseId).find((s) => localInstant(s.date, s.end, timeZone).getTime() > now) ?? null;
     },
 
     projectorSecret(courseId) {
@@ -587,22 +552,8 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
       courseRow(courseId);
       const secret = newSecret();
       db.update(course).set({ projectorSecret: secret }).where(eq(course.id, courseId)).run();
-      // A window still open on the old link refetches, finds it refused, and says so.
       projectorChanged(courseId);
       return secret;
-    },
-
-    projection(courseId) {
-      const row = db
-        .select()
-        .from(session)
-        .where(and(eq(session.courseId, courseId), isNotNull(session.projectorSetAt)))
-        .orderBy(desc(session.projectorSetAt), desc(session.id))
-        .limit(1)
-        .get();
-      if (!row) return { mode: "blank", session: null, pollId: null };
-      const projected = toSession(row);
-      return { mode: projected.projectorMode ?? "blank", session: projected, pollId: projected.projectedPollId };
     },
 
     today() {

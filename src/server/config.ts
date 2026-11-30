@@ -48,13 +48,16 @@ function required(env: NodeJS.ProcessEnv, name: string): string {
   return value;
 }
 
+/** LECTURER_ID_NUMBER, trimmed; undefined when it isn't set. The seed reads it the same way. */
+export const lecturerIdNumberFrom = (env: NodeJS.ProcessEnv): string | undefined => env.LECTURER_ID_NUMBER?.trim() || undefined;
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
     port: Number(env.PORT ?? 3000),
     databasePath: env.DATABASE_PATH ?? "./class-connect.db",
     migrationsDir: env.MIGRATIONS_DIR ?? path.resolve(process.cwd(), "drizzle"),
     lecturerName: env.LECTURER_NAME ?? "Lecturer",
-    lecturerIdNumber: required({ LECTURER_ID_NUMBER: env.LECTURER_ID_NUMBER?.trim() }, "LECTURER_ID_NUMBER"),
+    lecturerIdNumber: required({ LECTURER_ID_NUMBER: lecturerIdNumberFrom(env) }, "LECTURER_ID_NUMBER"),
     lecturerPasswordHash: required(env, "LECTURER_PASSWORD_HASH"),
     cookieSecret: required(env, "COOKIE_SECRET"),
     sseHeartbeatMs: Number(env.SSE_HEARTBEAT_MS ?? 25_000),

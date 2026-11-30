@@ -177,6 +177,8 @@ describe("A scheduled Poll", () => {
     const secret = (await get<{ secret: string }>(coursePath("/projector"), lecturer)).secret;
     const projector = await openSse(`${server.url}/api/projector/${secret}/events`, "");
     await projector.next();
+    // The Lecturer's screens hear that a projector connected.
+    expect(await s.console.nextMessage()).toEqual({ type: "projector.changed", id: courseId });
 
     const topicId = (await get<{ id: number }[]>(coursePath("/topics"), lecturer))[0]!.id;
     const poll = await send<LecturerPoll>(
@@ -203,5 +205,50 @@ describe("A scheduled Poll", () => {
     expect((await get<StudentPolls>("/api/student/polls", omar)).closed).toMatchObject([{ id: poll.id, shared: false, votes: null }]);
 
     for (const stream of [s.console, s.dana, s.omar, projector]) stream.close();
+  });
+});
+
+describe("Reopen, Restart and Edit over HTTP", () => {
+  it("reopens and restarts a closed Poll, and edits answers only with the go-ahead to clear Votes", async () => {
+    const topicId = (await get<{ id: number; kind: string }[]>(coursePath("/topics"), lecturer)).find(
+      (x) => x.kind === "session",
+    )!.id;
+    const body = { topicId, question: "Pace?", options: ["Slow", "Fast"] };
+    const poll = await send<LecturerPoll>("POST", coursePath("/polls"), { ...body, opensAt: "now" }, lecturer);
+    await send("POST", `/api/student/polls/${poll.id}/vote`, { optionId: poll.options[0]!.id }, dana);
+    // Opening a second Poll closes the first, and says so.
+    const second = await send<LecturerPoll & { closedPoll: unknown }>(
+      "POST",
+      coursePath("/polls"),
+      { ...body, question: "Second", opensAt: "now" },
+      lecturer,
+    );
+    expect(second.closedPoll).toEqual({ id: poll.id, question: "Pace?" });
+
+    const reopened = await send<LecturerPoll>("POST", coursePath(`/polls/${poll.id}/reopen`), {}, lecturer);
+    expect(reopened).toMatchObject({ status: "open", votes: 1 });
+
+    const edit = (extra: object) =>
+      fetch(`${server.url}${coursePath(`/polls/${poll.id}`)}`, {
+        method: "PUT",
+        headers: headers(lecturer),
+        body: JSON.stringify({ ...body, options: ["Slow", "OK", "Fast"], ...extra }),
+      });
+    const refused = await edit({});
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({ error: "poll.clears-votes", message: "This clears 1 Vote." });
+    const edited = await edit({ clearVotes: true });
+    expect(await edited.json()).toMatchObject({ votes: 0, status: "open" });
+
+    await send("POST", coursePath(`/polls/${poll.id}/close`), {}, lecturer);
+    expect(await send<LecturerPoll>("POST", coursePath(`/polls/${poll.id}/restart`), {}, lecturer)).toMatchObject({
+      status: "open",
+      votes: 0,
+    });
+    await send("POST", coursePath(`/polls/${poll.id}/close`), {}, lecturer);
+    await send("POST", coursePath(`/polls/${poll.id}/share`), {}, lecturer);
+    const late = await fetch(`${server.url}${coursePath(`/polls/${poll.id}/reopen`)}`, { method: "POST", headers: headers(lecturer) });
+    expect(late.status).toBe(400);
+    expect(await late.json()).toMatchObject({ error: "poll.shared" });
   });
 });
