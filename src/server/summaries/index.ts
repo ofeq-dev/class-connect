@@ -134,7 +134,7 @@ export interface SummariesModule {
   forStudent(deviceToken: string | undefined, sessionId: number, language?: string): PublishedSummary | null;
   /** The published summaries of the phone's Course, newest Session first; empty when unclaimed. */
   listForStudent(deviceToken: string | undefined): PublishedSummaryRow[];
-  /** One row per Session of the Course, for the Course desk. */
+  /** One row per Session of the Course, for the Course page. */
   forCourse(courseId: number): SummaryRow[];
   /**
    * Deletes the Transcripts and summaries of the Course's Sessions, with their jobs, and the

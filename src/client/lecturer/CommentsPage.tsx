@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { TopicSelect } from "../ui/TopicSelect";
 import { CommentCard, useSetStatus, type LecturerComment } from "./CommentsColumn";
+import { AccountMenu, CourseMenu } from "./menus";
 import {
   STATUS_LABEL,
   useComments,
@@ -37,6 +38,8 @@ export function CommentsPage() {
           <Link className="crumb" to={`/lecturer/courses/${courseId}`}>← {course.data?.name ?? "Course"}</Link>
           <h1 className="title">All comments</h1>
         </div>
+        <CourseMenu courseId={courseId} />
+        <AccountMenu />
       </header>
       <section className="sec" data-s="cm">
         <div className="form-row" role="group" aria-label="Filters">

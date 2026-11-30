@@ -1,8 +1,14 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { api, ok } from "../api";
-import { usePageTitle } from "../ui/Page";
+import { Actions } from "../ui/Dialog";
+import { ErrorMessage, Field, useFormErrors } from "../ui/fields";
+import { Page } from "../ui/Page";
 
+/**
+ * The one Lecturer sign-in (the Student welcome page links here). Sign in stays enabled; a
+ * missing field is reported under it on submit, and a refused sign-in under the form.
+ */
 export function SignInPage() {
   const client = useQueryClient();
   const [idNumber, setIdNumber] = useState("");
@@ -11,48 +17,70 @@ export function SignInPage() {
     mutationFn: async () => ok(await api.api.lecturer.session.$post({ json: { idNumber, password } })),
     onSuccess: () => client.invalidateQueries({ queryKey: ["lecturer", "me"] }),
   });
-
-  usePageTitle("Lecturer sign-in");
+  const { errors, check, clear, fieldId } = useFormErrors<"idNumber" | "password">();
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    signIn.mutate();
+    const valid = check({
+      idNumber: !idNumber.trim() && "Enter your Lecturer ID.",
+      password: !password && "Enter your password.",
+    });
+    if (valid) signIn.mutate();
   }
 
   return (
-    <main className="signin">
-      <form className="sec" noValidate onSubmit={submit}>
-        <div className="sec-head">
+    <Page title={["Lecturer sign-in"]} className="narrow signin">
+      <form className="rack" noValidate onSubmit={submit}>
+        <div className="plate">
           <h1>Lecturer sign-in</h1>
         </div>
-        <label className="field">
-          <span>Lecturer ID</span>
-          <input
-            type="text"
-            inputMode="numeric"
-            autoComplete="username"
-            autoFocus
-            value={idNumber}
-            onChange={(e) => setIdNumber(e.target.value)}
-          />
-        </label>
-        <label className="field">
-          <span>Password</span>
-          <input
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </label>
-        {signIn.error && <p className="error">{signIn.error.message}</p>}
-        <div className="row">
-          <button className="btn primary" type="submit" disabled={!password || signIn.isPending}>
-            Sign in
-          </button>
-          <a className="link" href="/">Back</a>
+        <div className="pad stack-form">
+          <Field label="Lecturer ID" id={fieldId("idNumber")} error={errors.idNumber}>
+            {(a11y) => (
+              <input
+                {...a11y}
+                type="text"
+                inputMode="numeric"
+                autoComplete="username"
+                autoFocus
+                value={idNumber}
+                onChange={(e) => {
+                  setIdNumber(e.target.value);
+                  clear("idNumber");
+                }}
+              />
+            )}
+          </Field>
+          <Field label="Password" id={fieldId("password")} error={errors.password}>
+            {(a11y) => (
+              <input
+                {...a11y}
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  clear("password");
+                }}
+              />
+            )}
+          </Field>
+          {signIn.error && (
+            <p role="alert">
+              <ErrorMessage>{signIn.error.message}</ErrorMessage>
+            </p>
+          )}
+          <Actions>
+            {/* A full page load: the Student welcome page is the other app. */}
+            <a className="btn" href="/">
+              Back
+            </a>
+            <button className="btn primary" type="submit" disabled={signIn.isPending}>
+              Sign in
+            </button>
+          </Actions>
         </div>
       </form>
-    </main>
+    </Page>
   );
 }

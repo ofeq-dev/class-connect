@@ -1,6 +1,6 @@
 /**
  * How the console knows a Projector window is open in this browser, however it was opened: from
- * the console, from the Course desk, in another tab, or before a reload. Each Projector window
+ * the console, from the Course page, in another tab, or before a reload. Each Projector window
  * answers on a same-origin BroadcastChannel, keyed by its link's secret, so a window on an old
  * link doesn't count. Asking rather than a heartbeat: a hidden window's timers are throttled, but
  * it still answers a message.

@@ -22,7 +22,7 @@ function aProjectorWindow(secret: string) {
 }
 
 describe("Projector window presence (#68)", () => {
-  it("a console sees a window it did not open itself, such as one opened from the Course desk", async () => {
+  it("a console sees a window it did not open itself, such as one opened from the Course page", async () => {
     aProjectorWindow("s3cret"); // opened before this console existed
     const lecturer = aConsole("s3cret");
     expect(lecturer.isOpen()).toBe(false);

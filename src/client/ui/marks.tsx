@@ -103,3 +103,20 @@ export function Meter({ lit, total, paper, fill }: { lit: number; total: number;
     </div>
   );
 }
+
+/**
+ * Facts in a line, "31 Students · 29 phones claimed": the dots are drawn by the CSS (`.dots`), and
+ * a screen reader hears a comma between facts instead of a run-on.
+ */
+export function Facts({ items }: { items: string[] }) {
+  return (
+    <>
+      {items.map((fact, i) => (
+        <span key={fact}>
+          {i > 0 && <span className="vh">, </span>}
+          {fact}
+        </span>
+      ))}
+    </>
+  );
+}

@@ -121,7 +121,7 @@ const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.
 const timeOf = (minutes: number) =>
   `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 
-/** Today's second Session, so the Course desk shows two tiles: after the demo Session if it fits the day, else before. */
+/** Today's second Session, so the Course page shows two today cards: after the demo Session if it fits the day, else before. */
 function labTimes(start: string, end: string): { start: string; end: string } {
   const after = minutesOf(end) + LAB_GAP;
   if (after + LAB_MINUTES < 24 * 60) return { start: timeOf(after), end: timeOf(after + LAB_MINUTES) };

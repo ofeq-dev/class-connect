@@ -1,92 +1,125 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router";
-import { escapeTo } from "../ui/fields";
-import { Page } from "../ui/Page";
+import { Link, useNavigate } from "react-router";
 import { api, ok } from "../api";
 import { useLiveEvents } from "../live";
-import { SignedInAs } from "./SignedInAs";
+import { Actions, Dialog } from "../ui/Dialog";
+import { ErrorMessage, Field, useFormErrors } from "../ui/fields";
+import { Facts } from "../ui/marks";
+import { Page } from "../ui/Page";
+import { courseFacts } from "./course-page";
+import { AccountMenu } from "./menus";
 
 export function CoursesPage() {
   useLiveEvents("/api/lecturer/events");
-  const client = useQueryClient();
   const courses = useQuery({
     queryKey: ["courses"],
     queryFn: async () => ok(await api.api.lecturer.courses.$get()),
   });
-
   const [adding, setAdding] = useState(false);
-  const [name, setName] = useState("");
-  const create = useMutation({
-    mutationFn: async () => ok(await api.api.lecturer.courses.$post({ json: { name } })),
-    onSuccess: () => {
-      setName("");
-      setAdding(false);
-      return client.invalidateQueries({ queryKey: ["courses"] });
-    },
-  });
-  const signOut = useMutation({
-    mutationFn: async () => ok(await api.api.lecturer.session.$delete()),
-    onSuccess: () => client.invalidateQueries({ queryKey: ["lecturer", "me"] }),
-  });
-
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    create.mutate();
-  }
+  const today = localToday();
 
   return (
     <Page title={["Your Courses"]}>
       <header className="top">
-        <span className="title">Class Connect</span>
-        <SignedInAs />
-        <button className="link" onClick={() => signOut.mutate()}>
-          Sign out
-        </button>
+        <span className="brand">Class Connect</span>
+        <AccountMenu />
       </header>
 
-      <section className="sec">
-        <div className="sec-head">
-          <h1>Your Courses</h1>
-          {!adding && (
-            <button className="btn" onClick={() => setAdding(true)}>
-              + New Course
-            </button>
-          )}
+      <section className="rack" aria-labelledby="courses-h">
+        <div className="plate">
+          <h1 id="courses-h">Your Courses</h1>
+          <button className="btn inv" onClick={() => setAdding(true)}>
+            + New Course
+          </button>
         </div>
-
-        {adding && (
-          <form className="row" noValidate onSubmit={submit} onKeyDown={escapeTo(() => setAdding(false))}>
-            <input
-              type="text"
-              aria-label="Course name"
-              placeholder="Course name"
-              autoFocus
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-            <button className="btn" type="button" onClick={() => setAdding(false)}>
-              Cancel
-            </button>
-            <button className="btn primary" type="submit" disabled={!name.trim() || create.isPending}>
-              Create
-            </button>
-            {create.error && <p className="error">{create.error.message}</p>}
-          </form>
-        )}
-
-        {courses.data?.length === 0 && !adding && (
-          <p className="empty">No Courses yet. Create one to import its Roster and add Sessions.</p>
-        )}
-        <div className="cards">
-          {courses.data?.map((course) => (
-            <Link className="card" key={course.id} to={`/lecturer/courses/${course.id}`}>
-              <h3>{course.name}</h3>
-              <span className="muted small">Open the Course desk</span>
-            </Link>
-          ))}
+        <div className="pad">
+          {courses.error && <p className="error" role="alert">{courses.error.message}</p>}
+          {courses.data?.length === 0 && (
+            <p className="empty">No Courses yet. Create one, then import its Roster and add its Sessions.</p>
+          )}
+          <ul className="course-cards" aria-busy={courses.isPending || undefined}>
+            {courses.data?.map((course) => (
+              <li key={course.id}>
+                <Link className="course-card" to={`/lecturer/courses/${course.id}`}>
+                  <h2>{course.name}</h2>
+                  <p className="facts dots num">
+                    <Facts items={courseFacts(course, today)} />
+                  </p>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
+      <NewCourseDialog open={adding} onClose={() => setAdding(false)} />
     </Page>
+  );
+}
+
+/** Today's date (YYYY-MM-DD) on this device's clock, to say "today" on a card. */
+function localToday() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** + New Course: a name, then straight to the new Course's page. */
+function NewCourseDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const [name, setName] = useState("");
+  const { errors, check, clear, reset, fieldId } = useFormErrors<"name">();
+  const create = useMutation({
+    mutationFn: async () => ok(await api.api.lecturer.courses.$post({ json: { name } })),
+    onSuccess: async (course) => {
+      await client.invalidateQueries({ queryKey: ["courses"] });
+      close();
+      void navigate(`/lecturer/courses/${course.id}`);
+    },
+  });
+
+  function close() {
+    setName("");
+    reset();
+    create.reset();
+    onClose();
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (check({ name: !name.trim() && "Enter the Course’s name." })) create.mutate();
+  }
+
+  return (
+    <Dialog open={open} onClose={close} title="New Course">
+      <form className="stack-form" noValidate onSubmit={submit}>
+        <Field label="Course name" hint="Students see it on their phones, for example Statistics for Psychology." id={fieldId("name")} error={errors.name}>
+          {(a11y) => (
+            <input
+              {...a11y}
+              type="text"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                clear("name");
+              }}
+            />
+          )}
+        </Field>
+        {create.error && (
+          <p role="alert">
+            <ErrorMessage>{create.error.message}</ErrorMessage>
+          </p>
+        )}
+        <Actions>
+          <button className="btn" type="button" onClick={close}>
+            Cancel
+          </button>
+          <button className="btn primary" type="submit" disabled={create.isPending}>
+            Create Course
+          </button>
+        </Actions>
+      </form>
+    </Dialog>
   );
 }

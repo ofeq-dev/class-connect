@@ -38,7 +38,7 @@ const call = (method: string, path: string, json?: unknown, as = cookie) =>
   });
 
 describe("Assignments and Submissions over HTTP", () => {
-  it("sets an Assignment, drafts Criteria and lists it on the Course desk", async () => {
+  it("sets an Assignment, drafts Criteria and lists it on the Course page", async () => {
     t.fakes.llm.reply("draftCriteria", { criteria: ["Actors", "Goals", "Main flow"] });
     const drafted = await call("POST", `/lecturer/courses/${courseId}/assignments/draft-criteria`, {
       title: "Assignment 2",

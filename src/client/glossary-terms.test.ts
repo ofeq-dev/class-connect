@@ -35,6 +35,7 @@ const ALLOWED_PHRASES = [/\bQR codes?\b/gi, /\bClass Connect\b/g, /\bclass summa
  */
 const ALLOWLIST: [string, string, string][] = [
   ["markdown/render.ts", "code", "CSS selectors for the <code> element"],
+  ["lecturer/course-page.ts", "return", "Return to Session (the reference design); only Share reviews must not be called returning"],
   ["lecturer/ReviewRun.tsx", "Feedback", "A Review has feedback per Criterion (GLOSSARY: Review)"],
 ];
 

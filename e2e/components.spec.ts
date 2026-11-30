@@ -3,7 +3,7 @@ import { demo, settle, signIn } from "./fixtures";
 
 /*
  * The shared components' keyboard and focus behaviour (#81), on real screens: the confirm dialog,
- * the Session form's date picker, time fields and on-submit validation, the disclosure menu, and
+ * the New Session dialog's date picker, time fields and on-submit validation, the disclosure menu, and
  * Esc everywhere.
  */
 
@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
 
 test.describe("confirm dialog", () => {
   test("names the action, starts on Cancel, cancels on Esc and gives focus back", async ({ page }) => {
-    const trigger = page.getByRole("button", { name: "Delete Session" }).first();
+    const trigger = page.getByRole("button", { name: /^Delete \w{3} \d+ \w{3} \d\d:\d\d$/ }).first();
     await trigger.focus();
     await page.keyboard.press("Enter");
     const dialog = page.getByRole("alertdialog");
@@ -33,7 +33,7 @@ test.describe("confirm dialog", () => {
   });
 
   test("keeps Tab inside while open", async ({ page }) => {
-    await page.getByRole("button", { name: "Delete Session" }).first().click();
+    await page.getByRole("button", { name: /^Delete \w{3} \d+ \w{3} \d\d:\d\d$/ }).first().click();
     const dialog = page.getByRole("alertdialog");
     for (let i = 0; i < 5; i++) {
       await page.keyboard.press("Tab");
@@ -44,7 +44,7 @@ test.describe("confirm dialog", () => {
   });
 
   test("cancels on a click on the backdrop", async ({ page }) => {
-    await page.getByRole("button", { name: "Delete Session" }).first().click();
+    await page.getByRole("button", { name: /^Delete \w{3} \d+ \w{3} \d\d:\d\d$/ }).first().click();
     const dialog = page.getByRole("alertdialog");
     await expect(dialog).toBeVisible();
     await page.mouse.click(5, 5);
@@ -54,7 +54,7 @@ test.describe("confirm dialog", () => {
 
 test.describe("Session form", () => {
   test.beforeEach(async ({ page }) => {
-    await page.getByRole("button", { name: "+ Session" }).click();
+    await page.getByRole("button", { name: "New Session" }).click();
   });
 
   test("shows the colon while you type and steps 5 minutes with the arrow keys", async ({ page }) => {
@@ -80,7 +80,7 @@ test.describe("Session form", () => {
     await expect(page.locator(".errmsg", { hasText: "Enter a time from 00:00 to 23:59" })).toBeVisible();
   });
 
-  test("opens the month grid with Today marked; Esc closes the grid, then the form", async ({ page }) => {
+  test("opens the month grid with Today marked; Esc closes the grid, then the dialog", async ({ page }) => {
     const date = page.getByRole("button", { name: /^Date/ });
     await date.click();
     const grid = page.getByRole("group", { name: "Choose a date" });

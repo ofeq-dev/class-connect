@@ -22,7 +22,41 @@ const call = (method: string, path: string, json?: unknown) =>
     body: json === undefined ? undefined : JSON.stringify(json),
   });
 
-describe("Course desk over HTTP", () => {
+describe("Course page over HTTP", () => {
+  it("lists each Course with its card facts: the next Session, the Students and the open Comments", async () => {
+    const a = aCourse(t, "A");
+    const b = aCourse(t, "B");
+    aRoster(t, a.id, 3);
+    aSession(t, a.id, { date: "2026-11-27" }); // already held
+    aSession(t, a.id, { date: "2026-12-01", start: "09:00", end: "10:30" });
+    const general = t.modules.feedback.listTopics(a.id).find((x) => x.kind === "general")!;
+    for (const [i, text] of ["One", "Two", "Three"].entries()) {
+      aClaimedStudent(t, a.id, String(1001 + i));
+      t.modules.feedback.comment(`device-${1001 + i}`, general.id, { text });
+    }
+    const [first] = t.modules.feedback.listComments(a.id);
+    t.modules.feedback.setStatus(a.id, [first!.id], "addressed");
+
+    const listed = await (await call("GET", "/courses")).json();
+    expect(listed).toMatchObject([
+      { id: a.id, name: "A", nextSession: { date: "2026-12-01", start: "09:00" }, students: 3, openComments: 2 },
+      { id: b.id, name: "B", nextSession: null, students: 0, openComments: 0 },
+    ]);
+  });
+
+  it("tells the Course page whether today's Check-in window has been opened", async () => {
+    const { id } = aCourse(t);
+    const today = aSession(t, id);
+    const later = aSession(t, id, { date: "2026-12-01" });
+    const checkIn = async () =>
+      Object.fromEntries(
+        ((await (await call("GET", `/courses/${id}/sessions`)).json()).sessions as { id: number; checkIn: string | null }[]).map((s) => [s.id, s.checkIn]),
+      );
+    expect(await checkIn()).toEqual({ [today.id]: "not-opened", [later.id]: null });
+    t.modules.attendance.openWindow(today.id, { ipv4: "10.0.0.1", ipv6: null });
+    expect(await checkIn()).toEqual({ [today.id]: "open", [later.id]: null });
+  });
+
   it("imports a Roster CSV and reports per row", async () => {
     const { id } = aCourse(t);
     const res = await call("POST", `/courses/${id}/roster/import`, { csv: "Name,Student ID\nDana Levi,1001\n,1002" });

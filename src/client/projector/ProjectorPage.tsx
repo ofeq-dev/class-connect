@@ -51,7 +51,7 @@ export function ProjectorPage() {
               <h1>{gone ? "This projector link no longer works." : "The projector can’t reach Class Connect."}</h1>
               <p>
                 {gone
-                  ? "Open the new link from the Course desk."
+                  ? "Open the new link from Course settings, under Projector."
                   : "Check the connection; this page keeps trying."}
               </p>
             </div>
