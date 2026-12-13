@@ -2,7 +2,7 @@
 <html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Class Connect · Presentation</title>
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -11,502 +11,526 @@
 <style>
 /*
  * The 5-minute class presentation, served by the app at /presentation (src/client/public is
- * copied into dist/client as is). One file, no build step, the app's own colour system
- * (docs/design/reference.html): ink for text and action, pink highlighter for "now", yellow for
- * "waiting on you". Logical properties only, like the rest of the client.
+ * copied into dist/client as is). The screenshots in img/ are of the real app, captured from a
+ * seeded demo with a scripted class of 24 phones. The app's colour system: ink for text and
+ * action, pink highlighter for "now", yellow for "waiting on you". Logical properties only.
  *
  * Keys: → / Space / PageDown next · ← / PageUp back · Home / End · N notes + timer · F fullscreen
- * · T restart the timer. ?p=<projector secret> (or the field on the demo slide) embeds the live
- * Projector on slide 3.
+ * · T restart the timer. ?p=<projector link or secret> (or the field on the check-in slide) puts
+ * the live Projector on that slide instead of the screenshot.
  */
 :root {
   --ink: #14246B; --ink-dk: #0B1650; --soft: #4A5585; --hair: #9AA2C4; --tint: #E6E9F4;
   --paper: #FFFFFF; --page: #DCE0EC; --mark: #FF6FA8; --mark-wash: #FFE3EF; --todo: #FFD84A;
-  --rule: #C7CEE6; --stop: #B3121B; --ro-soft: #C9CFEA;
+  --rule: #C7CEE6; --ro-soft: #C9CFEA;
   --font: "Overpass", "Noto Sans Hebrew", system-ui, sans-serif;
   --display: "Bricolage Grotesque", "Overpass", system-ui, sans-serif;
   --ease: cubic-bezier(.2, .7, .2, 1);
+  --pad-i: clamp(20px, 5vw, 120px);
+  --pad-b: clamp(20px, 5.5vh, 80px);
   --swipe: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 40' preserveAspectRatio='none'%3E%3Cpath fill='%23FF6FA8' d='M7 6C44 3 118 2 195 5L192 11L198 17L193 24L197 30L194 35C128 38 62 38 4 35L8 29L2 23L7 17L3 11Z'/%3E%3C/svg%3E");
-  --swipe-todo: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 40' preserveAspectRatio='none'%3E%3Cpath fill='%23FFD84A' d='M5 7C50 4 120 3 196 6L193 12L198 19L194 26L197 34C126 37 58 38 3 34L7 27L2 20L6 13Z'/%3E%3C/svg%3E");
   --uline: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 14' preserveAspectRatio='none'%3E%3Cpath fill='none' stroke='%23FF6FA8' stroke-width='5' stroke-linecap='round' vector-effect='non-scaling-stroke' d='M3 9C70 4 150 3 215 6S280 10 297 5'/%3E%3C/svg%3E");
   color-scheme: light;
 }
+/* One fluid unit: the type grows with the screen, whichever side is tighter. */
+html { font-size: clamp(14px, min(1.22vw, 2.15vh), 46px); }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; block-size: 100%; }
-body { background: var(--ink-dk); color: var(--ink); font: 400 24px/1.4 var(--font); overflow: hidden; }
-h1, h2, h3, p, ul, ol, figure { margin: 0; padding: 0; }
+body { background: var(--paper); color: var(--ink); font: 400 1rem/1.4 var(--font); overflow: hidden; }
+h1, h2, h3, p, ul, ol, figure, figcaption { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
-h1, h2, h3 { font-family: var(--display); font-optical-sizing: auto; text-wrap: balance; line-height: 1.05; }
+h1, h2, h3 { font-family: var(--display); font-optical-sizing: auto; text-wrap: balance; line-height: 1.02; }
 b, strong { font-weight: 800; }
-code { font: 700 .9em/1 "Overpass", ui-monospace, monospace; background: var(--tint); padding: .1em .3em 0; }
-.num { font-variant-numeric: tabular-nums; }
+img { display: block; max-inline-size: 100%; }
 a { color: inherit; }
 :focus-visible { outline: 3px solid var(--mark); outline-offset: 3px; }
 
-/* ---------- stage: a 1600×900 canvas scaled to fit ---------- */
-.viewport { position: fixed; inset: 0; display: grid; place-items: center; }
-.deck { inline-size: 1600px; block-size: 900px; position: relative; transform-origin: center; flex: none; }
-.slide { position: absolute; inset: 0; background: var(--paper); display: none; padding: 64px 80px 56px; overflow: hidden; }
-.slide.on { display: flex; flex-direction: column; }
-.slide::after { /* the binder's edge */
-  content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: 14px;
-  background: repeating-linear-gradient(to bottom, var(--ink) 0 2px, transparent 2px 60px), var(--page);
+/* ---------- slides fill the screen ---------- */
+.slide {
+  position: fixed; inset: 0; display: none; flex-direction: column; overflow: hidden;
+  padding: max(var(--pad-b), env(safe-area-inset-top)) var(--pad-i) max(var(--pad-b), env(safe-area-inset-bottom));
+  padding-inline-start: calc(var(--pad-i) + 10px);
+  background: var(--paper);
 }
-.folio { position: absolute; inset-block-end: 22px; inset-inline-end: 80px; font: 800 16px/1 var(--font); color: var(--soft); display: flex; gap: 18px; }
-.folio .n { color: var(--ink); }
+.slide.on { display: flex; }
+.slide::before { /* the binder's edge */
+  content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: 12px;
+  background: repeating-linear-gradient(to bottom, var(--ink) 0 2px, transparent 2px 3.6rem), var(--page);
+}
+.folio { position: absolute; inset-block-end: 1.1rem; inset-inline-end: var(--pad-i); font: 800 .7rem/1 var(--font); color: var(--hair); letter-spacing: .04em; }
+h2 { font-size: 3.3rem; font-weight: 800; letter-spacing: -.015em; margin-block-end: .5em; }
+.sub { font-size: 1.45rem; font-weight: 600; color: var(--soft); margin-block: -.6em 1.2em; }
+.hl { background: var(--swipe) 0 58% / 100% 90% no-repeat; padding-inline: .16em; margin-inline: -.05em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.uline { background: var(--uline) 0 100% / 100% .14em no-repeat; padding-block-end: .1em; }
+.on .hl { animation: swipe 700ms var(--ease) 250ms both; }
+@keyframes swipe { from { background-size: 0% 90%; } }
+.stamp { align-self: flex-start; display: inline-flex; align-items: center; gap: .4em; padding: .3em .8em .15em; border: 3px solid currentColor; font: 800 1rem/1.2 var(--display); transform: rotate(-3deg); white-space: nowrap; }
+.lamp { display: inline-block; inline-size: .7em; block-size: .7em; border-radius: 50%; background: var(--mark); box-shadow: 0 0 0 2px var(--paper); flex: none; }
+.on .lamp.pulse { animation: pulse 2.2s ease-out infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 2px var(--paper), 0 0 0 2px rgba(255,111,168,.85); } 75%, 100% { box-shadow: 0 0 0 2px var(--paper), 0 0 0 .8em rgba(255,111,168,0); } }
 
-/* ---------- type and marks ---------- */
-.kicker { font: 900 18px/1 var(--font); letter-spacing: .12em; text-transform: uppercase; color: var(--soft); margin-block-end: 14px; display: flex; gap: 14px; align-items: center; }
-.kicker .t { background: var(--ink); color: var(--paper); padding: 6px 10px 3px; letter-spacing: .06em; }
-h2 { font-size: 60px; font-weight: 800; margin-block-end: 34px; letter-spacing: -.01em; }
-.hl { background: var(--swipe) 0 55% / 100% 92% no-repeat; padding-inline: .18em; margin-inline: -.06em; }
-.on .hl { animation: swipe 650ms var(--ease) 200ms both; }
-.todo { background: var(--swipe-todo) 0 55% / 100% 92% no-repeat; padding-inline: .18em; }
-.uline { background: var(--uline) 0 100% / 100% .16em no-repeat; padding-block-end: .12em; }
-@keyframes swipe { from { background-size: 0% 92%; } }
-.stamp { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px 2px; border: 3px solid currentColor; font: 800 20px/1.2 var(--display); transform: rotate(-3deg); white-space: nowrap; }
-.lamp { display: inline-block; inline-size: 14px; block-size: 14px; border-radius: 50%; background: var(--mark); box-shadow: 0 0 0 2px var(--ink); flex: none; }
-.on .lamp.pulse { animation: pulse 2.4s ease-out infinite; }
-@keyframes pulse { 0% { box-shadow: 0 0 0 2px var(--ink), 0 0 0 2px rgba(255,111,168,.85); } 75%, 100% { box-shadow: 0 0 0 2px var(--ink), 0 0 0 14px rgba(255,111,168,0); } }
-.muted { color: var(--soft); }
-.small { font-size: 19px; }
-.plate { background: var(--ink); color: var(--paper); padding: 22px 26px; }
-.plate h3 { font-size: 28px; margin-block-end: 10px; }
-.grid { display: grid; gap: 28px; }
-.fill { flex: 1; min-block-size: 0; }
-.ref { font: 800 .78em/1 var(--font); color: var(--soft); white-space: nowrap; }
-.on-ink .ref { color: var(--ro-soft); }
+/* entrance: rise, staggered by --i; pop for callouts */
+.on .rv { animation: rise 600ms var(--ease) both; animation-delay: calc(var(--i, 0) * 110ms + 150ms); }
+@keyframes rise { from { opacity: 0; transform: translateY(1.2rem); } }
+.on .pop { animation: pop 450ms cubic-bezier(.3, 1.6, .5, 1) both; animation-delay: calc(var(--i, 0) * 220ms + 800ms); }
+@keyframes pop { from { opacity: 0; transform: scale(.3); } }
 
-/* staged reveal on enter */
-.on .rv { animation: rise 500ms var(--ease) both; animation-delay: calc(var(--i, 0) * 90ms + 120ms); }
-@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
-@media (prefers-reduced-motion: reduce) { .on .rv, .on .hl, .on .lamp.pulse { animation: none; } }
+/* ---------- devices ---------- */
+.phone { --h: 56vh; block-size: var(--h); aspect-ratio: 390 / 844; border: calc(var(--h) * .018) solid var(--ink); border-radius: calc(var(--h) * .055); overflow: hidden; background: var(--paper); box-shadow: 0 1.2rem 2.4rem -1rem rgba(11, 22, 80, .45); flex: none; position: relative; }
+.phone img { inline-size: 100%; block-size: 100%; object-fit: cover; object-position: top; }
+.screen { border: .45rem solid var(--ink); border-block-start-width: 1.4rem; background: var(--paper); box-shadow: 0 1.2rem 2.4rem -1rem rgba(11, 22, 80, .45); position: relative; }
+.screen::before { content: ""; position: absolute; inset-block-start: -.95rem; inset-inline-start: .3rem; inline-size: 2.2rem; block-size: .5rem; background: radial-gradient(circle, var(--mark) 0 .2rem, transparent .22rem) 0 0 / .7rem .5rem repeat-x; }
+.screen img { inline-size: 100%; block-size: auto; }
+.cap { font: 800 1.1rem/1.2 var(--display); text-align: center; margin-block-start: .7rem; }
+.cap small { display: block; font: 600 .82rem/1.3 var(--font); color: var(--soft); margin-block-start: .2rem; }
 
 /* ---------- 1 · title ---------- */
-.s-title { justify-content: center; padding-inline-start: 140px; background:
-  repeating-linear-gradient(to bottom, transparent 0 59px, var(--rule) 59px 60px), var(--paper); }
-.s-title h1 { font-size: 168px; font-weight: 800; letter-spacing: -.03em; margin-block: 26px 28px; }
-.s-title .lede { font-size: 40px; font-weight: 600; max-inline-size: 1100px; line-height: 1.25; }
-.s-title .facts { display: flex; gap: 22px; margin-block-start: 58px; flex-wrap: wrap; }
-.s-title .facts li { border: 3px solid var(--ink); padding: 12px 20px 8px; font-weight: 800; font-size: 24px; background: var(--paper); }
-.s-title .facts li.live { background: var(--ink); color: var(--paper); display: flex; gap: 14px; align-items: center; }
-.s-title .icon { position: absolute; inset-block-start: 74px; inset-inline-end: 90px; inline-size: 150px; block-size: 150px; transform: rotate(4deg); }
+.s-title.on { flex-direction: row; align-items: center; gap: 4vw; }
+.s-title { background: repeating-linear-gradient(to bottom, transparent 0 calc(3.6rem - 1px), var(--rule) calc(3.6rem - 1px) 3.6rem), var(--paper); }
+.s-title .text { flex: 1; min-inline-size: 0; }
+.s-title h1 { font-size: 7.2rem; font-weight: 800; letter-spacing: -.035em; margin-block: .35em .3em; }
+.s-title .lede { font-size: 2rem; font-weight: 600; line-height: 1.25; max-inline-size: 22em; }
+.s-title .live { display: inline-flex; gap: .6em; align-items: center; margin-block-start: 2.2rem; background: var(--ink); color: var(--paper); font: 800 1.3rem/1 var(--font); padding: .7em 1em .55em; }
+.s-title .duo { position: relative; flex: none; block-size: 74vh; inline-size: calc(74vh * .7); }
+.s-title .duo .phone { --h: 62vh; position: absolute; }
+.s-title .duo .phone:first-child { inset-inline-start: 0; inset-block-start: 0; transform: rotate(-6deg); }
+.s-title .duo .phone:last-child { inset-inline-end: 0; inset-block-end: 0; transform: rotate(5deg); }
+.on .duo .phone:first-child { animation: tiltA 800ms var(--ease) both; }
+.on .duo .phone:last-child { animation: tiltB 800ms var(--ease) 200ms both; }
+@keyframes tiltA { from { opacity: 0; transform: translateY(3rem) rotate(0); } }
+@keyframes tiltB { from { opacity: 0; transform: translateY(3rem) rotate(0); } }
 
-/* ---------- 2 · brief ---------- */
-.brief { grid-template-columns: 380px 1fr; align-items: start; }
-.brief .plate p { font-size: 25px; line-height: 1.35; }
-.brief .plate p + p { margin-block-start: 18px; color: var(--ro-soft); font-size: 21px; }
-.feat { border-block-start: 4px solid var(--ink); }
-.feat li { display: grid; grid-template-columns: 330px 1fr; gap: 26px; padding-block: 15px 13px; border-block-end: 2px solid var(--rule); font-size: 21px; line-height: 1.35; }
-.feat li > b { font: 800 26px/1.15 var(--display); display: flex; gap: 12px; align-items: baseline; }
-.feat li .no { font: 900 20px/1 var(--font); color: var(--soft); min-inline-size: 22px; }
-.feat li.main { background: var(--mark-wash); padding-inline: 12px; margin-inline: -12px; }
-.feat .tag { display: inline-block; font: 900 14px/1 var(--font); letter-spacing: .08em; background: var(--ink); color: var(--paper); padding: 5px 7px 2px; vertical-align: 4px; }
-.brief-foot { margin-block-start: 22px; font-size: 20px; color: var(--soft); }
-.brief-foot b { color: var(--ink); }
+/* ---------- 2 · five phones ---------- */
+.five { display: flex; justify-content: space-between; align-items: flex-start; gap: 1.5vw; flex: 1; min-block-size: 0; }
+.five figure { display: flex; flex-direction: column; align-items: center; }
+.five .phone { --h: min(54vh, 17vw * 844 / 390); }
+.five figure:nth-child(even) { margin-block-start: 3vh; }
+.five .cap .n { display: inline-grid; place-items: center; inline-size: 1.5em; block-size: 1.5em; background: var(--ink); color: var(--paper); font: 900 .8em/1 var(--font); margin-inline-end: .35em; vertical-align: .1em; padding-block-start: .1em; }
+.five figure:first-child .cap .n { background: var(--mark); color: var(--ink); }
 
-/* ---------- 3 · demo ---------- */
-.demo { grid-template-columns: 860px 1fr; gap: 44px; flex: 1; min-block-size: 0; }
-.screen { background: var(--ink); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-.screen .bar { display: flex; justify-content: space-between; align-items: center; color: var(--paper); font: 800 17px/1 var(--font); }
-.screen .bar span { display: flex; gap: 10px; align-items: center; }
-.frame { position: relative; flex: 1; background: var(--paper); overflow: hidden; }
-.frame iframe { position: absolute; inset-block-start: 0; inset-inline-start: 0; inline-size: 1440px; block-size: 810px; border: 0; transform-origin: 0 0; }
-.frame .empty { position: absolute; inset: 0; display: grid; place-content: center; gap: 18px; padding: 40px; text-align: center; font-size: 22px; }
-.frame .empty h3 { font-size: 34px; }
-.frame form { display: flex; gap: 10px; justify-content: center; }
-.frame input { font: 600 18px/1 var(--font); border: 2px solid var(--ink); padding: 12px 14px 9px; inline-size: 440px; color: var(--ink); }
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-block-size: 48px; padding-inline: 18px; border: 2px solid var(--ink); background: var(--ink); color: var(--paper); font: 800 18px/1 var(--font); cursor: pointer; text-decoration: none; white-space: nowrap; }
+/* ---------- 3 · check-in ---------- */
+.checkin { display: grid; grid-template-columns: 1.3fr 1fr; gap: 3vw; align-items: center; flex: 1; min-block-size: 0; }
+.proj { aspect-ratio: 16 / 9; inline-size: 100%; }
+.proj img { block-size: 100%; object-fit: cover; }
+.proj iframe { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; border: 0; background: var(--paper); }
+.proj .tag { position: absolute; inset-block-start: -2.9rem; inset-inline-start: 0; display: inline-flex; gap: .5em; align-items: center; font: 900 .8rem/1 var(--font); letter-spacing: .1em; color: var(--ink); }
+.proj .setup { position: absolute; inset-block-end: .6rem; inset-inline-end: .6rem; display: flex; gap: .4rem; opacity: 0; transition: opacity 200ms; z-index: 1; }
+.proj:hover .setup, .proj .setup:focus-within { opacity: 1; }
+.proj .setup input { font: 600 .75rem/1 var(--font); border: 2px solid var(--ink); padding: .5em .6em .35em; inline-size: 16rem; color: var(--ink); background: var(--paper); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: .4em; min-block-size: 2.2rem; padding-inline: .9em; border: 2px solid var(--ink); background: var(--ink); color: var(--paper); font: 800 .75rem/1 var(--font); cursor: pointer; white-space: nowrap; }
 .btn.ghost { background: var(--paper); color: var(--ink); }
-.btn.inv { background: transparent; border-color: var(--paper); color: var(--paper); min-block-size: 34px; font-size: 15px; padding-inline: 10px; }
-.runsheet { counter-reset: step; display: flex; flex-direction: column; }
-.runsheet li { counter-increment: step; display: grid; grid-template-columns: 46px 1fr; gap: 14px; padding-block: 11px 9px; border-block-end: 2px solid var(--rule); font-size: 21px; line-height: 1.3; }
-.runsheet li::before { content: counter(step); font: 900 30px/1 var(--font); color: var(--ink); }
-.runsheet li b { font-family: var(--display); font-size: 23px; }
-.runsheet li.extra { color: var(--soft); }
-.runsheet li.extra::before { color: var(--hair); }
-.runsheet .tag { font: 900 13px/1 var(--font); letter-spacing: .08em; background: var(--todo); color: var(--ink); padding: 4px 6px 2px; vertical-align: 3px; }
-.demo .actions { display: flex; gap: 12px; margin-block-start: 18px; flex-wrap: wrap; }
-.demo .net { margin-block-start: 14px; font-size: 17px; color: var(--soft); }
+.steps { display: flex; align-items: flex-start; justify-content: center; gap: .6vw; }
+.steps figure { display: flex; flex-direction: column; align-items: center; }
+.steps .phone { --h: min(52vh, 9.6vw * 844 / 390); }
+.steps .arrow { font: 900 1.6rem/1 var(--font); color: var(--mark); align-self: center; margin-block-end: 3rem; }
+.big-claim { font: 800 1.5rem/1.3 var(--display); text-align: center; margin-block-start: 1.4rem; }
 
-/* ---------- 4 · architecture ---------- */
-.arch { grid-template-columns: 960px 1fr; gap: 44px; flex: 1; min-block-size: 0; }
-.dia { display: flex; flex-direction: column; gap: 0; }
-.row { display: grid; gap: 12px; }
-.box { border: 3px solid var(--ink); padding: 10px 12px 7px; font: 800 19px/1.15 var(--font); background: var(--paper); }
-.box small { display: block; font: 600 14px/1.25 var(--font); color: var(--soft); margin-block-start: 3px; }
-.clients { grid-template-columns: repeat(3, 1fr); }
-.clients .box { text-align: center; }
-.wire { display: flex; justify-content: center; gap: 34px; padding-block: 7px; font: 800 15px/1 var(--font); color: var(--soft); }
-.wire span::before { content: "↓ "; color: var(--ink); }
-.wire span.up::before { content: "↑ "; color: var(--mark); }
-.edge { background: var(--tint); border-style: dashed; text-align: center; }
-.proc { border: 4px solid var(--ink); padding: 12px; display: flex; flex-direction: column; gap: 10px; position: relative; }
-.proc > .lbl { position: absolute; inset-block-start: -14px; inset-inline-start: 14px; background: var(--ink); color: var(--paper); font: 900 14px/1 var(--font); letter-spacing: .06em; padding: 6px 8px 3px; }
-.routes { background: var(--ink); color: var(--paper); border-color: var(--ink); text-align: center; margin-block-start: 6px; }
-.routes small { color: var(--ro-soft); }
-.mods { grid-template-columns: repeat(4, 1fr); }
-.mods .box { background: var(--mark-wash); }
-.infra { grid-template-columns: repeat(5, 1fr); }
-.infra .box { border-style: dashed; }
-.lane { font: 900 13px/1 var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--soft); margin-block: 4px -2px; }
-.store { grid-template-columns: 1fr 1fr; }
-.store .box { background: var(--tint); }
-.principles li { padding-block: 0 16px; margin-block-end: 16px; border-block-end: 2px solid var(--rule); font-size: 20px; line-height: 1.35; }
-.principles li b { display: block; font: 800 24px/1.15 var(--display); margin-block-end: 4px; }
-.stack { margin-block-start: auto; font: 700 16px/1.5 var(--font); color: var(--soft); }
+/* ---------- 4 · console ---------- */
+.console { flex: 1; min-block-size: 0; display: flex; justify-content: center; align-items: flex-start; }
+.console .screen { block-size: 100%; aspect-ratio: 1440 / 900; max-inline-size: 100%; }
+.console .screen img { block-size: 100%; inline-size: 100%; object-fit: cover; object-position: top; }
+.callout { position: absolute; display: flex; gap: .5rem; align-items: flex-start; inline-size: max-content; max-inline-size: 16rem; }
+.callout .dot { flex: none; inline-size: 2.2rem; block-size: 2.2rem; border-radius: 50%; background: var(--mark); color: var(--ink); font: 900 1.1rem/2.35rem var(--font); text-align: center; box-shadow: 0 0 0 3px var(--ink); }
+.callout span:last-child { background: var(--ink); color: var(--paper); font: 800 .95rem/1.25 var(--font); padding: .5em .7em .4em; box-shadow: 0 .4rem 1rem -.3rem rgba(11,22,80,.5); }
+.ring { position: absolute; border: .25rem solid var(--mark); border-radius: 50% / 45%; pointer-events: none; }
 
-/* ---------- 5 · decisions ---------- */
-.dec { grid-template-columns: 1fr 1fr; gap: 44px; flex: 1; min-block-size: 0; }
-.seq li { display: grid; grid-template-columns: 150px 1fr; gap: 16px; padding-block: 12px 10px; border-block-end: 2px solid var(--rule); font-size: 21px; line-height: 1.3; align-items: baseline; }
-.seq li .who { font: 900 15px/1.2 var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--soft); }
-.seq li.ok { background: var(--mark-wash); }
-.seq li.ok, .seq li.wait { padding-inline: 10px; margin-inline: -10px; }
-.seq li.wait { background: #FFF5CC; }
-.measure { margin-block-start: 22px; }
-.measure p { font-size: 21px; line-height: 1.35; }
-.measure .big { font: 900 44px/1 var(--font); color: var(--mark); }
-.adrs li { border: 3px solid var(--ink); padding: 16px 20px 13px; margin-block-end: 16px; font-size: 20px; line-height: 1.35; }
-.adrs li b { display: block; font: 800 25px/1.15 var(--display); margin-block-end: 6px; }
-.adrs li .no { font: 900 15px/1 var(--font); letter-spacing: .08em; background: var(--ink); color: var(--paper); padding: 4px 7px 2px; margin-inline-end: 10px; vertical-align: 4px; }
+/* ---------- 5 · comment and poll ---------- */
+.flow3 { display: grid; grid-template-columns: auto auto 1fr; gap: 2.4vw; align-items: center; flex: 1; min-block-size: 0; }
+.flow3 .phone { --h: min(56vh, 14vw * 844 / 390); }
+.flow3 .to { font: 900 2.6rem/1 var(--font); color: var(--mark); }
+.flow3 .right { display: flex; align-items: center; gap: 1.6vw; }
 
-/* ---------- 6 · method ---------- */
-.flow { grid-template-columns: repeat(5, 1fr); gap: 0; align-items: stretch; }
-.stage { padding: 0 18px 0 0; position: relative; display: flex; flex-direction: column; }
-.stage + .stage { padding-inline-start: 18px; border-inline-start: 2px solid var(--rule); }
-.stage .step { font: 900 64px/1 var(--font); color: var(--ink); }
-.stage.hot .step { color: var(--mark); }
-.stage h3 { font-size: 29px; margin-block: 8px 12px; }
-.stage ul { font-size: 18.5px; line-height: 1.35; }
-.stage li { padding-block: 6px; border-block-start: 2px solid var(--tint); }
-.stage li:first-child { border: 0; }
-.loop { margin-block-start: 28px; display: grid; grid-template-columns: 1fr auto; gap: 30px; align-items: center; }
-.skills { display: flex; flex-wrap: wrap; gap: 8px 6px; align-items: center; font: 800 18px/1 var(--font); }
-.skills code { background: var(--paper); color: var(--ink); padding: 7px 9px 4px; font-size: 17px; }
-.skills i { font-style: normal; color: var(--ro-soft); }
-.loop .plate { display: flex; flex-direction: column; gap: 12px; }
-.loop .plate .lbl { font: 900 14px/1 var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--ro-soft); }
-.loop .why { font-size: 20px; line-height: 1.35; max-inline-size: 420px; }
+/* ---------- 6 · after class ---------- */
+.after { display: grid; grid-template-columns: 1fr 1fr; gap: 4vw; flex: 1; min-block-size: 0; }
+.after .pair { display: flex; align-items: flex-end; }
+.after .pair .screen { flex: 1; min-inline-size: 0; }
+.after .pair .phone { --h: min(44vh, 11vw * 844 / 390); margin-inline-start: -5vw; margin-block-end: -2vh; z-index: 1; }
+.after h3 { font-size: 1.8rem; margin-block-end: .25em; }
+.after p { font-size: 1.1rem; color: var(--soft); font-weight: 600; margin-block-end: 1.4rem; max-inline-size: 30em; }
+.after .llm { display: inline-block; font: 900 .7rem/1 var(--font); letter-spacing: .08em; background: var(--todo); color: var(--ink); padding: .4em .5em .25em; vertical-align: .35em; margin-inline-start: .4em; }
 
-/* ---------- 7 · quality ---------- */
-.nums { grid-template-columns: repeat(4, 1fr); gap: 0; border-block: 4px solid var(--ink); }
-.nums li { padding: 20px 22px 16px; }
+/* ---------- 7 · client · server · database ---------- */
+.csd { display: grid; grid-template-columns: 1fr auto 1.5fr auto 1fr; align-items: center; gap: 1.4vw; flex: 1; min-block-size: 0; }
+.tier { border: 4px solid var(--ink); padding: 1.4rem 1.2rem 1.2rem; display: flex; flex-direction: column; gap: .8rem; position: relative; }
+.tier > .lbl { position: absolute; inset-block-start: -.9rem; inset-inline-start: 1rem; background: var(--ink); color: var(--paper); font: 900 .72rem/1 var(--font); letter-spacing: .1em; padding: .45em .6em .3em; }
+.tier h3 { font-size: 2rem; }
+.tier .item { display: flex; gap: .8rem; align-items: center; font: 800 1.35rem/1.2 var(--font); }
+.tier .item svg { inline-size: 2.6rem; block-size: 2.6rem; flex: none; }
+.tier .item small, .tier .meta { display: block; font: 600 .95rem/1.3 var(--font); color: var(--soft); }
+.tier.server { background: var(--ink); color: var(--paper); }
+.tier.server > .lbl { background: var(--mark); color: var(--ink); }
+.folders { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.folders li { background: var(--paper); color: var(--ink); font: 800 1.15rem/1.2 var(--font); padding: .55em .6em .4em; display: flex; gap: .45em; align-items: center; }
+.folders li::before { content: ""; inline-size: 1em; block-size: .78em; background: var(--mark); clip-path: polygon(0 0, 40% 0, 50% 18%, 100% 18%, 100% 100%, 0 100%); flex: none; }
+.tier.server .note { font: 600 1.05rem/1.35 var(--font); color: var(--ro-soft); }
+.wires { display: flex; flex-direction: column; gap: 1.4rem; align-items: center; font: 800 .95rem/1.2 var(--font); color: var(--soft); text-align: center; max-inline-size: 7rem; }
+.wires .w { display: flex; flex-direction: column; align-items: center; gap: .15rem; }
+.wires .w b { font: 900 2.6rem/1 var(--font); color: var(--ink); }
+.wires .w.live b { color: var(--mark); }
+.side { display: flex; flex-direction: column; gap: 1.8rem; }
+.ai { border: 4px dashed var(--ink); padding: 1rem 1.1rem; }
+.ai b { display: block; font: 800 1.5rem/1.2 var(--display); }
+.ai small { font: 600 .95rem/1.3 var(--font); color: var(--soft); }
+.rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2vw; margin-block-start: 1.6rem; }
+.rules li { border-block-start: 4px solid var(--ink); padding-block-start: .6rem; font: 600 1.15rem/1.35 var(--font); }
+.rules li b { display: block; font: 800 1.45rem/1.2 var(--display); margin-block-end: .2rem; }
+
+/* ---------- 8 · same Wi-Fi ---------- */
+.net { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.4vw; flex: 1; min-block-size: 0; align-content: center; }
+.dev { border: 4px solid var(--ink); padding: 1.4rem 1.4rem 1.2rem; display: flex; flex-direction: column; gap: 1rem; }
+.dev .who { display: flex; gap: .7rem; align-items: center; font: 800 1.25rem/1.15 var(--display); }
+.dev .who svg { inline-size: 2.6rem; block-size: 2.6rem; flex: none; }
+.dev .who small { display: block; font: 600 .85rem/1.2 var(--font); color: var(--soft); }
+.ip { font: 900 2.5rem/1 var(--font); font-variant-numeric: tabular-nums; letter-spacing: -.02em; white-space: nowrap; }
+.ip .same { background: var(--swipe) 0 58% / 100% 95% no-repeat; padding-inline: .08em; }
+.ip .diff { color: var(--hair); }
+.dev .res { margin-block-start: auto; font: 900 1.05rem/1 var(--font); letter-spacing: .04em; padding: .6em .7em .45em; align-self: flex-start; }
+.dev .res.ok { background: var(--ink); color: var(--paper); }
+.dev .res.wait { background: var(--todo); color: var(--ink); }
+.dev.ref { background: var(--tint); }
+.dev.ref .res { border: 3px solid var(--ink); }
+.netfoot { margin-block-start: 1.6rem; }
+.netfoot p { font: 700 1.3rem/1.4 var(--font); }
+.netfoot .why { font: 600 1.05rem/1.4 var(--font); color: var(--soft); margin-block-start: .3rem; }
+
+/* ---------- 9 · timeline ---------- */
+.tl { position: relative; display: grid; grid-template-columns: repeat(6, 1fr); gap: 1.2vw; margin-block-start: 1rem; }
+.tl::before { content: ""; position: absolute; inset-inline: 0; inset-block-start: .95rem; block-size: 4px; background: var(--ink); transform-origin: 0 50%; }
+.on .tl::before { animation: grow 1100ms var(--ease) 200ms both; }
+@keyframes grow { from { transform: scaleX(0); } }
+.tl li { position: relative; padding-block-start: 3rem; }
+.tl li::before { content: ""; position: absolute; inset-block-start: .3rem; inset-inline-start: 0; inline-size: 1.4rem; block-size: 1.4rem; border-radius: 50%; background: var(--paper); box-shadow: inset 0 0 0 4px var(--ink); }
+.tl li.hot::before { background: var(--mark); }
+.tl .d { font: 900 1rem/1 var(--font); letter-spacing: .06em; color: var(--soft); text-transform: uppercase; }
+.tl h3 { font-size: 1.85rem; margin-block: .45rem .5rem; }
+.tl p { font: 600 1.15rem/1.35 var(--font); color: var(--soft); }
+.tl .who { display: inline-block; margin-block-start: .7rem; font: 900 .85rem/1 var(--font); letter-spacing: .08em; padding: .4em .5em .25em; border: 2px solid var(--ink); }
+.tl .who.ai { background: var(--mark); border-color: var(--mark); }
+.loopline { display: grid; grid-template-columns: auto 1fr; gap: 2.2vw; align-items: center; margin-block-start: auto; padding-block-start: 2rem; }
+.loopline .pr { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; font: 800 1.25rem/1 var(--font); }
+.loopline .pr span { border: 3px solid var(--ink); padding: .55em .7em .4em; }
+.loopline .pr span.ai { background: var(--mark-wash); }
+.loopline .pr span.us { background: var(--ink); color: var(--paper); }
+.loopline .pr i { font-style: normal; color: var(--mark); font-weight: 900; }
+.loopline p { font: 600 1.25rem/1.4 var(--font); color: var(--soft); }
+.loopline p b { color: var(--ink); }
+
+/* ---------- 10 · tested, shipped ---------- */
+.pipe { display: flex; align-items: stretch; gap: .8vw; }
+.pipe .st { flex: 1 1 0; border: 4px solid var(--ink); padding: 1.4rem 1.1rem 1.2rem; display: flex; flex-direction: column; gap: .35rem; }
+.pipe .st b { font: 800 1.6rem/1.15 var(--display); }
+.pipe .st small { font: 600 1.05rem/1.3 var(--font); color: var(--soft); }
+.pipe .st .ic { font: 900 2.2rem/1 var(--font); }
+.pipe .ar { align-self: center; font: 900 1.6rem/1 var(--font); color: var(--mark); }
+.pipe .st.live { background: var(--ink); color: var(--paper); }
+.pipe .st.live small { color: var(--ro-soft); }
+.undo { margin-block-start: 1.6rem; display: flex; gap: .8rem; align-items: center; font: 700 1.4rem/1.3 var(--font); flex-wrap: wrap; }
+.undo .x { background: var(--todo); padding: .35em .6em .2em; font-weight: 900; }
+.nums { display: grid; grid-template-columns: repeat(4, 1fr); border-block: 4px solid var(--ink); margin-block-start: auto; }
+.nums li { padding: 1.2rem 1.2rem 1rem; }
 .nums li + li { border-inline-start: 2px solid var(--rule); }
-.nums .v { font: 900 72px/1 var(--font); letter-spacing: -.02em; }
-.nums .v.p { color: var(--mark); -webkit-text-stroke: 1.5px var(--ink); }
-.nums .k { font-size: 19px; line-height: 1.3; margin-block-start: 6px; }
-.qa { grid-template-columns: 1fr 1.25fr; gap: 44px; margin-block-start: 32px; flex: 1; min-block-size: 0; }
-.qa h3 { font-size: 30px; margin-block-end: 14px; }
-.qa ul li { font-size: 20px; line-height: 1.35; padding-block: 8px; border-block-end: 2px solid var(--rule); }
-.pipe { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.pipe .box { font-size: 18px; }
-.pipe .box.hot { background: var(--mark-wash); }
-.pipe .ar { font: 900 22px/1 var(--font); color: var(--soft); }
-.rollback { margin-block-start: 14px; font-size: 20px; line-height: 1.35; }
+.nums .v { font: 900 4.8rem/1 var(--font); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.nums .k { font: 600 1.2rem/1.3 var(--font); margin-block-start: .3rem; color: var(--soft); }
 
-/* ---------- 8 · results ---------- */
-.res { grid-template-columns: 1fr 400px; gap: 56px; flex: 1; min-block-size: 0; }
-.lessons li { display: grid; grid-template-columns: 54px 1fr; gap: 10px; padding-block: 13px 11px; border-block-end: 2px solid var(--rule); font-size: 20px; line-height: 1.35; }
-.lessons li::before { content: "✓"; font: 900 34px/1 var(--font); color: var(--mark); -webkit-text-stroke: 1px var(--ink); }
-.lessons li b { font-family: var(--display); font-size: 24px; }
-.gaps { margin-block-start: 18px; font-size: 18px; color: var(--soft); line-height: 1.4; }
-.gaps b { color: var(--ink); }
-.thanks { display: flex; flex-direction: column; gap: 18px; align-items: stretch; }
-.thanks .qr { inline-size: 100%; block-size: auto; color: var(--ink); border: 4px solid var(--ink); }
-.thanks .url { font: 800 19px/1.3 var(--font); text-align: center; overflow-wrap: anywhere; }
-.thanks .q { font: 800 64px/1 var(--display); text-align: center; margin-block-start: 6px; }
+/* ---------- 11 · thanks ---------- */
+.end { display: grid; grid-template-columns: 1fr auto; gap: 5vw; align-items: center; flex: 1; min-block-size: 0; }
+.end h2 { font-size: 7rem; margin: 0 0 .4em; }
+.end ol { counter-reset: l; }
+.end li { counter-increment: l; display: grid; grid-template-columns: 3rem 1fr; align-items: baseline; font: 800 2.1rem/1.25 var(--display); padding-block: .55rem; border-block-end: 2px solid var(--rule); }
+.end li::before { content: counter(l); font: 900 1.3rem/1 var(--font); color: var(--mark); }
+.end .qrbox { display: flex; flex-direction: column; align-items: center; gap: .8rem; }
+.end .qr { inline-size: min(52vh, 34vw); block-size: auto; color: var(--ink); border: 4px solid var(--ink); }
+.end .url { font: 800 1rem/1.3 var(--font); text-align: center; }
 
-/* ---------- chrome: progress, notes ---------- */
-.progress { position: fixed; inset-inline: 0; inset-block-end: 0; block-size: 6px; background: rgba(255,255,255,.12); z-index: 5; }
-.progress i { display: block; block-size: 100%; background: var(--mark); transition: inline-size 300ms var(--ease); }
-.nav { position: fixed; inset-block-end: 14px; inset-inline-start: 24px; display: flex; gap: 6px; z-index: 6; opacity: .0; transition: opacity 200ms; }
+@media (prefers-reduced-motion: reduce) { .on .rv, .on .hl, .on .pop, .on .lamp.pulse, .on .duo .phone, .on .tl::before { animation: none !important; } }
+
+/* ---------- narrow or portrait screens: stack and scroll ---------- */
+@media (max-width: 820px), (max-aspect-ratio: 1/1) {
+  html { font-size: 15px; }
+  .slide { overflow-y: auto; }
+  h2 { font-size: 2.3rem; }
+  .s-title.on { flex-direction: column; align-items: stretch; }
+  .s-title h1 { font-size: 3.6rem; }
+  .s-title .lede { font-size: 1.35rem; }
+  .s-title .duo { align-self: center; block-size: 56vh; inline-size: calc(56vh * .7); }
+  .s-title .duo .phone { --h: 46vh; }
+  .five { flex-wrap: wrap; justify-content: center; gap: 1.2rem; flex: none; }
+  .five .phone { --h: 44vh; }
+  .five figure:nth-child(even) { margin: 0; }
+  .checkin, .flow3, .after, .csd, .net, .end, .loopline { grid-template-columns: 1fr; flex: none; }
+  .steps { gap: 2vw; }
+  .steps .phone { --h: min(30vh, 27vw * 844 / 390); }
+  .steps .arrow { font-size: 1rem; }
+  .flow3 { justify-items: center; }
+  .flow3 .phone { --h: 50vh; }
+  .flow3 .right { flex-direction: column; }
+  .flow3 .to { transform: rotate(90deg); }
+  .console { flex: none; }
+  .console .screen { block-size: auto; inline-size: 100%; }
+  .callout, .ring { display: none; }
+  .after .pair { flex-wrap: wrap; justify-content: center; gap: 1rem; }
+  .after .pair .phone { --h: 40vh; margin: 0; }
+  .wires { flex-direction: row; justify-content: center; max-inline-size: none; }
+  .rules, .tl, .nums { grid-template-columns: 1fr 1fr; }
+  .tl::before { display: none; }
+  .pipe { flex-direction: column; }
+  .pipe .ar { transform: rotate(90deg); }
+  .ip { font-size: 2rem; }
+  .end h2 { font-size: 3.4rem; }
+  .end .qr { inline-size: 60vw; }
+  .proj .setup { display: none; }
+  .checkin > *, .flow3 > *, .after > * { min-inline-size: 0; max-inline-size: 100%; }
+  .proj { margin-block-start: 2.2rem; }
+}
+
+/* ---------- chrome ---------- */
+.progress { position: fixed; inset-inline: 0; inset-block-end: 0; block-size: 5px; z-index: 5; }
+.progress i { display: block; block-size: 100%; background: var(--mark); transition: inline-size 350ms var(--ease); }
+.nav { position: fixed; inset-block-end: .8rem; inset-inline-start: 1.6rem; display: flex; gap: 6px; z-index: 6; opacity: 0; transition: opacity 200ms; }
 body:hover .nav, .nav:focus-within { opacity: 1; }
-.nav button { inline-size: 44px; block-size: 44px; border: 2px solid var(--paper); background: var(--ink); color: var(--paper); font: 900 20px/1 var(--font); cursor: pointer; }
-.notes { position: fixed; inset-inline: 0; inset-block-end: 6px; z-index: 7; background: var(--ink-dk); color: var(--paper); border-block-start: 4px solid var(--mark); padding: 16px 24px 18px; display: grid; grid-template-columns: 220px 1fr; gap: 24px; font-size: 19px; line-height: 1.45; max-block-size: 42vh; overflow: auto; }
-.notes .clock { font: 900 44px/1 var(--font); font-variant-numeric: tabular-nums; }
+@media (hover: none) { .nav { opacity: .85; } }
+.nav button { inline-size: 2.6rem; block-size: 2.6rem; border: 2px solid var(--paper); background: var(--ink); color: var(--paper); font: 900 1.1rem/1 var(--font); cursor: pointer; }
+.notes { position: fixed; inset-inline: 0; inset-block-end: 5px; z-index: 7; background: var(--ink-dk); color: var(--paper); border-block-start: 4px solid var(--mark); padding: 14px 24px 16px; display: grid; grid-template-columns: 200px 1fr; gap: 24px; font: 400 18px/1.45 var(--font); max-block-size: 40vh; overflow: auto; }
+.notes .clock { font: 900 42px/1 var(--font); font-variant-numeric: tabular-nums; }
 .notes .clock.over { color: var(--mark); }
-.notes .meta { font: 700 15px/1.4 var(--font); color: var(--ro-soft); margin-block-start: 8px; }
+.notes .meta { font: 700 14px/1.4 var(--font); color: var(--ro-soft); margin-block-start: 8px; }
 .notes .say b { color: var(--mark); }
-.notes kbd { font: 800 13px/1 var(--font); border: 1px solid var(--ro-soft); padding: 2px 5px 0; }
-.hint { position: fixed; inset-block-start: 12px; inset-inline-start: 50%; transform: translateX(-50%); background: var(--ink); color: var(--paper); font: 700 15px/1 var(--font); padding: 10px 14px 8px; z-index: 8; border: 2px solid var(--mark); transition: opacity 400ms; }
 .notes-src { display: none; }
 </style>
 </head>
 <body>
-<div class="viewport"><main class="deck" id="deck" aria-live="polite">
+<main id="deck">
 
-<!-- 1 ─────────────────────────────────────────────────────────── -->
+<!-- 1 -->
 <section class="slide s-title" aria-label="Class Connect">
-  <svg class="icon rv" viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#14246B"/><path d="M8 38C20 35 44 34 57 36L55 41L58 46C44 49 22 49 7 47L10 43Z" fill="#FF6FA8"/><path d="M17 33L28 44L48 20" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="square"/></svg>
-  <p class="stamp rv" style="--i:0">Ex2 · Vibe Coding &amp; Deep Designing</p>
-  <h1 class="rv" style="--i:1"><span class="uline">Class Connect</span></h1>
-  <p class="lede rv" style="--i:2">Simple, <span class="hl">phone-first</span>, LLM-ready teaching tools for a live class.</p>
-  <ul class="facts rv" style="--i:3">
-    <li class="live"><span class="lamp pulse"></span> Live at cc.ofeq.dev</li>
-    <li>All 5 brief features</li>
-    <li>Designed &amp; shipped in 8 days</li>
-    <li>Free tools only</li>
-  </ul>
-</section>
-
-<!-- 2 ─────────────────────────────────────────────────────────── -->
-<section class="slide" aria-label="The brief and what we built">
-  <p class="kicker"><span class="t">01</span> The problem</p>
-  <h2>Five tools from the brief, <span class="hl">one phone web app</span></h2>
-  <div class="grid brief fill">
-    <div class="plate rv">
-      <p>Today's teaching tools are heavy, split one course across several products, and aren't built for LLMs.</p>
-      <p>A Lecturer pieces together who came, what the room didn't follow, and how homework went by hand.</p>
-      <p>Students: no app, no account, no password. Scan and you're in.</p>
-    </div>
-    <ol class="feat rv" style="--i:1">
-      <li class="main"><b><span class="no">1</span>Attendance <span class="tag">MAIN</span></b><span>Scanning the projected QR <b>is</b> the Check-in. First scan claims your name on the Roster and binds the phone. A network check spots forwarded links. Live list + <code>.xlsx</code> sheet.</span></li>
-      <li><b><span class="no">2</span>Comments</b><span>Named or anonymous, on a Session or Topic, any time. One-tap reactions: “Too fast”, “I'm lost”.</span></li>
-      <li><b><span class="no">3</span>Polls</b><span>2–6 options, opened in one tap, shown on the Projector with their own QR. Results shared or kept private.</span></li>
-      <li><b><span class="no">4</span>Lecture summary</b><span>Zoom <code>.vtt</code> Transcript → LLM draft: timestamped outline, key points, review questions. Edit, publish, translate (en/he/ar/ru).</span></li>
-      <li><b><span class="no">5</span>Homework review</b><span>LLM Review per Submission against 3–5 Criteria, similarity across the class, and a <b>Help match</b> with a classmate who got it.</span></li>
-    </ol>
+  <div class="text">
+    <p class="stamp rv">Intro to Software Engineering · Ex2</p>
+    <h1 class="rv" style="--i:1"><span class="uline">Class Connect</span></h1>
+    <p class="lede rv" style="--i:2">Attendance, comments, polls and <span class="hl">AI feedback</span>, from the phone already in your pocket.</p>
+    <p class="live rv" style="--i:3"><span class="lamp pulse"></span>Live now at cc.ofeq.dev</p>
   </div>
-  <p class="brief-foot rv" style="--i:2">Two deliberate departures, each with a decision record: <b>no photo head count</b> (a count gives a number, not names) and <b>no Student accounts</b>.</p>
-</section>
-
-<!-- 3 ─────────────────────────────────────────────────────────── -->
-<section class="slide" aria-label="Live demo" id="demo">
-  <p class="kicker"><span class="t">02</span> Live demo · production, real phones</p>
-  <h2>Let's run it: <span class="hl">take out your phone</span></h2>
-  <div class="grid demo">
-    <div class="screen rv">
-      <div class="bar"><span><span class="lamp pulse"></span> Projector window · live from cc.ofeq.dev</span><button class="btn inv" type="button" id="proj-reset" hidden>Change link</button></div>
-      <div class="frame" id="frame">
-        <div class="empty" id="proj-empty">
-          <h3>Projector goes here</h3>
-          <p class="muted small">Start the Session in the Lecturer console, then paste the Projector link<br>(Course settings → projector link). It's remembered on this laptop.</p>
-          <form id="proj-form"><label for="proj-input" hidden>Projector link</label><input id="proj-input" placeholder="https://cc.ofeq.dev/p/…" autocomplete="off"><button class="btn" type="submit">Show</button></form>
-        </div>
-      </div>
-    </div>
-    <div>
-      <ol class="runsheet rv" style="--i:1">
-        <li><span><b>Start Session.</b> The Projector shows the QR code and a live count.</span></li>
-        <li><span><b>You scan it</b> with the camera app, pick a demo name: checked in. Off the Wi-Fi? You're <b>Pending</b> → <b>Approve network</b>.</span></li>
-        <li><span><b>Tap “Too fast”.</b> It lands in the Lecturer's inbox at once.</span></li>
-        <li><span><b>Poll: “How is the pace?”</b> Open → vote → Close → Share results to the phones.</span></li>
-        <li class="extra"><span><b>Summary</b> from the Zoom Transcript → publish → switch to עברית <span class="tag">IF TIME</span></span></li>
-        <li class="extra"><span><b>End Session</b> → Download attendance sheet <code>.xlsx</code> <span class="tag">IF TIME</span></span></li>
-      </ol>
-      <div class="actions rv" style="--i:2">
-        <a class="btn" href="/lecturer" target="_blank" rel="noopener">Open Lecturer console ↗</a>
-        <a class="btn ghost" href="/" target="_blank" rel="noopener">Student view ↗</a>
-      </div>
-      <p class="net rv" style="--i:3">No camera app? Type the three words under the code. LLM slow? The summary is drafted before class.</p>
-    </div>
+  <div class="duo" aria-hidden="true">
+    <div class="phone"><img src="/presentation/img/m-claim-2.webp" alt=""></div>
+    <div class="phone"><img src="/presentation/img/m-poll-1.webp" alt=""></div>
   </div>
 </section>
 
-<!-- 4 ─────────────────────────────────────────────────────────── -->
-<section class="slide" aria-label="Architecture">
-  <p class="kicker"><span class="t">03</span> Architecture</p>
-  <h2>One process, <span class="hl">deep modules</span>, thin routes</h2>
-  <div class="grid arch">
-    <figure class="dia rv" aria-label="Component diagram">
-      <div class="row clients">
-        <div class="box">Student phone app<small>Today · Polls · Comment</small></div>
-        <div class="box">Lecturer console<small>Attendance · Comments · Poll</small></div>
-        <div class="box">Projector window<small>QR + count · Poll · Blank</small></div>
-      </div>
-      <div class="wire"><span>HTTPS JSON</span><span class="up">SSE “something changed”</span></div>
-      <div class="box edge">Cloudflare Tunnel → cc.ofeq.dev<small>App listens on 127.0.0.1 only, so <code>CF-Connecting-IP</code> can be trusted</small></div>
-      <div class="wire"><span>one Node 22 process</span></div>
-      <div class="proc">
-        <span class="lbl">HONO SERVER</span>
-        <div class="box routes">Routes: thin HTTP + SSE adapters<small>resolve the caller, call a module interface, nothing more</small></div>
-        <p class="lane">Feature modules · own all domain state</p>
-        <div class="row mods">
-          <div class="box">Course<small>Roster, Claim, Sessions</small></div>
-          <div class="box">Attendance<small>Check-in, approval, sheet</small></div>
-          <div class="box">Feedback<small>Topics, Comments, Polls</small></div>
-          <div class="box">Summaries<small>Transcripts, versions</small></div>
-          <div class="box">Homework<small>Reviews, similarity, Help</small></div>
-          <div class="box">Word links<small>amber-otter-lamp</small></div>
-          <div class="box">Projector<small>what the screen shows</small></div>
-          <div class="box">Lecturer auth<small>one account, signed cookie</small></div>
-        </div>
-        <p class="lane">Infrastructure · injected, faked in tests</p>
-        <div class="row infra">
-          <div class="box">LLM gateway<small>OpenRouter, fallbacks</small></div>
-          <div class="box">Jobs<small>durable queue</small></div>
-          <div class="box">Live events<small>in-process bus</small></div>
-          <div class="box">Clock<small>only time source</small></div>
-          <div class="box">File store<small>by content hash</small></div>
-        </div>
-        <div class="row store">
-          <div class="box">SQLite · Drizzle · WAL<small>every table owned by exactly one module</small></div>
-          <div class="box">21 additive migrations<small>applied at startup, rollback-safe</small></div>
-        </div>
-      </div>
-    </figure>
-    <div style="display:flex;flex-direction:column">
-      <ul class="principles rv" style="--i:1">
-        <li><b>Modules talk through interfaces</b>Each folder exports one <code>index.ts</code>; a lint rule blocks imports from inside another module.</li>
-        <li><b>Notices carry no data</b>The server says “poll.changed”; the page refetches. Read models stay the single source of truth.</li>
-        <li><b>Time is computed, not stored</b>Poll open? Window past midnight? Late? Worked out from the Clock on read.</li>
-        <li><b>LLM work is a durable job</b>Retries, restart recovery, results in one transaction. Free-model fallback list + a fake adapter for rehearsals.</li>
-      </ul>
-      <p class="stack rv" style="--i:2">Node 22 · Hono · SQLite + Drizzle · SSE · React 19 + Vite · TanStack Query · OpenRouter free models · Cloudflare Tunnel</p>
-    </div>
+<!-- 2 -->
+<section class="slide" aria-label="Five tools, one phone">
+  <h2 class="rv">Five tools. <span class="hl">One phone.</span></h2>
+  <p class="sub rv" style="--i:1">No app to install. No account. No password.</p>
+  <div class="five">
+    <figure class="rv" style="--i:2"><div class="phone"><img src="/presentation/img/m-claim-2.webp" alt="Phone: You're checked in"></div><figcaption class="cap"><span class="n">1</span>Check in</figcaption></figure>
+    <figure class="rv" style="--i:3"><div class="phone"><img src="/presentation/img/m-comment-1.webp" alt="Phone: Too fast sent to the Lecturer"></div><figcaption class="cap"><span class="n">2</span>Comment</figcaption></figure>
+    <figure class="rv" style="--i:4"><div class="phone"><img src="/presentation/img/m-poll-1.webp" alt="Phone: poll, how is the pace so far"></div><figcaption class="cap"><span class="n">3</span>Vote</figcaption></figure>
+    <figure class="rv" style="--i:5"><div class="phone"><img src="/presentation/img/m-summary-he.webp" alt="Phone: lecture summary in Hebrew"></div><figcaption class="cap"><span class="n">4</span>Read the summary</figcaption></figure>
+    <figure class="rv" style="--i:6"><div class="phone"><img src="/presentation/img/m-assignment.webp" alt="Phone: homework feedback per criterion"></div><figcaption class="cap"><span class="n">5</span>Get feedback</figcaption></figure>
   </div>
 </section>
 
-<!-- 5 ─────────────────────────────────────────────────────────── -->
-<section class="slide" aria-label="Decisions">
-  <p class="kicker"><span class="t">04</span> Design decisions</p>
-  <h2>Decisions <span class="hl">measured in the classroom</span></h2>
-  <div class="grid dec">
-    <div>
-      <ol class="seq rv">
-        <li><span class="who">Lecturer</span><span>Opens the Check-in window; the browser reports its public IPv4 + IPv6.</span></li>
-        <li><span class="who">Student</span><span>Scans <code>/s/&lt;code&gt;</code>. The cookie says who they are; no password.</span></li>
-        <li><span class="who">Server</span><span>Reads the phone's IP from <code>CF-Connecting-IP</code> and compares blocks.</span></li>
-        <li class="ok"><span class="who">Same /24</span><span><b>Present.</b> Count updates live on the Projector.</span></li>
-        <li class="wait"><span class="who">Other</span><span><b>Pending</b> until one tap on <b>Approve network</b>, for this Session only.</span></li>
-      </ol>
-      <div class="measure rv" style="--i:1">
-        <p><span class="big num">.14 / .15</span> &nbsp;A phone and a laptop on the campus Wi-Fi got <b>different</b> public IPs in one <code>/24</code>. An exact-IP match would have failed in class. Mobile data lands in a carrier <code>/16</code>, so it is correctly held as Pending. <span class="ref">#12 · #16</span></p>
-      </div>
-    </div>
-    <ol class="adrs rv" style="--i:2">
-      <li><b><span class="no">ADR 0001</span>QR + network check, not a photo head count</b>A photo count gives a number, not names, needs a vision model and photos of Students. A scan gives named, per-Student attendance.</li>
-      <li><b><span class="no">ADR 0002</span>No Student accounts</b>The first scan Claims your Roster name and binds the phone with a 400-day cookie; only its hash is stored. First claim wins.</li>
-      <li><b><span class="no">ADR 0003</span>Home server behind a Cloudflare Tunnel</b>Free HTTPS, a client IP that can't be forged, one Node process and one SQLite file. Accepted risk: no fallback host.</li>
-    </ol>
-  </div>
-</section>
-
-<!-- 6 ─────────────────────────────────────────────────────────── -->
-<section class="slide" aria-label="How we worked">
-  <p class="kicker"><span class="t">05</span> Method</p>
-  <h2>Design first, then <span class="hl">AI agents compose</span> it</h2>
-  <div class="grid flow rv">
-    <div class="stage"><span class="step">1</span><h3>Map the unknowns</h3><ul>
-      <li>A wayfinder map <span class="ref">#1</span>: every open question became a ticket</li>
-      <li>3 research tickets with primary sources</li>
-      <li>1 hour in the real classroom measuring Wi-Fi</li>
-      <li>2 clickable prototypes (phone, console)</li></ul></div>
-    <div class="stage"><span class="step">2</span><h3>Grill &amp; write down</h3><ul>
-      <li>Interview-style “grilling” per feature</li>
-      <li><b>Glossary</b>: every word in the UI defined once</li>
-      <li>SoW, SRS, use cases, components</li>
-      <li>Class + sequence diagrams, testing strategy, 3 ADRs</li></ul></div>
-    <div class="stage"><span class="step">3</span><h3>Spec → tickets</h3><ul>
-      <li>One spec <span class="ref">#20</span></li>
-      <li>Split into 18 tracer-bullet tickets <span class="ref">#21–38</span></li>
-      <li>Each declares what blocks it</li>
-      <li>Walking skeleton first: sign in, create a Course</li></ul></div>
-    <div class="stage hot"><span class="step">4</span><h3>Agents build</h3><ul>
-      <li>Claude Code: <b>one ticket → one PR</b> into <code>dev</code></li>
-      <li>Test-first (red → green), then code review</li>
-      <li>CI runs every check on every PR</li>
-      <li>We review and merge; a merge closes the ticket</li></ul></div>
-    <div class="stage"><span class="step">5</span><h3>Ship &amp; learn</h3><ul>
-      <li>Merge to <code>master</code> = deploy</li>
-      <li>Full rehearsal on real phones</li>
-      <li>Findings → grilling → UX overhaul <span class="ref">#80</span>, 8 tickets</li>
-      <li>Retro → new guardrails in CI <span class="ref">#58</span></li></ul></div>
-  </div>
-  <div class="loop rv" style="--i:2">
-    <div class="plate"><span class="lbl">Agent skills we ran, in order</span>
-      <p class="skills"><code>/wayfinder</code><i>→</i><code>/research</code><i>→</i><code>/grill-with-docs</code><i>→</i><code>/prototype</code><i>→</i><code>/to-spec</code><i>→</i><code>/to-tickets</code><i>→</i><code>/implement</code><i>=</i><code>/tdd</code><i>+</i><code>/code-review</code><i>→</i><code>/retro</code></p></div>
-    <p class="why"><b>Why it worked:</b> the agents wrote code against a fixed vocabulary and fixed interfaces, so the code matched the docs, and the docs stayed true.</p>
-  </div>
-</section>
-
-<!-- 7 ─────────────────────────────────────────────────────────── -->
-<section class="slide" aria-label="Quality and delivery">
-  <p class="kicker"><span class="t">06</span> Quality &amp; delivery</p>
-  <h2>Tested through interfaces, <span class="hl">deployed on every merge</span></h2>
-  <ul class="grid nums rv">
-    <li><div class="v num">49</div><div class="k">pull requests from ~55 tickets, 8 days</div></li>
-    <li><div class="v num">57</div><div class="k">unit + integration test files on a real in-memory SQLite</div></li>
-    <li><div class="v num p">7</div><div class="k">Playwright suites: axe WCAG 2.2 AA, 390 + 1440 px layouts, keyboard</div></li>
-    <li><div class="v num">28k</div><div class="k">lines of TypeScript, one package, one process</div></li>
-  </ul>
-  <div class="grid qa">
+<!-- 3 -->
+<section class="slide" aria-label="Check-in">
+  <h2 class="rv">Scan it. <span class="hl">You're checked in.</span></h2>
+  <div class="checkin">
     <div class="rv" style="--i:1">
-      <h3>Test strategy</h3>
-      <ul>
-        <li>Call a module's operations, check its read models. Never touch its tables.</li>
-        <li>Fake <b>only</b> the injected seams: Clock, LLM, Live events, File store.</li>
-        <li>Time-based rules tested by moving a <code>FakeClock</code>, not by waiting.</li>
-        <li>Fake LLM replies are checked against the real task schema.</li>
-      </ul>
+      <div class="screen proj" id="proj">
+        <p class="tag"><span class="lamp pulse"></span><span id="proj-label">THE PROJECTOR</span></p>
+        <img id="proj-shot" src="/presentation/img/p-qr-21.webp" alt="Projector: Scan to check in, QR code, 21 checked in">
+        <form class="setup" id="proj-form"><input id="proj-input" aria-label="Projector link" placeholder="Paste the projector link to go live" autocomplete="off"><button class="btn" type="submit">Go live</button><button class="btn ghost" type="button" id="proj-reset">Screenshot</button></form>
+      </div>
     </div>
     <div class="rv" style="--i:2">
-      <h3>Continuous deployment to a home server</h3>
-      <div class="pipe">
-        <span class="box">PR → <code>npm run check</code></span><span class="ar">→</span>
-        <span class="box">merge to master</span><span class="ar">→</span>
-        <span class="box">build <code>releases/&lt;sha&gt;</code></span><span class="ar">→</span>
-        <span class="box">backup DB</span><span class="ar">→</span>
-        <span class="box">swap symlink, restart</span><span class="ar">→</span>
-        <span class="box hot">poll <code>/healthz</code> for the SHA</span>
+      <div class="steps">
+        <figure><div class="phone"><img src="/presentation/img/m-claim-0.webp" alt="Who are you? Enter your student ID"></div><figcaption class="cap">Student ID</figcaption></figure>
+        <span class="arrow" aria-hidden="true">→</span>
+        <figure><div class="phone"><img src="/presentation/img/m-claim-1.webp" alt="You are Daniel Ward. Correct?"></div><figcaption class="cap">That's me</figcaption></figure>
+        <span class="arrow" aria-hidden="true">→</span>
+        <figure><div class="phone"><img src="/presentation/img/m-claim-2.webp" alt="You're checked in"></div><figcaption class="cap">Done</figcaption></figure>
       </div>
-      <p class="rollback">Not the new SHA within ~30 s? <b>Automatic rollback</b> to the previous release. Migrations are additive only, so the old release still runs on the new database. Nightly backups on top.</p>
-      <p class="rollback muted"><code>check</code> = types · lint incl. module boundaries · migration check · every test</p>
+      <p class="big-claim">First time only. After that, <span class="hl">one scan</span>.</p>
     </div>
   </div>
 </section>
 
-<!-- 8 ─────────────────────────────────────────────────────────── -->
-<section class="slide" aria-label="Results and questions">
-  <p class="kicker"><span class="t">07</span> Results</p>
-  <h2>All five features shipped, <span class="hl">on free tools</span></h2>
-  <div class="grid res">
+<!-- 4 -->
+<section class="slide" aria-label="The Lecturer's screen">
+  <h2 class="rv">The lecturer sees it <span class="hl">as it happens</span></h2>
+  <div class="console rv" style="--i:1">
+    <div class="screen">
+      <img src="/presentation/img/l-live-pending.webp" alt="Lecturer's live screen: 22 of 40 present, 3 pending check-ins from another network, comments, poll">
+      <span class="ring pop" style="--i:0; inset-inline-start: 2%; inset-block-start: 38%; inline-size: 30%; block-size: 23%"></span>
+      <p class="callout pop" style="--i:0; inset-inline-start: 30%; inset-block-start: 41%"><span class="dot">1</span><span>Live count. No roll call.</span></p>
+      <span class="ring pop" style="--i:1; inset-inline-start: 1.5%; inset-block-start: 68%; inline-size: 30%; block-size: 17%"></span>
+      <p class="callout pop" style="--i:1; inset-inline-start: 30%; inset-block-start: 72%"><span class="dot">2</span><span>On mobile data? Waits for one tap: “Approve network”</span></p>
+      <p class="callout pop" style="--i:2; inset-inline-start: 58%; inset-block-start: 42%"><span class="dot">3</span><span>Comments arrive instantly</span></p>
+    </div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section class="slide" aria-label="Comments and polls">
+  <h2 class="rv">React, vote, <span class="hl">see it together</span></h2>
+  <div class="flow3">
+    <figure class="rv" style="--i:1"><div class="phone"><img src="/presentation/img/m-comment-1.webp" alt="Phone: Too fast sent with your name"></div><figcaption class="cap">“Too fast”<small>one tap</small></figcaption></figure>
+    <figure class="rv" style="--i:2"><div class="phone"><img src="/presentation/img/m-poll-1.webp" alt="Phone: voting About right"></div><figcaption class="cap">Vote<small>from your seat</small></figcaption></figure>
+    <div class="right rv" style="--i:3"><span class="to" aria-hidden="true">→</span><figure style="flex:1"><div class="screen"><img src="/presentation/img/p-poll-results.webp" alt="Projector: How is the pace so far? Too slow 17%, About right 65%, Too fast 17%"></div><figcaption class="cap">On the projector<small>23 votes in seconds</small></figcaption></figure></div>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="slide" aria-label="After class">
+  <h2 class="rv">After class, <span class="hl">AI does the paperwork</span></h2>
+  <div class="after">
+    <div class="rv" style="--i:1">
+      <h3>Lecture summary<span class="llm">AI</span></h3>
+      <p>Zoom transcript in → summary, outline and review questions out. The lecturer edits it, then publishes in 4 languages.</p>
+      <div class="pair"><div class="screen"><img src="/presentation/img/l-summary.webp" alt="Lecturer: session summary editor with Markdown and preview"></div><div class="phone"><img src="/presentation/img/m-summary-he.webp" alt="Phone: summary in Hebrew"></div></div>
+    </div>
+    <div class="rv" style="--i:2">
+      <h3>Homework review<span class="llm">AI</span></h3>
+      <p>Feedback on every criterion, how the class did overall, and a match with a classmate who can help.</p>
+      <div class="pair"><div class="screen"><img src="/presentation/img/l-assignment.webp" alt="Lecturer: Assignment 2 submissions with reviews"></div><div class="phone"><img src="/presentation/img/m-assignment.webp" alt="Phone: your review, Actors got it, Goals got it, Main flow partly"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 7 -->
+<section class="slide" aria-label="How it's built">
+  <h2 class="rv">Client, server, <span class="hl">database</span></h2>
+  <div class="csd">
+    <div class="tier rv" style="--i:1"><span class="lbl">CLIENTS · IN THE BROWSER</span>
+      <p class="item"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="18" r="1.2" fill="#FF6FA8"/></svg><span>Student phone</span></p>
+      <p class="item"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" fill="none" stroke="currentColor" stroke-width="2"/><path d="M1 19h22" stroke="currentColor" stroke-width="2"/></svg><span>Lecturer laptop</span></p>
+      <p class="item"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3" width="20" height="13" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 16v5M7 21h10" stroke="currentColor" stroke-width="2"/></svg><span>Projector</span></p>
+      <span class="meta">One React web app</span>
+    </div>
+    <div class="wires rv" style="--i:2"><span class="w"><b>→</b>requests</span><span class="w live"><b>←</b>live “something changed”</span></div>
+    <div class="tier server rv" style="--i:3"><span class="lbl">SERVER · ONE NODE.JS PROGRAM</span>
+      <ul class="folders"><li>Course &amp; roster</li><li>Attendance</li><li>Comments &amp; polls</li><li>Summaries</li><li>Homework</li><li>Projector</li></ul>
+      <p class="note">Each feature is its own folder. Folders talk only through a few public functions, so each one can be tested on its own.</p>
+    </div>
+    <div class="wires rv" style="--i:4"><span class="w"><b>⇄</b>read / write</span></div>
+    <div class="side rv" style="--i:5">
+      <div class="tier"><span class="lbl">DATABASE</span><h3>SQLite</h3><span class="meta">one file, backed up every night</span></div>
+      <div class="ai"><b>AI models</b><small>free models, called in the background and retried if they fail</small></div>
+    </div>
+  </div>
+  <ul class="rules">
+    <li class="rv" style="--i:6"><b>Pages update themselves</b>The server pings open pages when data changes. They reload just that part.</li>
+    <li class="rv" style="--i:7"><b>Runs on a home computer</b>Cloudflare Tunnel puts it on the internet at cc.ofeq.dev, with HTTPS.</li>
+    <li class="rv" style="--i:8"><b>Free tools</b>Node.js · React · SQLite · OpenRouter · Cloudflare · GitHub</li>
+  </ul>
+</section>
+
+<!-- 8 -->
+<section class="slide" aria-label="Same Wi-Fi means in the room">
+  <h2 class="rv">Same Wi-Fi <span class="hl">= in the room</span></h2>
+  <div class="net">
+    <div class="dev ref rv" style="--i:1">
+      <p class="who"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" fill="none" stroke="currentColor" stroke-width="2"/><path d="M1 19h22" stroke="currentColor" stroke-width="2"/></svg><span>Lecturer's laptop<small>campus Wi-Fi</small></span></p>
+      <p class="ip"><span class="same">203.0.113</span>.15</p>
+      <span class="res">THE REFERENCE</span>
+    </div>
+    <div class="dev rv" style="--i:2">
+      <p class="who"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Student phone<small>campus Wi-Fi</small></span></p>
+      <p class="ip"><span class="same">203.0.113</span>.14</p>
+      <span class="res ok pop" style="--i:1">✓ PRESENT</span>
+    </div>
+    <div class="dev rv" style="--i:3">
+      <p class="who"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="2"/></svg><span>Student phone<small>mobile data, or a forwarded link</small></span></p>
+      <p class="ip"><span class="diff">2.54.17</span>.120</p>
+      <span class="res wait pop" style="--i:2">PENDING → lecturer approves</span>
+    </div>
+  </div>
+  <div class="netfoot rv" style="--i:4">
+    <p>First three numbers match → same network → in the room.</p>
+    <p class="why">We measured the classroom before building it: a phone got .14, a laptop .15. An exact match would have locked everyone out. <small>(example addresses)</small></p>
+  </div>
+</section>
+
+<!-- 9 -->
+<section class="slide" aria-label="How we worked">
+  <h2 class="rv">Plan first, <span class="hl">then let AI write the code</span></h2>
+  <ol class="tl">
+    <li class="rv" style="--i:1"><span class="d">22–23 Nov</span><h3>Questions → issues</h3><p>Every unknown became a GitHub issue</p><span class="who">US</span></li>
+    <li class="rv" style="--i:2"><span class="d">23–25 Nov</span><h3>Research &amp; measure</h3><p>3 research reports; Wi-Fi measured in the classroom</p><span class="who">US + AI</span></li>
+    <li class="rv" style="--i:3"><span class="d">24–26 Nov</span><h3>Write it down</h3><p>Glossary, requirements, diagrams, 2 clickable prototypes</p><span class="who">US + AI</span></li>
+    <li class="rv" style="--i:4"><span class="d">26 Nov</span><h3>Split the work</h3><p>One spec → 18 small tickets, each one testable</p><span class="who">US + AI</span></li>
+    <li class="hot rv" style="--i:5"><span class="d">26–27 Nov</span><h3>AI agents build</h3><p>Claude Code: one ticket → one pull request</p><span class="who ai">AI · WE REVIEW</span></li>
+    <li class="rv" style="--i:6"><span class="d">28–30 Nov</span><h3>Rehearse, fix</h3><p>Ran the demo on real phones → 8 more tickets</p><span class="who">US + AI</span></li>
+  </ol>
+  <div class="loopline rv" style="--i:7">
+    <p class="pr"><span class="ai">Ticket</span><i>→</i><span class="ai">AI writes tests + code</span><i>→</i><span class="ai">AI reviews</span><i>→</i><span class="us">We review &amp; merge</span></p>
+    <p><b>Why it worked:</b> the AI coded against a fixed plan and fixed words, so the code matched the documents.</p>
+  </div>
+</section>
+
+<!-- 10 -->
+<section class="slide" aria-label="Tested and shipped">
+  <h2 class="rv">Every change: <span class="hl">tested, then live</span></h2>
+  <div class="pipe rv" style="--i:1">
+    <div class="st"><span class="ic">⇡</span><b>Pull request</b><small>one ticket</small></div><span class="ar">→</span>
+    <div class="st"><span class="ic">✓</span><b>735 tests</b><small>+ accessibility, phone &amp; laptop layouts</small></div><span class="ar">→</span>
+    <div class="st"><span class="ic">⇢</span><b>Merge</b><small>after we review it</small></div><span class="ar">→</span>
+    <div class="st"><span class="ic">⟳</span><b>Deploy</b><small>backup first, then switch</small></div><span class="ar">→</span>
+    <div class="st live"><span class="ic"><span class="lamp pulse"></span></span><b>Live</b><small>checks it's healthy</small></div>
+  </div>
+  <p class="undo rv" style="--i:2"><span class="x">✗ not healthy in 30 s?</span> It switches back to the last version by itself.</p>
+  <ul class="nums rv" style="--i:3">
+    <li><div class="v" data-count="49">49</div><div class="k">pull requests</div></li>
+    <li><div class="v" data-count="735">735</div><div class="k">automated tests</div></li>
+    <li><div class="v" data-count="9">9</div><div class="k">days, first commit to finished</div></li>
+    <li><div class="v">5/5</div><div class="k">features from the brief</div></li>
+  </ul>
+</section>
+
+<!-- 11 -->
+<section class="slide" aria-label="Thank you">
+  <div class="end">
     <div>
-      <ul class="lessons rv">
-        <li><span><b>Designing first paid off.</b> Glossary + interfaces before code: agent code matched the docs.</span></li>
-        <li><span><b>Measure the real environment early.</b> One hour in the room turned an exact-IP check into the <code>/24</code> rule.</span></li>
-        <li><span><b>Replace the brief's example when it doesn't serve the goal.</b> Names beat a head count.</span></li>
-        <li><span><b>Free LLMs are good enough, with a net.</b> Fallback models, timeouts, a fake adapter, a summary prepared early.</span></li>
-        <li><span><b>Rehearse on real phones.</b> It found fixes no test would: an in-app scanner, End Session, a clearer Projector.</span></li>
-      </ul>
-      <p class="gaps rv" style="--i:1"><b>Next (v2):</b> speech-to-text for raw recordings · UI in he/ar/ru · dark mode. <b>Known gap:</b> an absent Student could pre-claim on a friend's phone.</p>
+      <h2 class="rv">Thank <span class="hl">you</span></h2>
+      <ol>
+        <li class="rv" style="--i:1">Plan before code</li>
+        <li class="rv" style="--i:2">Test in the real room</li>
+        <li class="rv" style="--i:3">Rehearse on real phones</li>
+      </ol>
     </div>
-    <div class="thanks rv" style="--i:2">
+    <div class="qrbox rv" style="--i:2">
       <svg class="qr" viewBox="-2 -2 33 33" role="img" aria-label="QR code: https://github.com/ofeq-dev/class-connect"><rect x="-2" y="-2" width="33" height="33" fill="#fff"/><path fill="currentColor" d="M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM8 0h1v1h-1zM9 0h1v1h-1zM10 0h1v1h-1zM14 0h1v1h-1zM17 0h1v1h-1zM22 0h1v1h-1zM23 0h1v1h-1zM24 0h1v1h-1zM25 0h1v1h-1zM26 0h1v1h-1zM27 0h1v1h-1zM28 0h1v1h-1zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h1v1h-1zM9 1h1v1h-1zM10 1h1v1h-1zM11 1h1v1h-1zM16 1h1v1h-1zM18 1h1v1h-1zM19 1h1v1h-1zM22 1h1v1h-1zM28 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM8 2h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM13 2h1v1h-1zM19 2h1v1h-1zM20 2h1v1h-1zM22 2h1v1h-1zM24 2h1v1h-1zM25 2h1v1h-1zM26 2h1v1h-1zM28 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM10 3h1v1h-1zM11 3h1v1h-1zM13 3h1v1h-1zM15 3h1v1h-1zM16 3h1v1h-1zM17 3h1v1h-1zM18 3h1v1h-1zM20 3h1v1h-1zM22 3h1v1h-1zM24 3h1v1h-1zM25 3h1v1h-1zM26 3h1v1h-1zM28 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM8 4h1v1h-1zM9 4h1v1h-1zM10 4h1v1h-1zM12 4h1v1h-1zM13 4h1v1h-1zM14 4h1v1h-1zM16 4h1v1h-1zM18 4h1v1h-1zM19 4h1v1h-1zM22 4h1v1h-1zM24 4h1v1h-1zM25 4h1v1h-1zM26 4h1v1h-1zM28 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM11 5h1v1h-1zM13 5h1v1h-1zM14 5h1v1h-1zM17 5h1v1h-1zM22 5h1v1h-1zM28 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h1v1h-1zM23 6h1v1h-1zM24 6h1v1h-1zM25 6h1v1h-1zM26 6h1v1h-1zM27 6h1v1h-1zM28 6h1v1h-1zM9 7h1v1h-1zM11 7h1v1h-1zM12 7h1v1h-1zM13 7h1v1h-1zM14 7h1v1h-1zM15 7h1v1h-1zM0 8h1v1h-1zM3 8h1v1h-1zM4 8h1v1h-1zM5 8h1v1h-1zM6 8h1v1h-1zM7 8h1v1h-1zM8 8h1v1h-1zM9 8h1v1h-1zM11 8h1v1h-1zM14 8h1v1h-1zM15 8h1v1h-1zM16 8h1v1h-1zM17 8h1v1h-1zM19 8h1v1h-1zM21 8h1v1h-1zM24 8h1v1h-1zM26 8h1v1h-1zM27 8h1v1h-1zM28 8h1v1h-1zM0 9h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM3 9h1v1h-1zM4 9h1v1h-1zM12 9h1v1h-1zM14 9h1v1h-1zM15 9h1v1h-1zM18 9h1v1h-1zM19 9h1v1h-1zM21 9h1v1h-1zM23 9h1v1h-1zM24 9h1v1h-1zM26 9h1v1h-1zM27 9h1v1h-1zM1 10h1v1h-1zM2 10h1v1h-1zM5 10h1v1h-1zM6 10h1v1h-1zM8 10h1v1h-1zM9 10h1v1h-1zM12 10h1v1h-1zM15 10h1v1h-1zM16 10h1v1h-1zM17 10h1v1h-1zM23 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM2 11h1v1h-1zM3 11h1v1h-1zM4 11h1v1h-1zM11 11h1v1h-1zM12 11h1v1h-1zM14 11h1v1h-1zM17 11h1v1h-1zM18 11h1v1h-1zM19 11h1v1h-1zM20 11h1v1h-1zM21 11h1v1h-1zM22 11h1v1h-1zM23 11h1v1h-1zM25 11h1v1h-1zM28 11h1v1h-1zM2 12h1v1h-1zM3 12h1v1h-1zM4 12h1v1h-1zM6 12h1v1h-1zM7 12h1v1h-1zM8 12h1v1h-1zM10 12h1v1h-1zM11 12h1v1h-1zM12 12h1v1h-1zM16 12h1v1h-1zM20 12h1v1h-1zM22 12h1v1h-1zM23 12h1v1h-1zM28 12h1v1h-1zM4 13h1v1h-1zM10 13h1v1h-1zM13 13h1v1h-1zM14 13h1v1h-1zM15 13h1v1h-1zM18 13h1v1h-1zM22 13h1v1h-1zM23 13h1v1h-1zM24 13h1v1h-1zM25 13h1v1h-1zM26 13h1v1h-1zM27 13h1v1h-1zM28 13h1v1h-1zM1 14h1v1h-1zM3 14h1v1h-1zM5 14h1v1h-1zM6 14h1v1h-1zM7 14h1v1h-1zM8 14h1v1h-1zM9 14h1v1h-1zM10 14h1v1h-1zM12 14h1v1h-1zM15 14h1v1h-1zM19 14h1v1h-1zM20 14h1v1h-1zM21 14h1v1h-1zM22 14h1v1h-1zM24 14h1v1h-1zM26 14h1v1h-1zM28 14h1v1h-1zM0 15h1v1h-1zM5 15h1v1h-1zM11 15h1v1h-1zM12 15h1v1h-1zM15 15h1v1h-1zM16 15h1v1h-1zM19 15h1v1h-1zM23 15h1v1h-1zM24 15h1v1h-1zM26 15h1v1h-1zM28 15h1v1h-1zM0 16h1v1h-1zM1 16h1v1h-1zM2 16h1v1h-1zM4 16h1v1h-1zM5 16h1v1h-1zM6 16h1v1h-1zM11 16h1v1h-1zM13 16h1v1h-1zM15 16h1v1h-1zM16 16h1v1h-1zM19 16h1v1h-1zM20 16h1v1h-1zM21 16h1v1h-1zM25 16h1v1h-1zM0 17h1v1h-1zM2 17h1v1h-1zM7 17h1v1h-1zM9 17h1v1h-1zM10 17h1v1h-1zM14 17h1v1h-1zM15 17h1v1h-1zM17 17h1v1h-1zM19 17h1v1h-1zM24 17h1v1h-1zM26 17h1v1h-1zM27 17h1v1h-1zM0 18h1v1h-1zM1 18h1v1h-1zM3 18h1v1h-1zM5 18h1v1h-1zM6 18h1v1h-1zM7 18h1v1h-1zM8 18h1v1h-1zM13 18h1v1h-1zM15 18h1v1h-1zM19 18h1v1h-1zM24 18h1v1h-1zM25 18h1v1h-1zM28 18h1v1h-1zM0 19h1v1h-1zM1 19h1v1h-1zM2 19h1v1h-1zM3 19h1v1h-1zM4 19h1v1h-1zM10 19h1v1h-1zM12 19h1v1h-1zM13 19h1v1h-1zM14 19h1v1h-1zM15 19h1v1h-1zM18 19h1v1h-1zM19 19h1v1h-1zM22 19h1v1h-1zM25 19h1v1h-1zM26 19h1v1h-1zM0 20h1v1h-1zM1 20h1v1h-1zM5 20h1v1h-1zM6 20h1v1h-1zM10 20h1v1h-1zM13 20h1v1h-1zM15 20h1v1h-1zM17 20h1v1h-1zM18 20h1v1h-1zM20 20h1v1h-1zM21 20h1v1h-1zM22 20h1v1h-1zM23 20h1v1h-1zM24 20h1v1h-1zM25 20h1v1h-1zM26 20h1v1h-1zM27 20h1v1h-1zM8 21h1v1h-1zM9 21h1v1h-1zM10 21h1v1h-1zM13 21h1v1h-1zM14 21h1v1h-1zM15 21h1v1h-1zM17 21h1v1h-1zM18 21h1v1h-1zM20 21h1v1h-1zM24 21h1v1h-1zM25 21h1v1h-1zM0 22h1v1h-1zM1 22h1v1h-1zM2 22h1v1h-1zM3 22h1v1h-1zM4 22h1v1h-1zM5 22h1v1h-1zM6 22h1v1h-1zM8 22h1v1h-1zM10 22h1v1h-1zM12 22h1v1h-1zM13 22h1v1h-1zM15 22h1v1h-1zM16 22h1v1h-1zM19 22h1v1h-1zM20 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM25 22h1v1h-1zM0 23h1v1h-1zM6 23h1v1h-1zM8 23h1v1h-1zM9 23h1v1h-1zM12 23h1v1h-1zM13 23h1v1h-1zM16 23h1v1h-1zM17 23h1v1h-1zM19 23h1v1h-1zM20 23h1v1h-1zM24 23h1v1h-1zM27 23h1v1h-1zM28 23h1v1h-1zM0 24h1v1h-1zM2 24h1v1h-1zM3 24h1v1h-1zM4 24h1v1h-1zM6 24h1v1h-1zM8 24h1v1h-1zM9 24h1v1h-1zM12 24h1v1h-1zM13 24h1v1h-1zM15 24h1v1h-1zM16 24h1v1h-1zM19 24h1v1h-1zM20 24h1v1h-1zM21 24h1v1h-1zM22 24h1v1h-1zM23 24h1v1h-1zM24 24h1v1h-1zM25 24h1v1h-1zM27 24h1v1h-1zM0 25h1v1h-1zM2 25h1v1h-1zM3 25h1v1h-1zM4 25h1v1h-1zM6 25h1v1h-1zM8 25h1v1h-1zM10 25h1v1h-1zM12 25h1v1h-1zM14 25h1v1h-1zM15 25h1v1h-1zM16 25h1v1h-1zM18 25h1v1h-1zM21 25h1v1h-1zM28 25h1v1h-1zM0 26h1v1h-1zM2 26h1v1h-1zM3 26h1v1h-1zM4 26h1v1h-1zM6 26h1v1h-1zM11 26h1v1h-1zM14 26h1v1h-1zM15 26h1v1h-1zM16 26h1v1h-1zM17 26h1v1h-1zM18 26h1v1h-1zM20 26h1v1h-1zM21 26h1v1h-1zM23 26h1v1h-1zM24 26h1v1h-1zM26 26h1v1h-1zM27 26h1v1h-1zM28 26h1v1h-1zM0 27h1v1h-1zM6 27h1v1h-1zM9 27h1v1h-1zM10 27h1v1h-1zM13 27h1v1h-1zM14 27h1v1h-1zM22 27h1v1h-1zM23 27h1v1h-1zM25 27h1v1h-1zM26 27h1v1h-1zM28 27h1v1h-1zM0 28h1v1h-1zM1 28h1v1h-1zM2 28h1v1h-1zM3 28h1v1h-1zM4 28h1v1h-1zM5 28h1v1h-1zM6 28h1v1h-1zM8 28h1v1h-1zM9 28h1v1h-1zM11 28h1v1h-1zM12 28h1v1h-1zM13 28h1v1h-1zM19 28h1v1h-1zM20 28h1v1h-1zM22 28h1v1h-1zM24 28h1v1h-1z"/></svg>
-      <p class="url">github.com/ofeq-dev/class-connect<br><span class="muted">MIT · README runs it locally in 5 minutes</span></p>
-      <p class="q">Questions?</p>
+      <p class="url">github.com/ofeq-dev/class-connect</p>
     </div>
   </div>
 </section>
 
-</main></div>
+</main>
 
 <div class="progress" aria-hidden="true"><i id="bar"></i></div>
 <nav class="nav" aria-label="Slides"><button type="button" id="prev" aria-label="Previous slide">←</button><button type="button" id="next" aria-label="Next slide">→</button></nav>
 <aside class="notes" id="notes" hidden aria-label="Speaker notes">
-  <div><div class="clock" id="clock">0:00</div><div class="meta" id="nmeta"></div><div class="meta"><kbd>N</kbd> notes · <kbd>T</kbd> reset timer · <kbd>F</kbd> fullscreen</div></div>
+  <div><div class="clock" id="clock">0:00</div><div class="meta" id="nmeta"></div><div class="meta">N notes · T reset timer · F fullscreen</div></div>
   <div class="say" id="say"></div>
 </aside>
-<div class="hint" id="hint">← → to move · N for notes + timer · F for fullscreen</div>
 
-<!-- Speaker notes: target seconds per slide (total 4:40, 20 s spare), then what to say. -->
+<!-- Speaker notes: target seconds per slide (total 4:45), then what to say. -->
 <div class="notes-src">
-  <div data-t="15">Hi, we built <b>Class Connect</b>: simple, phone-first teaching tools for a live class. It's live right now at cc.ofeq.dev, it covers all five features in the brief, and it runs on free tools only. In five minutes: the problem, a live run, the architecture, and how we worked.</div>
-  <div data-t="35">Today's tools are heavy and split across products. The brief asked for five things. <b>Attendance is the main one</b>: scanning the QR <i>is</i> the check-in; the first scan claims your name and binds your phone, no account, no password. Comments and one-tap reactions, quick Polls on the projector, an LLM summary of the Zoom transcript in four languages, and an LLM homework review that also pairs you with a classmate who got the criterion you missed. Two things we changed on purpose: <b>no photo head count, no student accounts</b>. I'll say why in a minute.</div>
-  <div data-t="90"><b>Switch to the Lecturer tab. Start Session.</b> Everyone: scan the code with your camera, pick any free name. Watch the count go up. (If someone is on mobile data: they show as Pending, tap <b>Approve network</b>.) Now tap <b>Too fast</b>, see it land in my inbox. <b>Open the pace poll</b>, vote… close, <b>Share results</b>, it's on your phones. If time: summary in Hebrew, then End Session and the xlsx. <b>Back to the slides.</b></div>
-  <div data-t="45">Under the hood it's <b>one Node process</b>. Thin Hono routes call feature modules: Course, Attendance, Feedback, Summaries, Homework. Each owns its own tables and exposes one interface, and a <b>lint rule</b> stops modules reaching into each other. Infrastructure is injected, LLM, jobs, clock, live events, files, so tests swap in fakes. <b>Real time is SSE notices with no data</b>: the page just refetches, so the server stays the single source of truth. LLM calls are durable jobs that survive restarts, with a fallback list of free models.</div>
-  <div data-t="25">The check-in rule: the Lecturer's browser reports its IP, the phone's IP comes from Cloudflare, and the <b>same /24</b> means you're in the room. We didn't guess this. <b>We measured the campus Wi-Fi</b>: a phone and a laptop got different addresses in one /24, so an exact match would have failed live. That's ADR one. Two: no accounts, the phone is the account. Three: a home server behind a Cloudflare tunnel, which is what makes the IP trustworthy.</div>
-  <div data-t="45">How we worked: <b>design first, then AI agents compose it.</b> Every open question became a ticket on a map: research, a classroom measurement, prototypes. We grilled each feature and wrote it down: a glossary every screen uses word for word, SRS, diagrams, ADRs. Then one spec, split into 18 tracer-bullet tickets. <b>Claude Code built one ticket per pull request</b>, test-first, with code review and CI, and we reviewed and merged. After a rehearsal on real phones we grilled the UX again and ran a retro that added new CI guardrails.</div>
-  <div data-t="15">Quality: 49 PRs, 57 test files on real SQLite, 7 browser suites including <b>accessibility with axe</b>. Every merge to master deploys to our home server, checks /healthz for the new commit, and <b>rolls back automatically</b> if it doesn't come up.</div>
-  <div data-t="10">What we learned: design first, measure the real room, and rehearse on real phones. The repo is MIT and runs locally in five minutes. <b>Thank you, questions?</b></div>
+  <div data-t="15">This is <b>Class Connect</b>. Attendance, comments, polls and AI feedback, all from your phone. And it's live right now.</div>
+  <div data-t="20">The brief asked for five things. They all live in one web page on the student's phone: check in, comment, vote, read the lecture summary, get homework feedback. <b>No app, no account, no password.</b></div>
+  <div data-t="45"><b>If live:</b> “Take out your phone and scan this.” Watch the count go up. <b>If not:</b> point at the screenshot. The first time, you type your student ID and confirm your name. That links the phone to you. Every scan after that: scan, done.</div>
+  <div data-t="20">This is the lecturer's screen. <b>One:</b> the count updates live, no roll call. <b>Two:</b> someone on mobile data waits here until the lecturer taps “Approve network”. <b>Three:</b> comments arrive instantly.</div>
+  <div data-t="25">During class: one tap to say “too fast”. The lecturer opens a poll, you vote from your seat, and when it closes, the results go up on the projector and to your phones.</div>
+  <div data-t="25">After class, AI does the paperwork. Upload the Zoom transcript, it drafts a summary, the lecturer fixes it and publishes, in four languages. For homework, it gives feedback per criterion and pairs you with a classmate who got it right.</div>
+  <div data-t="40">How it's built: classic <b>client, server, database</b>. The clients are web pages. The server is one Node.js program, with each feature in its own folder. Folders only talk through a few public functions, so each one can be tested on its own. When something changes, the server pings the open pages and they reload just that part. One SQLite file is the database. AI calls run in the background and retry if a free model fails.</div>
+  <div data-t="25">How do we know you're in the room? Your phone's internet address. If its first three numbers match the lecturer's, you're on the same Wi-Fi. We <b>measured the classroom</b> before building this: a phone got .14 and a laptop .15. An exact match would have locked everyone out. Mobile data looks different, so it waits for the lecturer.</div>
+  <div data-t="40">How we worked: <b>plan first, then let AI write the code.</b> Every question became a GitHub issue. We researched, measured, wrote requirements and diagrams. Then we split the work into 18 small tickets. An AI agent, Claude Code, took one ticket at a time: tests, code, its own review. <b>We reviewed every pull request</b> before merging. Then we rehearsed on real phones and fixed what we found.</div>
+  <div data-t="15">Every change runs 735 automated tests. When we merge, it deploys itself, and if the new version isn't healthy in 30 seconds, it switches back on its own.</div>
+  <div data-t="15">Three lessons: plan before code, test in the real room, rehearse on real phones. Thank you. Questions?</div>
 </div>
 
 <script>
 (() => {
   const slides = [...document.querySelectorAll(".slide")];
   const notesSrc = [...document.querySelectorAll(".notes-src > div")];
-  const deck = document.getElementById("deck");
   const bar = document.getElementById("bar");
   const notes = document.getElementById("notes");
   const say = document.getElementById("say");
@@ -514,80 +538,78 @@ body:hover .nav, .nav:focus-within { opacity: 1; }
   const clock = document.getElementById("clock");
   const total = notesSrc.reduce((s, n) => s + Number(n.dataset.t), 0);
   let i = 0, t0 = null;
-
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch { return null; } },
     set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* private mode */ } },
   };
-
-  function fit() {
-    const s = Math.min(innerWidth / 1600, innerHeight / 900);
-    deck.style.transform = `scale(${s})`;
-  }
   const fmt = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function countUp(slide) {
+    for (const el of slide.querySelectorAll("[data-count]")) {
+      const to = Number(el.dataset.count);
+      if (reduced) { el.textContent = to; continue; }
+      const start = performance.now();
+      const step = (now) => {
+        const p = Math.min(1, (now - start - 500) / 1100);
+        el.textContent = Math.round(to * (p < 0 ? 0 : 1 - Math.pow(1 - p, 3)));
+        if (p < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    }
+  }
   function show(n) {
     i = Math.max(0, Math.min(slides.length - 1, n));
     slides.forEach((s, k) => { s.classList.toggle("on", k === i); s.setAttribute("aria-hidden", k !== i); });
+    slides[i].scrollTop = 0;
     bar.style.inlineSize = `${((i + 1) / slides.length) * 100}%`;
     history.replaceState(null, "", `${location.search}#${i + 1}`);
     const note = notesSrc[i];
     say.innerHTML = note ? note.innerHTML : "";
-    const until = notesSrc.slice(0, i + 1).reduce((s, n) => s + Number(n.dataset.t), 0);
+    const until = notesSrc.slice(0, i + 1).reduce((s, x) => s + Number(x.dataset.t), 0);
     nmeta.textContent = `Slide ${i + 1}/${slides.length} · ~${note ? note.dataset.t : 0}s · be here by ${fmt(until)} of ${fmt(total)}`;
     if (i > 0 && t0 == null) t0 = Date.now();
-    if (i === 2) mountProjector();
+    countUp(slides[i]);
   }
-  function tick() {
+  setInterval(() => {
     const sec = t0 == null ? 0 : (Date.now() - t0) / 1000;
     clock.textContent = fmt(sec);
     clock.classList.toggle("over", sec > 300);
-  }
+  }, 500);
 
-  // Folio on every slide but the title.
   slides.forEach((s, k) => {
     if (k === 0) return;
     const f = document.createElement("p");
     f.className = "folio";
-    f.innerHTML = `<span>Class Connect · cc.ofeq.dev</span><span class="n num">${k + 1} / ${slides.length}</span>`;
+    f.textContent = `${k + 1} / ${slides.length}`;
     s.append(f);
   });
 
-  // The live Projector on the demo slide: ?p=<secret or link>, or pasted once and remembered.
-  const frame = document.getElementById("frame");
-  const empty = document.getElementById("proj-empty");
-  const reset = document.getElementById("proj-reset");
+  // The live Projector on the check-in slide: ?p=<secret or link>, or pasted once and remembered.
+  const KEY = "cc-presentation-projector";
+  const proj = document.getElementById("proj");
+  const shotImg = document.getElementById("proj-shot");
+  const label = document.getElementById("proj-label");
   const fromQuery = new URLSearchParams(location.search).get("p");
-  if (fromQuery) store.set("cc-presentation-projector", fromQuery);
-  function projectorPath(v) {
-    if (!v) return null;
-    const m = v.trim().match(/(?:\/p\/)?([A-Za-z0-9_-]{6,})\/?$/);
-    return m ? `/p/${m[1]}` : null;
-  }
-  function scaleFrame() {
-    const f = frame.querySelector("iframe");
-    if (f) f.style.transform = `scale(${frame.clientWidth / 1440})`;
-  }
+  if (fromQuery) store.set(KEY, fromQuery);
+  const projectorPath = (v) => { const m = v && v.trim().match(/(?:\/p\/)?([A-Za-z0-9_-]{6,})\/?$/); return m ? `/p/${m[1]}` : null; };
   function mountProjector() {
-    const path = projectorPath(store.get("cc-presentation-projector"));
-    const have = frame.querySelector("iframe");
-    if (!path) { have?.remove(); empty.hidden = false; reset.hidden = true; return; }
-    empty.hidden = true; reset.hidden = false;
-    if (have && have.dataset.path === path) return scaleFrame();
-    have?.remove();
-    const f = document.createElement("iframe");
-    f.title = "Live Projector window";
-    f.src = path; f.dataset.path = path;
-    f.style.blockSize = `${Math.round(1440 * frame.clientHeight / frame.clientWidth)}px`;
-    frame.append(f);
-    scaleFrame();
+    const path = projectorPath(store.get(KEY));
+    let f = proj.querySelector("iframe");
+    if (!path) { f?.remove(); shotImg.hidden = false; label.textContent = "THE PROJECTOR"; return; }
+    if (!f || f.dataset.path !== path) {
+      f?.remove();
+      f = document.createElement("iframe");
+      f.title = "Live Projector window"; f.src = path; f.dataset.path = path;
+      proj.prepend(f);
+    }
+    shotImg.hidden = true; label.textContent = "LIVE · SCAN NOW";
   }
   document.getElementById("proj-form").addEventListener("submit", (e) => {
-    e.preventDefault();
-    store.set("cc-presentation-projector", document.getElementById("proj-input").value);
-    mountProjector();
-    document.activeElement.blur();
+    e.preventDefault(); store.set(KEY, document.getElementById("proj-input").value); mountProjector(); document.activeElement.blur();
   });
-  reset.addEventListener("click", () => { store.set("cc-presentation-projector", null); mountProjector(); document.getElementById("proj-input").focus(); });
+  document.getElementById("proj-reset").addEventListener("click", () => { store.set(KEY, null); mountProjector(); });
+  mountProjector();
 
   document.addEventListener("keydown", (e) => {
     if (e.target.closest && e.target.closest("input, textarea")) return;
@@ -598,26 +620,21 @@ body:hover .nav, .nav:focus-within { opacity: 1; }
     else if (k === "Home") show(0);
     else if (k === "End") show(slides.length - 1);
     else if (k === "n" || k === "N") { notes.hidden = !notes.hidden; store.set("cc-presentation-notes", notes.hidden ? null : "1"); }
-    else if (k === "t" || k === "T") { t0 = Date.now(); tick(); }
+    else if (k === "t" || k === "T") t0 = Date.now();
     else if (k === "f" || k === "F") { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.(); }
-    else if (/^[1-9]$/.test(k)) show(Number(k) - 1);
   });
   document.getElementById("prev").addEventListener("click", () => show(i - 1));
   document.getElementById("next").addEventListener("click", () => show(i + 1));
-  let x0 = null;
-  addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  let x0 = null, y0 = null;
+  addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
   addEventListener("touchend", (e) => {
     if (x0 == null) return;
-    const dx = e.changedTouches[0].clientX - x0; x0 = null;
-    if (Math.abs(dx) > 50) show(i + (dx < 0 ? 1 : -1));
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) show(i + (dx < 0 ? 1 : -1));
   });
-  addEventListener("resize", () => { fit(); scaleFrame(); });
 
   notes.hidden = store.get("cc-presentation-notes") !== "1";
-  setTimeout(() => { const h = document.getElementById("hint"); h.style.opacity = 0; setTimeout(() => h.remove(), 500); }, 3500);
-  fit();
   show(Math.max(0, (parseInt(location.hash.slice(1), 10) || 1) - 1));
-  setInterval(tick, 500);
 })();
 </script>
 </body>
