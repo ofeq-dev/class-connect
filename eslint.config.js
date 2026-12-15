@@ -5,7 +5,7 @@ import tseslint from "typescript-eslint";
 import boundaries from "./eslint/module-boundaries.js";
 
 export default tseslint.config(
-  { ignores: ["dist/", "drizzle/", "node_modules/"] },
+  { ignores: ["dist/", "drizzle/", "node_modules/", "src/client/public/presentation/qrcode.js"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

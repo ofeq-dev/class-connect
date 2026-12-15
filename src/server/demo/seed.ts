@@ -81,7 +81,7 @@ export interface SeedResult {
 
 /** Invented names in a mix of Hebrew, Arabic, Russian and English, so right-to-left names show. IDs 1001–1040. */
 const ROSTER = [
-  "Dana Levi", "עומר כהן", "Irina Petrova", "يوسف ناصر", "Noa Mizrahi", "Sam Turner", "מאיה כץ", "Layla Haddad",
+  "David Levi", "עומר כהן", "Irina Petrova", "يوسف ناصر", "Jonathan Mizrahi", "Sam Turner", "מאיה כץ", "Layla Haddad",
   "Дмитрий Орлов", "Ethan Brooks", "נועם ברק", "ريم خوري", "Anna Sokolova", "Yael Friedman", "أحمد منصور",
   "Olivia Grant", "אורי שפירא", "Karim Saleh", "Мария Иванова", "Lucas Reed", "תמר אלון", "سلمى عودة",
   "Alexei Volkov", "Shira Peretz", "محمد عيسى", "Grace Palmer", "איתי רוזן", "Nour Darwish", "Ольга Смирнова",
