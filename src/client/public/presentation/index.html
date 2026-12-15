@@ -8,486 +8,262 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Overpass:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<!--
+  The 5-minute class presentation, served by the app at /presentation (src/client/public is copied into
+  dist/client as is). One drawing of the architecture, and a camera that follows one tap through it.
+  deck.js draws and moves everything; this file holds the words. The script is
+  docs/presentation-script.md, and each slide carries its part of it as a note.
+
+  Live: in a browser signed in as the Lecturer, with a Session's Check-in open, the dots are the class's
+  own Check-ins, Comments and Votes. Otherwise a made-up class plays them, and the corner says "Simulation".
+
+  Keys: → / Space / PageDown next · ← / PageUp back · Home / End · S script window · F full screen
+  · T restart the timer.
+-->
 <style>
-/*
- * The 5-minute class presentation, served by the app at /presentation (src/client/public is copied
- * into dist/client as is). One story, "Dana is lost": the script is docs/presentation-script.md, and
- * each slide carries its part of it as a note. Slides show; the words are the speaker's.
- *
- * The images in img/ are of the real app (a seeded demo with a scripted class of 27 phones) and of
- * this repository on GitHub. Slide 3 is live when this browser is signed in as the Lecturer and a
- * Session's Check-in is open: the QR code beside the Lecturer's own screen. Otherwise it's a picture.
- *
- * Keys: → / Space / PageDown next · ← / PageUp back · Home / End · S script window · F full screen
- * · T restart the timer.
- */
 :root {
-  --ink: #14246B; --ink-dk: #0B1650; --soft: #4A5585; --hair: #9AA2C4; --paper: #FFFFFF; --page: #DCE0EC;
-  --mark: #FF6FA8; --rule: #C7CEE6;
+  --ink: #14246B; --ink-dk: #0B1650; --soft: #4A5585; --hair: #9AA2C4; --tint: #E6E9F4; --paper: #FFFFFF; --page: #DCE0EC;
+  --mark: #FF6FA8; --todo: #FFD84A; --stop: #B3121B; --rule: #C7CEE6;
   --font: "Overpass", system-ui, sans-serif;
   --display: "Bricolage Grotesque", "Overpass", system-ui, sans-serif;
   --ease: cubic-bezier(.2, .7, .2, 1);
   --swipe: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 40' preserveAspectRatio='none'%3E%3Cpath fill='%23FF6FA8' d='M7 6C44 3 118 2 195 5L192 11L198 17L193 24L197 30L194 35C128 38 62 38 4 35L8 29L2 23L7 17L3 11Z'/%3E%3C/svg%3E");
+  --big: min(4.2vw, 7.4vh);
   color-scheme: light;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; block-size: 100%; }
 body { background: var(--paper); color: var(--ink); font: 400 18px/1.4 var(--font); overflow: hidden; }
-h1, p { margin: 0; }
-img, svg { display: block; }
-:focus-visible { outline: 3px solid var(--mark); outline-offset: 3px; }
+h1, h2, p, ol { margin: 0; padding: 0; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 
-.slide { position: fixed; inset: 0; display: none; overflow: hidden; background: var(--paper); }
-.slide.on { display: grid; place-items: center; }
-.note { display: none; }
-/* A thing that arrives with a click: hidden until its slide has reached that step. */
-[data-step] { opacity: 0; transition: opacity 450ms var(--ease), transform 700ms var(--ease); }
-[data-step].in { opacity: 1; }
+/* ---------- the drawing ---------- */
+#world { position: fixed; inset: 0; inline-size: 100%; block-size: 100%; transition: opacity 500ms; }
+.s-net #world { opacity: 0; }
+#world text { font-family: var(--display); font-weight: 800; fill: var(--ink); text-anchor: middle; }
+#world .sub { font-family: var(--font); font-weight: 600; fill: var(--soft); }
+.ln { fill: var(--paper); stroke: var(--ink); stroke-linejoin: round; stroke-linecap: round; }
+.road { fill: none; stroke: var(--rule); stroke-linejoin: round; stroke-linecap: round; }
+.part { opacity: 0; transition: opacity 600ms; }
+.part.in { opacity: 1; }
+.seat { fill: var(--paper); stroke: var(--hair); stroke-width: 11; transition: fill 400ms, stroke 400ms; }
+.seat.waiting { fill: var(--todo); stroke: var(--ink); }
+.seat.present { fill: var(--ink); stroke: var(--ink); }
+.seat.david { stroke: var(--ink); }
+.seat.david.present, .s-title .seat.david { fill: var(--mark); stroke: var(--ink); }
+.sim.can-tap .seat, .sim .box { cursor: pointer; }
+.sim.can-tap .seat:hover { stroke: var(--mark); }
+.shell { fill: var(--ink); stroke: var(--ink); transition: fill 300ms; }
+.box rect { fill: var(--paper); transition: fill 250ms, opacity 400ms; }
+.box.hot > rect:first-child { fill: var(--mark); }
+.box.bad > rect:first-child { fill: #FCE6E7; }
+.box.hot .sub { fill: var(--ink); }
+.box .drawer { fill: none; stroke: var(--hair); stroke-width: 5; }
+.box .knob { fill: var(--hair); }
+.box.bad .drawer { stroke: var(--stop); stroke-width: 9; }
+.box .tag { opacity: 0; transition: opacity 300ms; }
+.s-built .box .tag.in { opacity: 1; }
+.s-built .box .drawer, .s-built .box .knob, .s-built .box .sub { display: none; }
+.s-built .box:not(.up) > rect:first-child { opacity: .16; }
+.s-built .box:not(.up) text { fill: var(--paper); opacity: .4; }
+#inner, #outer-label { transition: opacity 350ms; }
+#outer-label { fill: var(--paper) !important; }
+.dead #inner { opacity: 0 !important; }
+.dead .shell { fill: #05081c; }
+.dead .roads { opacity: .25; }
+.ticket rect { fill: var(--todo); stroke: var(--ink); stroke-width: 2.5; }
+.ticket text { font-size: 15px; }
+.ai-box { stroke-dasharray: 3 11; }
+.ai-box.busy { fill: var(--todo); animation: think 1.1s ease-in-out infinite alternate; }
+@keyframes think { to { fill: var(--paper); } }
+.dot { fill: var(--mark); stroke: var(--ink); }
+.dot.todo { fill: var(--todo); }
+.dot.grey { fill: var(--hair); stroke: none; }
+.dot.phone { fill: var(--paper); }
+.ring { fill: none; stroke: var(--ink); animation: ring 1.6s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes ring { from { transform: scale(.4); opacity: 1; } to { transform: scale(2.4); opacity: 0; } }
 
-/* 1 · title */
-.title { background: repeating-linear-gradient(to bottom, transparent 0 calc(9vh - 1px), var(--rule) calc(9vh - 1px) 9vh), var(--paper); }
-.title h1 { font: 800 min(14vw, 30vh)/1 var(--display); letter-spacing: -.04em; white-space: nowrap; }
-.title span { background: var(--swipe) 0 62% / 100% 62% no-repeat; padding-inline: .12em; }
-.title.on span { animation: swipe 900ms var(--ease) 300ms both; }
-@keyframes swipe { from { background-size: 0% 62%; } }
+/* what a dot is saying */
+.say { position: fixed; inset-block-start: 0; inset-inline-start: 0; z-index: 3; background: var(--ink-dk); color: var(--paper); border: 3px solid var(--paper); font: 800 min(2.3vw, 4vh)/1 var(--display); padding: .45em .6em .4em; white-space: nowrap; pointer-events: none; }
+.say.stop { background: var(--stop); }
 
-/* 2, 10 · the room, seen from the back row */
-.room svg { inline-size: 100%; block-size: 100%; }
-.room .head { fill: var(--paper); stroke: var(--hair); stroke-width: 3; transition: fill 600ms, stroke 600ms; }
-.room .board { fill: var(--paper); stroke: var(--ink); stroke-width: 5; }
-.room .lecturer { fill: var(--ink); }
-.room.known .head { fill: var(--ink); stroke: var(--paper); }
-.room.s1 .dana, .room.known .dana, .room.known .noa { fill: var(--mark); stroke: var(--ink); }
-.room .chalk { font: 800 62px/1 var(--display); fill: var(--ink); text-anchor: middle; letter-spacing: -.02em; }
-.room .url { font: 700 26px/1 var(--font); fill: var(--ink); text-anchor: middle; }
-.room .thread { fill: none; stroke: var(--mark); stroke-width: 9; stroke-linecap: round; stroke-dasharray: 1; }
-.room.known.on .thread { animation: draw 1100ms var(--ease) 900ms both; }
-@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+/* ---------- the words ---------- */
+.slide { position: fixed; inset: 0; display: none; pointer-events: none; }
+.slide.on { display: block; }
+.slide.on > * { animation: arrive 500ms var(--ease) 150ms both; }
+@keyframes arrive { from { opacity: 0; } }
+.note { display: none !important; }
+[data-step] { visibility: hidden; }
+[data-step].in { visibility: visible; animation: arrive 400ms var(--ease) both; }
+.cap { position: absolute; inset-inline: 4vw; inset-block-end: 4.5vh; text-align: center; font: 800 var(--big)/1.1 var(--display); letter-spacing: -.02em; text-wrap: balance; }
+.cap b, .hl { font-weight: inherit; background: var(--swipe) 0 50% / 100% 100% no-repeat; padding-inline: .18em; }
+.cap .n { font-variant-numeric: tabular-nums; }
 
-/* 3 · live */
-.live.on { grid-template-columns: 38fr 62fr; gap: 3vw; padding: 4vh 3vw; }
-.live .code, .live .desk { position: relative; overflow: hidden; inline-size: 100%; }
-.live .code { aspect-ratio: 1; max-block-size: 88vh; }
-.live .desk { block-size: 92vh; }
-.live iframe { position: absolute; inset-block-start: 0; inset-inline-start: 0; border: 0; transform-origin: 0 0; background: var(--paper); }
-.live .desk img { inline-size: 107.3%; max-inline-size: none; margin-inline-start: -1.8%; margin-block-start: -6.9%; }
-.live .phone { justify-self: center; }
+.title h1 { position: absolute; inset-inline-start: 5vw; inset-block-start: 24vh; font: 800 min(11.5vw, 25vh)/.92 var(--display); letter-spacing: -.045em; }
+.title p { position: absolute; inset-inline-start: 5.5vw; inset-block-end: 17vh; font: 800 min(4.6vw, 9vh)/1 var(--display); letter-spacing: -.02em; }
 
-.phone { --w: 25vw; inline-size: var(--w); aspect-ratio: 390 / 844; border: calc(var(--w) * .035) solid var(--ink); border-radius: calc(var(--w) * .12); overflow: hidden; background: var(--paper); position: relative; }
-.phone img { inline-size: 100%; block-size: auto; }
-.phone.tall { --w: min(25vw, 42vh); }
+.join .here { position: absolute; inset-inline-start: 4vw; inline-size: 46vw; inset-block-start: 4vh; text-align: center; font: 800 min(9vw, 15vh)/1 var(--display); letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.join .here small { font-size: .42em; letter-spacing: -.01em; margin-inline-start: .25em; }
+.join .scan { position: absolute; inset-inline: 54vw 4vw; inset-block: 4vh; display: grid; align-content: center; justify-items: center; gap: 2.4vh; text-align: center; }
+.join svg { inline-size: min(36vw, 62vh); block-size: auto; display: block; }
+.join .url { font: 800 min(2.5vw, 4.4vh)/1.1 var(--font); }
+.join .how { font: 800 min(3.3vw, 5.6vh)/1.15 var(--display); letter-spacing: -.02em; }
+.join .how small { display: block; font: 600 min(2vw, 3.4vh)/1.3 var(--font); letter-spacing: 0; color: var(--soft); margin-block-start: .4em; }
 
-/* 4 · the poll, as the class sees it */
-.poll img { block-size: 88vh; max-inline-size: 92vw; object-fit: contain; }
+.poll .ask { position: absolute; inset-inline: 4vw 46vw; inset-block: 5vh 8vh; display: grid; align-content: center; gap: 2.2vh; }
+.poll h2 { font: 800 min(4vw, 7.4vh)/1.08 var(--display); letter-spacing: -.03em; margin-block-end: 1.5vh; }
+.poll code { font: 700 .86em/1 ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; letter-spacing: -.04em; background: var(--tint); padding: .1em .2em; }
+.poll .opt { position: relative; display: flex; align-items: center; justify-content: space-between; border: 4px solid var(--ink); background: var(--paper); padding: 1.9vh 1.4vw 1.5vh; font: 800 min(2.5vw, 4.6vh)/1.1 var(--font); text-align: start; isolation: isolate; inline-size: 100%; }
+.sim .poll .opt { pointer-events: auto; cursor: pointer; }
+.sim .poll:not(.s1) .opt:hover { background: var(--tint); }
+.poll .opt i { position: absolute; z-index: -1; inset-block: 0; inset-inline-start: 0; inline-size: 0; background: var(--rule); transition: inline-size 900ms var(--ease); }
+.poll .opt.right i { background: var(--mark); }
+.poll .opt b { font-variant-numeric: tabular-nums; visibility: hidden; }
+.poll.s1 .opt b { visibility: visible; }
+.poll .votes { font: 800 min(2.8vw, 5vh)/1 var(--display); }
 
-/* 5 · transcript in, summary out */
-.night { background: var(--ink-dk); }
-.night pre { position: absolute; inset-block-start: 0; inset-inline: 5vw; margin: 0; font: 400 min(2vw, 3.6vh)/1.5 ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; color: var(--hair); white-space: pre-wrap; transition: opacity 600ms; }
-.night.on pre { animation: crawl 90s linear both; }
-@keyframes crawl { from { transform: translateY(4vh); } to { transform: translateY(-160vh); } }
-.night.s1 pre { opacity: .22; }
-.night .phone { transform: translateY(12vh); border-color: var(--paper); }
-.night .phone.in { transform: none; }
-
-/* 6 · two phones, big enough to read from the back: they run off the bottom of the screen */
-.pair.on { display: block; }
-.pair .phone { --w: min(44vw, 90vh); position: absolute; inset-block-start: 6vh; inset-inline-start: calc(50% - var(--w) / 2); transition: inset-inline-start 800ms var(--ease), opacity 500ms; }
-.pair .shot { position: absolute; inset: 0 0 auto; transition: opacity 400ms; }
-.pair .shot.b { opacity: 0; }
-.pair.s1 .shot.b { opacity: 1; }
-.pair.s1 .phone.dana { inset-inline-start: calc(50% - var(--w) - 1.5vw); }
-.pair .phone.noa { inset-inline-start: calc(50% + 1.5vw); }
-/* the app's own highlighter, over the line the story is about */
-.pen { position: absolute; background: var(--swipe) 0 50% / 100% 100% no-repeat; mix-blend-mode: multiply; }
-.on .shot.a .pen, .s1 .pen { animation: pen 700ms var(--ease) 900ms both; }
-@keyframes pen { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
-
-/* 7 · addresses */
-.net .rows { display: grid; gap: 5vh; }
-.net .row { display: grid; grid-template-columns: 11vw auto; gap: 4vw; align-items: center; }
-.net .row svg { inline-size: 9vw; block-size: 9vw; justify-self: center; }
-.net .ip { font: 900 min(8.6vw, 17vh)/1 var(--font); letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; padding-block-start: .1em; }
+.net { background: none; }
+.net h2 { position: absolute; inset-inline: 0; inset-block-start: 6vh; text-align: center; font: 800 var(--big)/1 var(--display); letter-spacing: -.02em; }
+.net h2 span { background: var(--ink); color: var(--paper); padding: .16em .3em .1em; margin-inline-end: .2em; }
+.net .rows { position: absolute; inset-inline: 0; inset-block: 19vh 8vh; display: grid; gap: 4vh; align-content: center; justify-content: center; }
+.net .row { display: grid; grid-template-columns: 10vw auto; gap: 3.5vw; align-items: center; }
+.net .row svg { inline-size: min(8vw, 13vh); aspect-ratio: 1; justify-self: center; }
+.net .ip { font: 900 min(8.2vw, 15vh)/1 var(--font); letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; padding-block-start: .1em; }
 .net .same { background: var(--swipe) 0 40% / 0% 92% no-repeat; transition: background-size 800ms var(--ease); padding-inline: .08em; margin-inline: -.08em; }
 .net.s1 .same, .net.s2 .same { background-size: 100% 92%; }
-.net .away { border-block-start: 5px dashed var(--hair); padding-block-start: 5vh; color: var(--hair); }
+.net .away { border-block-start: 5px dashed var(--hair); padding-block-start: 4vh; }
+.net .away .ip { display: inline-block; background: var(--todo); padding-inline: .1em; }
 
-/* 8 · one tap, through the system */
-.sys svg { inline-size: 94vw; block-size: 92vh; }
-.sys .ln { fill: none; stroke: var(--ink); stroke-width: 7; stroke-linejoin: round; stroke-linecap: round; }
-.sys .wire { fill: none; stroke: var(--rule); stroke-width: 7; stroke-linecap: round; }
-.sys .wire.side { stroke-dasharray: 4 20; }
-.sys text { font: 800 46px/1 var(--display); fill: var(--ink); text-anchor: middle; }
-.sys .on-ink { fill: var(--paper); }
-.sys .tap { fill: var(--mark); offset-rotate: 0deg; opacity: 0; }
-.sys.on .tap.a { offset-path: path("M330 235 H800"); animation: go 5s linear infinite; }
-.sys.on .tap.b { offset-path: path("M990 450 H1330"); animation: go 5s linear 1.1s infinite; }
-.sys.on .tap.c { offset-path: path("M800 450 H420"); animation: go 5s linear 2.2s infinite; }
-.sys.on .glow { animation: glow 5s linear 2.2s infinite; }
-.sys .glow { fill: transparent; }
-@keyframes go { 0% { offset-distance: 0%; opacity: 0; } 3% { opacity: 1; } 20% { offset-distance: 100%; opacity: 1; } 24%, 100% { offset-distance: 100%; opacity: 0; } }
-@keyframes glow { 0%, 19% { fill: transparent; } 24%, 45% { fill: var(--mark); } 65%, 100% { fill: transparent; } }
+.end .cap { inset-block-end: 4vh; }
+.end .who { font-size: 1.5em; letter-spacing: -.035em; }
+.end .sum { display: block; font: 700 .62em/1.5 var(--font); letter-spacing: 0; white-space: pre-wrap; font-variant-numeric: tabular-nums; }
 
-/* 9 · question, ticket, pull request */
-.made { background: var(--page); }
-.made img { position: absolute; inline-size: 62vw; border: 4px solid var(--ink); background: var(--paper); box-shadow: 0 2vh 5vh -2vh rgba(11, 22, 80, .5); }
-.made img:nth-of-type(1) { inset-inline-start: 4vw; inset-block-start: 5vh; }
-.made img:nth-of-type(2) { inset-inline-start: 19vw; inset-block-start: 22vh; transform: translateY(8vh); }
-.made img:nth-of-type(3) { inset-inline-start: 34vw; inset-block-start: 39vh; transform: translateY(8vh); }
-.made img.in { transform: none; }
+/* live or simulated: always said, never guessed */
+#mode { position: fixed; inset-block-start: 14px; inset-inline-end: 14px; z-index: 5; font: 700 14px/1 var(--font); padding: 8px 10px 6px; border: 2px solid var(--ink); background: var(--paper); text-decoration: none; color: var(--ink); }
+#mode span { display: none; }
+.moving #mode span { display: inline; }
+.live #mode { background: var(--ink); color: var(--paper); }
+.live #mode::before { content: ""; display: inline-block; inline-size: 10px; block-size: 10px; border-radius: 50%; background: var(--mark); margin-inline-end: 7px; }
 
 /* buttons for a mouse or a phone: there when the pointer moves, gone when it rests */
 .nav { position: fixed; inset-block-end: 12px; inset-inline-end: 12px; display: flex; gap: 6px; z-index: 6; opacity: 0; transition: opacity 250ms; }
 .moving .nav, .nav:focus-within { opacity: 1; }
 .nav button { inline-size: 44px; block-size: 44px; border: 2px solid var(--paper); background: var(--ink); color: var(--paper); font: 900 18px/1 var(--font); cursor: pointer; }
-body:not(.moving):not(.script) { cursor: none; }
 
 /* the script window (S) */
 .script { overflow: auto; background: var(--paper); }
-.script #deck, .script .nav { display: none; }
+.script :is(#deck, #world, .nav, #mode) { display: none; }
 #script { max-inline-size: 46rem; margin: auto; padding: 0 24px 60vh; font: 400 22px/1.5 var(--font); }
-#script header { position: sticky; inset-block-start: 0; z-index: 1; background: var(--paper); border-block-end: 3px solid var(--ink); padding-block: 14px 8px; display: flex; gap: 20px; align-items: baseline; justify-content: space-between; }
+#script header { position: sticky; inset-block-start: 0; z-index: 1; background: var(--paper); border-block-end: 3px solid var(--ink); padding-block: 14px 8px; display: flex; flex-wrap: wrap; gap: 4px 20px; align-items: baseline; justify-content: space-between; font-size: 18px; }
 #clock { font: 900 44px/1 var(--font); font-variant-numeric: tabular-nums; }
 #clock.over { background: var(--swipe) 0 50% / 100% 100% no-repeat; }
-#script section { padding-block: 18px; border-block-end: 1px solid var(--rule); opacity: .45; scroll-margin-block-start: 90px; }
-#script section.now { opacity: 1; }
+#state { flex-basis: 100%; font-weight: 700; }
+#script section { padding-block: 18px; border-block-end: 1px solid var(--rule); color: var(--soft); scroll-margin-block-start: 130px; }
+#script section.now { color: var(--ink); border-inline-start: 6px solid var(--mark); padding-inline-start: 16px; }
 #script h2 { font: 800 18px/1.3 var(--display); margin: 0 0 6px; display: flex; justify-content: space-between; }
 #script p { margin-block: 0 .6em; }
-#script .do { font-style: italic; color: var(--soft); }
+#script .do { font-style: italic; }
 #script .click { background: var(--ink); color: var(--paper); font-size: .7em; padding: .25em .5em .1em; vertical-align: .12em; }
 
 @media (max-aspect-ratio: 1/1) {
-  .live.on { grid-template-columns: 1fr; align-content: center; }
-  .live .code { max-inline-size: 60vw; max-block-size: none; }
-  .live .desk { block-size: auto; aspect-ratio: 1; }
-  .live .phone { --w: 34vw; }
-  .phone.tall { --w: 62vw; }
-  .poll img { block-size: auto; inline-size: 92vw; }
-  .made img { inline-size: 84vw; }
-  .made img:nth-of-type(2) { inset-inline-start: 8vw; }
-  .made img:nth-of-type(3) { inset-inline-start: 12vw; }
+  :root { --big: 6.4vw; }
+  .say { font-size: 3.6vw; }
+  .title h1 { font-size: 19vw; inset-block-start: 12vh; }
+  .title p { font-size: 8vw; inset-block-end: 12vh; }
+  .s-title .seat:not(.david) { opacity: 0; }
+  .join .here { inline-size: 92vw; font-size: 15vw; }
+  .join .scan { inset-inline: 4vw; inset-block: 54vh 3vh; gap: 1.4vh; }
+  .join svg { inline-size: min(56vw, 27vh); }
+  .join .how { font-size: 5.4vw; } .join .how small, .join .url { font-size: 4vw; }
+  .poll .ask { inset-inline: 5vw; inset-block: 6vh 42vh; }
+  .poll h2 { font-size: 8vw; } .poll .opt { font-size: 5vw; padding-inline: 4vw; } .poll .votes { font-size: 6vw; }
+  .net .row { grid-template-columns: 12vw auto; } .net .row svg { inline-size: 11vw; } .net .ip { font-size: 11vw; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .on .pen, .title.on span, .night.on pre, .room.known.on .thread { animation: none !important; }
-  [data-step] { transition: none; }
+  .slide.on > *, [data-step].in, .ring, .ai-box.busy { animation: none; }
 }
 </style>
 </head>
 <body>
+<svg id="world" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" role="img" aria-label="The architecture: the class's phones, the server and the modules inside it, the database, the Lecturer's screen and the AI"></svg>
+
 <main id="deck">
 
-<section class="slide title" aria-label="Class Connect">
-  <h1><span>Class Connect</span></h1>
-  <aside class="note" data-t="10" data-name="Title"><p>This is Class Connect. You all did this project too, so I'll skip the brief, and tell you about one student instead.</p></aside>
+<section class="slide title" data-id="title">
+  <h1>Class<br>Connect</h1>
+  <p><span class="hl">Follow one tap.</span></p>
+  <aside class="note" data-t="15" data-name="Title"><p>This is Class Connect. You all built this project too, so I'll skip the brief. I'll show you what's inside ours instead, by following one tap.</p></aside>
 </section>
 
-<section class="slide room" data-steps="1" aria-label="A lecture of forty students, seen from the back. One of them, Dana, is lost.">
-  <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
-  <aside class="note" data-t="30" data-name="The room"><p>This is a lecture. Forty students. From the front, it looks fine.</p><p><b class="click">click</b> That's Dana. Dana got lost ten minutes ago, and isn't going to put a hand up in front of forty people. So nobody knows. The lecturer couldn't even tell you whether Dana came today.</p><p>So how does the lecturer find out about Dana?</p></aside>
-</section>
-
-<section class="slide live" aria-label="Live check-in: the QR code and the Lecturer's screen">
-  <div class="phone tall still"><img src="/presentation/img/m-dana-lost.webp" alt="Dana's phone: I'm lost, sent"></div>
-  <div class="code" hidden></div>
-  <div class="desk"><img class="still" src="/presentation/img/l-lost.webp" alt="Lecturer's screen: 27 of 40 present, Dana Levi present, and a comment from Dana Levi: I'm lost"></div>
-  <aside class="note" data-t="60" data-name="Live: Dana&#x27;s phone"><p>Tonight, I'm Dana. I scan the code with my normal camera.</p><p class="do">Scan. Type 1001, Continue, "Yes, that's me".</p><p>The first time, it asks who I am. After that, the scan is enough. Now look at the lecturer's side. It's not only a count, it's a name: Dana Levi is here. No app, no password.</p><p class="do">On the phone: Comment, then "I'm lost".</p><p>And now the part Dana would never say out loud. One tap. There: Dana Levi, "I'm lost". The lecturer knows, and nobody in the room turned around.</p></aside>
-</section>
-
-<section class="slide poll" aria-label="The poll's results on the board">
-  <img src="/presentation/img/p-poll.webp" alt="Which part of a use case is hardest? Finding the actors 11%, naming the goal 11%, the main flow 63%, alternative flows 15%">
-  <aside class="note" data-t="25" data-name="The poll"><p>Is it only Dana? The lecturer asks everyone. One question, you vote on your phone, and the answer goes up on the board.</p><p>More than half the room is stuck on the same thing. So the problem isn't Dana. And the lecturer can explain it again now, not after the exam.</p></aside>
-</section>
-
-<section class="slide night" data-steps="1" aria-label="The Zoom transcript becomes a summary in Hebrew">
-  <pre aria-hidden="true">71
-00:35:00.000 --&gt; 00:35:29.000
-Lecturer: Now goals. Every use case is named after the goal of its primary actor, as a verb phrase.
-
-72
-00:35:30.000 --&gt; 00:35:59.000
-Lecturer: Borrow a book. Reserve a title. Pay a fine. Not 'Book management' and not 'Login'.
-
-73
-00:36:00.000 --&gt; 00:36:29.000
-Lecturer: Logging in is rarely a goal on its own. Nobody wakes up wanting to log in.
-
-74
-00:36:30.000 --&gt; 00:36:59.000
-Lecturer: Ask: if the actor did only this and went home, would they be satisfied? That's the right level.
-
-75
-00:37:00.000 --&gt; 00:37:29.000
-Lecturer: Too high, like 'Run the library', and you can't write steps. Too low, like 'Click OK', and you drown in detail.
-
-105
-00:52:00.000 --&gt; 00:52:29.000
-Lecturer: The heart of a use case is the main flow, also called the main success scenario.
-
-106
-00:52:30.000 --&gt; 00:52:59.000
-Lecturer: Write it as numbered steps, each one an actor doing something or the system responding.
-
-107
-00:53:00.000 --&gt; 00:53:29.000
-Lecturer: Keep each step at one level: 'The member scans their card', not 'the member moves their hand'.
-
-108
-00:53:30.000 --&gt; 00:53:59.000
-Lecturer: No user interface details. Don't write 'clicks the blue button'; write 'confirms the loan'.
-
-109
-00:54:00.000 --&gt; 00:54:29.000
-Lecturer: Three to nine steps is usually right. If you have twenty, you probably have two use cases.
-
-110
-00:54:30.000 --&gt; 00:54:59.000
-Lecturer: The main flow assumes everything goes well. What goes wrong comes next.
-
-133
-01:06:00.000 --&gt; 01:06:29.000
-Lecturer: Alternative flows, or extensions, describe what happens when a step doesn't go as planned.
-
-134
-01:06:30.000 --&gt; 01:06:59.000
-Lecturer: Number them after the step they branch from: 3a, the card is expired; 3b, the member owes fines.
-
-135
-01:07:00.000 --&gt; 01:07:29.000
-Lecturer: Each one says the condition, then the steps, then where the flow continues or that it ends.
-
-136
-01:07:30.000 --&gt; 01:07:59.000
-Lecturer: This is where you show you understand the problem. Most marks are lost here, by leaving them out.
-
-137
-01:08:00.000 --&gt; 01:08:29.000
-Lecturer: Brainstorm what can fail at every step, then keep the ones the system must handle.</pre>
-  <div class="phone tall" data-step="1"><img src="/presentation/img/m-dana-he.webp" alt="Dana's phone: the lecture summary in Hebrew"></div>
-  <aside class="note" data-t="25" data-name="That evening"><p>That evening, Dana wants to go over it. This is what Zoom gives you.</p><p><b class="click">click</b> And this is what Dana gets. AI writes a draft, the lecturer fixes it and publishes it, and Dana reads it in Hebrew.</p></aside>
-</section>
-
-<section class="slide pair" data-steps="1" aria-label="Dana's homework review, then the match with Noa">
-  <div class="phone noa" data-step="1"><div class="shot"><img src="/presentation/img/m-noa-match.webp" alt="Noa's phone: You and Dana Levi are matched for Main flow"><i class="pen" style="inset-inline-start:3.1%;inset-block-start:21.4%;inline-size:86.1%;block-size:4.0%"></i></div></div>
-  <div class="phone dana">
-    <div class="shot a"><img src="/presentation/img/m-dana-review.webp" alt="Dana's review: Actors got it, Goals got it, Main flow partly"><i class="pen" style="inset-inline-start:9.7%;inset-block-start:37.9%;inline-size:39.9%;block-size:4.5%"></i></div>
-    <div class="shot b"><img src="/presentation/img/m-dana-match.webp" alt="Dana's phone: You and Noa Mizrahi are matched for Main flow"><i class="pen" style="inset-inline-start:3.1%;inset-block-start:21.4%;inline-size:89.7%;block-size:4.0%"></i></div>
+<section class="slide join" data-id="join">
+  <p class="here"><span data-v="present">0</span><small>here</small></p>
+  <div class="scan">
+    <div id="qr"></div>
+    <p class="url" id="url"></p>
+    <p class="how"><span id="how">Scan, then pick a number from <span class="hl">1001</span> to <span class="hl">1040</span></span><small>Taken? Pick another.</small></p>
   </div>
-  <aside class="note" data-t="35" data-name="The homework"><p>Then the homework. AI reviews it against the lecturer's criteria. Actors, got it. Goals, got it. Main flow: partly. The same thing the room was stuck on.</p><p><b class="click">click</b> So Dana asks for help, and the app finds someone in the class who did get it. Dana, meet Noa.</p></aside>
+  <aside class="note" data-t="40" data-name="You're in it"><p>First, I need you. Scan this with your normal camera and pick any number from 1001 to 1040. If it's taken, pick another.</p><p class="do">Scan it yourself too. 1001 is David.</p><p>No app, no password. Every seat that fills in is one of your phones. That's attendance.</p><p>While you do that, meet David. He's in a lecture about Git. He's heard "commit", he's heard "push", and he has no idea what the difference is. He won't say that in front of forty people. But he'll tap his phone.</p></aside>
 </section>
 
-<section class="slide net" data-steps="2" aria-label="A laptop and a phone on the classroom Wi-Fi share the start of their address; a phone at home doesn't">
+<section class="slide tap" data-id="tap" data-steps="1">
+  <p class="cap" id="tap-cap"></p>
+  <aside class="note" data-t="45" data-name="One tap"><p>Follow the dot. David taps "I'm lost". It goes to our server. The server writes it in the database, so it's safe. And it comes out on the lecturer's screen.</p><p>Phones, a server, a database, a screen. That's the whole architecture.</p><p><b class="click">click</b> Your turn. On your phone, press Comment, then "I'm lost".</p><p class="do">Let the dots run for a few seconds.</p><p>Those are your taps. Up here you only see how many, not who.</p></aside>
+</section>
+
+<section class="slide inside" data-id="inside" data-steps="1">
+  <p class="cap" id="inside-cap"></p>
+  <aside class="note" data-t="40" data-name="Inside the server"><p>Let's open the server. It's one program, split into six boxes, and each box has one job.</p><p>The tap comes in at the front door and goes to Feedback. Feedback doesn't know who this is, so it asks Course. David Levi. Then it saves the comment and says: something changed.</p><p><b class="click">click</b> And there's one rule. Every box has one door. Homework can't just take something out of Course's drawer. It has to ask. That isn't a promise, it's an automatic check: break the rule and the code doesn't go in.</p></aside>
+</section>
+
+<section class="slide nudge" data-id="nudge" data-steps="1">
+  <p class="cap" id="nudge-cap"></p>
+  <aside class="note" data-t="30" data-name="The nudge"><p>So how did the lecturer's screen know? The obvious way is to keep asking. Anything new? Anything new? Forty phones, once a second, is 2,400 questions a minute, and nearly every answer is "no".</p><p><b class="click">click</b> So we turned it around. Nobody asks. When something changes, the server gives the page a nudge, and only then the page gets what's new.</p></aside>
+</section>
+
+<section class="slide poll" data-id="poll" data-steps="1">
+  <div class="ask">
+    <h2>You just ran <code>git commit</code>. Where's your code now?</h2>
+    <button type="button" class="opt right"><i></i><span>Only on my laptop</span><b></b></button>
+    <button type="button" class="opt"><i></i><span>Only on GitHub</span><b></b></button>
+    <button type="button" class="opt"><i></i><span>On both</span><b></b></button>
+    <button type="button" class="opt"><i></i><span>No idea</span><b></b></button>
+    <p class="votes"><span data-v="votes">0</span> voted</p>
+  </div>
+  <aside class="note" data-t="40" data-name="The poll"><p>Is it only David who's lost? The lecturer can ask. It's on your phones now, under Polls. You just ran git commit. Where's your code?</p><p class="do">Give them about ten seconds.</p><p>Watch the dots. A vote takes the same road as "I'm lost", into the same box. Different message, same road.</p><p><b class="click">click</b> It's only on your laptop, until you push. If you got that wrong, David isn't alone.</p></aside>
+</section>
+
+<section class="slide net" data-id="net" data-steps="2" aria-label="A laptop and a phone on the classroom Wi-Fi share the start of their address; a phone somewhere else doesn't">
+  <h2><span>Attendance</span>Are you really here?</h2>
   <div class="rows">
     <div class="row"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M4 5h16v11H4zM1.5 19.2h21"/></svg><p class="ip"><span class="same">192.114.52</span>.15</p></div>
     <div class="row"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2" width="11" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path stroke="currentColor" stroke-width="1.6" d="M10.5 19h3"/></svg><p class="ip"><span class="same">192.114.52</span>.14</p></div>
-    <div class="row away" data-step="2"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M2 18V6M2 15h20v3M22 15v-2.5a2.5 2.5 0 0 0-2.5-2.5H10v5"/><circle cx="6" cy="11.6" r="1.9" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><p class="ip">2.54.12.23</p></div>
+    <div class="row away" data-step="2"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M2 18V6M2 15h20v3M22 15v-2.5a2.5 2.5 0 0 0-2.5-2.5H10v5"/><circle cx="6" cy="11.6" r="1.9" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><p><span class="ip">2.54.12.23</span></p></div>
   </div>
-  <aside class="note" data-t="40" data-name="The hole"><p>There's a hole in all this. Dana could stay in bed, and a friend could send a photo of the code. So we also check the network: same Wi-Fi as the lecturer means you're in the room.</p><p>The first idea was: same Wi-Fi, same address. Then we measured it, in the classroom. A laptop, and a phone. Same room, same Wi-Fi, different addresses. That version would have locked you all out.</p><p><b class="click">click</b> But the beginning is the same, so that's what we compare.</p><p><b class="click">click</b> And this is Dana in bed. That one waits until the lecturer approves it.</p></aside>
+  <aside class="note" data-t="30" data-name="Are you really here?"><p>There's a hole. David could stay in bed while a friend sends him the code. So the Attendance box checks which network you're on.</p><p>We measured it in the classroom. A laptop and a phone, same Wi-Fi, and the addresses are different. If we'd compared the whole address, we'd have locked you out.</p><p><b class="click">click</b> But the start is the same, so that's what we compare.</p><p><b class="click">click</b> And this is David in bed. He waits until the lecturer says yes.</p></aside>
 </section>
 
-<section class="slide sys" aria-label="Dana's tap goes from the phone to the server, into the database, and on to the Lecturer's screen">
-  <svg viewBox="0 0 1600 900" aria-hidden="true">
-    <path class="wire" d="M330 235H800M420 450H800M420 690H800M990 450H1330"/>
-    <path class="wire side" d="M900 660V770"/>
-    <rect class="ln" x="190" y="110" width="140" height="250" rx="22"/><path class="ln" d="M245 330h30"/>
-    <rect class="ln glow" x="130" y="395" width="260" height="130"/><path class="ln" d="M95 550h330"/>
-    <path class="ln" d="M110 610h300v160H110zM260 770v50M200 820h120"/>
-    <rect x="800" y="150" width="200" height="510" fill="#14246B"/><text class="on-ink" x="900" y="420">Node.js</text>
-    <path class="ln" d="M1330 340v220c0 26 48 46 108 46s108-20 108-46V340"/><ellipse class="ln" cx="1438" cy="340" rx="108" ry="40"/><text x="1438" y="495">SQLite</text>
-    <text x="900" y="835">AI</text><rect class="ln" x="820" y="775" width="160" height="90" rx="45" stroke-dasharray="4 16"/>
-    <circle class="tap a" r="20"/><circle class="tap b" r="20"/><circle class="tap c" r="20"/>
-  </svg>
-  <aside class="note" data-t="25" data-name="Underneath"><p>Underneath, it's small. The phone, the lecturer's screen and the board are web pages. One server, one database file.</p><p>When Dana taps, the server saves it and nudges the lecturer's page. That's why you saw it straight away. The AI is slow, so it works in the background and nobody waits for it.</p></aside>
+<section class="slide ai" data-id="ai" data-steps="1">
+  <p class="cap" id="ai-cap"></p>
+  <aside class="note" data-t="35" data-name="The slow part"><p>After class, AI turns the lecture's transcript into a summary, and it reviews homework. But AI is slow. So the server writes a ticket, puts it in a waiting line, and works on it in the background. Look: the taps keep moving.</p><p><b class="click">click</b> And if somebody pulls the plug? The ticket is in the database. The server comes back, finds it, and starts that job again.</p></aside>
 </section>
 
-<section class="slide made" data-steps="2" aria-label="The same feature as a question, a ticket and a merged pull request">
-  <img src="/presentation/img/g-question.webp" alt="GitHub issue 7: Comments and polls: anonymity, moderation and poll types. A question and its resolution.">
-  <img src="/presentation/img/g-ticket.webp" data-step="1" alt="GitHub issue 30: Comments and Topics, live in the console. What to build.">
-  <img src="/presentation/img/g-pr.webp" data-step="2" alt="GitHub pull request 52: Comments and Topics, live in the console. Merged.">
-  <aside class="note" data-t="30" data-name="How it was made"><p>AI agents wrote the code. The work was deciding what they should write. First, every open question got an answer, in writing.</p><p><b class="click">click</b> Then each piece became one small ticket.</p><p><b class="click">click</b> An agent built it, the tests ran, and only then was it reviewed and merged. If a new version doesn't start properly, the server goes back to the old one by itself.</p></aside>
+<section class="slide built" data-id="built">
+  <p class="cap"><b>Boxes</b> first, then tickets, then code</p>
+  <aside class="note" data-t="15" data-name="How it was built"><p>AI agents wrote the code, and the boxes are why that worked. We drew them first. Then each ticket was one small piece of one box. And 735 tests run before anything goes live.</p></aside>
 </section>
 
-<section class="slide room known" aria-label="The same room: everyone is known, and Dana and Noa are connected. Class Connect, cc.ofeq.dev">
-  <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
-  <aside class="note" data-t="15" data-name="The room again"><p>Same lecture. Same forty students. But now the lecturer knows who's here and who's lost, and Dana knows who to ask.</p><p>That's Class Connect. Thank you.</p></aside>
+<section class="slide end" data-id="end">
+  <p class="cap"><span class="who">Class Connect</span><span class="sum" id="sum"></span></p>
+  <aside class="note" data-t="10" data-name="The end"><p>So that's one tap. The lecturer knows David is lost, and he never had to raise his hand. Thank you.</p></aside>
 </section>
 
 </main>
+<a id="mode" href="/lecturer" target="_blank" rel="noopener">Simulation</a>
 <nav class="nav" aria-label="Slides"><button type="button" id="prev" aria-label="Back">←</button><button type="button" id="next" aria-label="Next">→</button></nav>
 
-<script>
-(() => {
-  const slides = [...document.querySelectorAll(".slide")];
-  const notes = slides.map((s) => s.querySelector(".note"));
-  const channel = new BroadcastChannel("cc-presentation");
-  const isScript = new URLSearchParams(location.search).has("script");
-  let i = 0, step = 0, t0 = null;
-
-  // ---------- the room: five rows of eight, from the front (small) to the back (large) ----------
-  for (const svg of document.querySelectorAll(".room svg")) {
-    const end = svg.parentElement.classList.contains("known");
-    let out = `<rect class="board" x="470" y="50" width="660" height="230"/>` +
-      `<path class="lecturer" d="M1215 178a27 27 0 1 1 .1 0zM1163 320v-72c0-34 22-56 52-56s52 22 52 56v72z"/>`;
-    if (end) out += `<text class="chalk" x="800" y="172">Class Connect</text><text class="url" x="800" y="226">cc.ofeq.dev</text>`;
-    const at = {};
-    for (let r = 0; r < 5; r++) {
-      const k = 0.5 + r * 0.11, gap = 172 * k + 22, y = 345 + r * 88 + r * r * 6;
-      for (let c = 0; c < 8; c++) {
-        const x = 800 + (c - 3.5) * gap + (r % 2 ? gap / 4 : -gap / 4);
-        const who = r === 3 && c === 2 ? " dana" : r === 2 && c === 5 ? " noa" : "";
-        if (who) at[who.trim()] = [x, y, k];
-        out += `<path class="head${who}" transform="translate(${x} ${y}) scale(${k})" d="M-34 48C-64 56-80 78-80 112V230H80V112C80 78 64 56 34 48 48 36 54 20 54 0 54-34 30-56 0-56S-54-34-54 0C-54 20-48 36-34 48Z"/>`;
-      }
-    }
-    if (end) {
-      const [x1, y1, k1] = at.dana, [x2, y2, k2] = at.noa;
-      out += `<path class="thread" pathLength="1" d="M${x1} ${y1 - 60 * k1}C${x1 + 60} ${y1 - 250} ${x2 - 60} ${y2 - 210} ${x2} ${y2 - 60 * k2}"/>`;
-    }
-    svg.innerHTML = out;
-  }
-
-  // ---------- moving through the deck ----------
-  const stepsOf = (n) => Number(slides[n].dataset.steps ?? 0);
-  function show(n, s = 0) {
-    i = Math.max(0, Math.min(slides.length - 1, n));
-    step = Math.max(0, Math.min(stepsOf(i), s));
-    if (i > 0 && t0 == null) t0 = Date.now();
-    slides.forEach((el, k) => {
-      el.classList.toggle("on", k === i);
-      for (let q = 1; q <= 2; q++) el.classList.toggle(`s${q}`, k === i && step >= q);
-      for (const e of el.querySelectorAll("[data-step]")) e.classList.toggle("in", k === i && step >= Number(e.dataset.step));
-    });
-    history.replaceState(null, "", `${location.search}#${i + 1}`);
-    tell();
-    if (slides[i].classList.contains("live")) void goLive();
-  }
-  const next = () => (step < stepsOf(i) ? show(i, step + 1) : i < slides.length - 1 && show(i + 1));
-  const back = () => (step > 0 ? show(i, step - 1) : i > 0 && show(i - 1, stepsOf(i - 1)));
-  const tell = () => channel.postMessage({ i, step, t0 });
-
-  const actions = { next, back, home: () => show(0), end: () => show(slides.length - 1), timer: () => { t0 = Date.now(); tell(); } };
-  const KEYS = {
-    ArrowRight: "next", ArrowDown: "next", PageDown: "next", " ": "next", Enter: "next",
-    ArrowLeft: "back", ArrowUp: "back", PageUp: "back", Backspace: "back", Home: "home", End: "end", t: "timer", T: "timer",
-  };
-  function onKey(e) {
-    if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.("input, textarea, button")) return;
-    const act = KEYS[e.key];
-    if (act) { e.preventDefault(); isScript ? channel.postMessage({ act }) : actions[act](); }
-    else if (isScript) return;
-    else if (e.key === "s" || e.key === "S") window.open("/presentation/?script", "cc-script", "width=820,height=900");
-    else if (e.key === "f" || e.key === "F") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
-  }
-  addEventListener("keydown", onKey);
-
-  // ---------- the script window ----------
-  if (isScript) {
-    document.title = "Script · Class Connect";
-    document.body.className = "script";
-    const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
-    let due = 0;
-    const el = document.createElement("div");
-    el.id = "script";
-    el.innerHTML = `<header><span id="clock">0:00</span><span>→ moves the slides · T restarts the clock</span></header>` +
-      notes.map((n, k) => `<section><h2><span>${k + 1} · ${n.dataset.name}</span><span>done by ${fmt(due += Number(n.dataset.t))}</span></h2>${n.innerHTML}</section>`).join("");
-    document.body.append(el);
-    const parts = [...el.querySelectorAll("section")], clock = document.getElementById("clock");
-    channel.onmessage = ({ data }) => {
-      if (data.i == null) return;
-      t0 = data.t0;
-      parts.forEach((p, k) => p.classList.toggle("now", k === data.i));
-      parts[data.i].scrollIntoView({ behavior: "smooth" });
-    };
-    setInterval(() => {
-      const s = t0 == null ? 0 : (Date.now() - t0) / 1000;
-      clock.textContent = fmt(s);
-      clock.classList.toggle("over", s > 300);
-    }, 250);
-    channel.postMessage({ ask: true });
-    return;
-  }
-  channel.onmessage = ({ data }) => { if (data.act) actions[data.act]?.(); else if (data.ask) tell(); };
-
-  // ---------- slide 3, live ----------
-  // Signed in as the Lecturer with a Session's Check-in open, the slide is the real thing: that
-  // Session's QR code beside its live screen, with "Who's here" opened on Dana.
-  const live = document.querySelector(".live");
-  const code = live.querySelector(".code"), desk = live.querySelector(".desk");
-  const get = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(String(r.status)); return r.json(); };
-  async function openSession() {
-    for (const course of await get("/api/lecturer/courses")) {
-      const base = `/api/lecturer/courses/${course.id}`;
-      const session = (await get(`${base}/sessions`)).sessions.find((s) => s.checkIn === "open");
-      if (session) return { secret: (await get(`${base}/projector`)).secret, page: `/lecturer/courses/${course.id}/sessions/${session.id}/live` };
-    }
-    return null;
-  }
-  /** Puts `url` in `box`, zoomed so that the rectangle `frame(document)` finds fills the box. */
-  function mount(box, url, inline, blockSize, frame) {
-    const f = document.createElement("iframe");
-    Object.assign(f, { src: url, title: "Class Connect, live", width: inline, height: blockSize });
-    f.addEventListener("load", () => f.contentWindow.addEventListener("keydown", onKey));
-    box.append(f);
-    f.refit = () => {
-      const r = f.contentDocument && frame(f.contentDocument);
-      if (!r || !r.width || !box.clientWidth) return false;
-      const k = box.clientWidth / r.width;
-      f.style.transform = `scale(${k}) translate(${-r.left}px, ${-r.top}px)`;
-      return true;
-    };
-    return f;
-  }
-  const settled = (f) => new Promise((ok) => { let n = 0; const t = setInterval(() => { if (f.refit() || ++n > 40) { clearInterval(t); ok(n <= 40); } }, 150); });
-  const deskRect = (d) => {
-    const cols = d.querySelectorAll(".split.live > section");
-    if (cols.length < 3 || !openDana(d)) return null;
-    const a = cols[0].getBoundingClientRect(), c = cols[2].getBoundingClientRect();
-    return { left: a.left, top: a.top, width: c.left - a.left };
-  };
-  function openDana(d) {
-    const input = d.querySelector(".who-filter input");
-    if (!input) { [...d.querySelectorAll("button[aria-expanded=false]")].find((b) => b.textContent.includes("Who"))?.click(); return false; }
-    if (!input.value) {
-      Object.getOwnPropertyDescriptor(d.defaultView.HTMLInputElement.prototype, "value").set.call(input, "Dana");
-      input.dispatchEvent(new d.defaultView.Event("input", { bubbles: true }));
-    }
-    return true;
-  }
-  let shown = null, busy = false;
-  async function goLive() {
-    if (busy) return;
-    busy = true;
-    try {
-      const found = await openSession().catch(() => null);
-      const key = found && found.page + found.secret;
-      if (key === shown) return;
-      live.querySelectorAll("iframe").forEach((f) => f.remove());
-      shown = null;
-      const still = (yes) => { live.querySelectorAll(".still").forEach((e) => (e.hidden = !yes)); code.hidden = yes; };
-      still(true);
-      if (!found) return;
-      still(false);
-      const frames = [
-        mount(desk, found.page, 1440, 1400, deskRect),
-        mount(code, `/p/${found.secret}`, 1600, 900, (d) => d.querySelector(".p-checkin .p-qr")?.getBoundingClientRect()),
-      ];
-      if ((await Promise.all(frames.map(settled))).every(Boolean)) shown = key;
-      else { frames.forEach((f) => f.remove()); still(true); }
-    } finally { busy = false; }
-  }
-  addEventListener("resize", () => live.querySelectorAll("iframe").forEach((f) => f.refit()));
-  addEventListener("focus", () => slides[i].classList.contains("live") && void goLive());
-
-  // ---------- mouse and touch ----------
-  document.getElementById("prev").addEventListener("click", (e) => { back(); e.currentTarget.blur(); });
-  document.getElementById("next").addEventListener("click", (e) => { next(); e.currentTarget.blur(); });
-  let resting;
-  addEventListener("pointermove", () => { document.body.classList.add("moving"); clearTimeout(resting); resting = setTimeout(() => document.body.classList.remove("moving"), 1800); });
-  let x0 = null;
-  addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
-  addEventListener("touchend", (e) => { const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 60) (dx < 0 ? next : back)(); });
-
-  show((parseInt(location.hash.slice(1), 10) || 1) - 1);
-})();
-</script>
+<script src="/presentation/qrcode.js"></script>
+<script src="/presentation/deck.js"></script>
 </body>
 </html>

@@ -1,103 +1,111 @@
 # Presentation script
 
-Five minutes, ten slides, one story: **Dana is lost, and nobody knows.** The deck at
-[`/presentation`](../src/client/public/presentation/index.html) only shows things; everything that
-needs saying is here. The same words are in the deck's speaker notes.
+Five minutes, ten slides, one drawing. The deck at
+[`/presentation`](../src/client/public/presentation/index.html) is a map of the architecture, and the camera follows
+**one tap** through it: from David's phone, into the server, to the Lecturer's screen. David is an invented Student from
+the demo seed (ID 1001). The same words are in the deck's script window. **[click]** means press → once.
 
-Dana and Noa are invented Students from the demo seed. **[click]** means press → once.
+## It's live
+
+The class takes part on their own phones, and the dots on the drawing are their real Check-ins, Comments and Votes:
+
+| Slide | What the class does | What the deck does |
+|---|---|---|
+| 2 | Scans the QR code and picks a number | A seat fills in for each phone |
+| 3 | Comment, then "I'm lost" | Each tap crosses the drawing, and the count goes up |
+| 6 | Votes | Opens the Poll on every phone when you arrive; your click closes it and shares the results |
+
+This needs two things in the browser that shows the deck: you're signed in as the Lecturer, and a Session is started.
+The corner then says **Live**. Otherwise it says **Simulation**, and a made-up class plays the same scenes (click a
+phone on slide 3 or an answer on slide 6). It switches to Live by itself within a few seconds of Start Session.
+
+The wall shows how many are lost, never who: a Comment's dot leaves from a random seat.
 
 ## Before you start
 
-1. Laptop and phone on the classroom Wi-Fi. A phone on mobile data shows up as Pending instead.
-2. Sign in at `cc.ofeq.dev/lecturer`, open **Software Engineering (demo)** and press **Start Session**.
-   Close the Projector window it opens; the deck has the QR code in it.
-3. In the same browser, open `cc.ofeq.dev/presentation`. Go to slide 3 and check that it shows a QR code
-   next to the Lecturer's screen. If it shows a phone instead, the Session isn't started or you aren't signed in.
-4. Go back to slide 1. Press **S** for the script in its own window, **F** for full screen.
+1. On the server, seed the demo for the day (`seed:demo … --replace`, see
+   [Rehearsing the demo](../DEVELOPMENT.md#rehearsing-the-demo-on-ccofeqdev)). A seed from before this deck still calls
+   Student 1001 Dana, so seed again after deploying it.
+2. Laptop and your phone on the classroom Wi-Fi. A phone on mobile data shows up as Pending (a yellow seat).
+3. Sign in at `cc.ofeq.dev/lecturer`, open **Software Engineering (demo)** and press **Start Session**. Close the
+   Projector window it opens; the deck has the QR code in it.
+4. In the same browser, open `cc.ofeq.dev/presentation`. Check that the corner says **Live**.
+5. Press **S** for the script in its own window, **F** for full screen, **T** to restart the clock.
 
-If you rehearse the scan, reseed afterwards (`seed:demo … --replace`, see
-[Rehearsing the demo](../DEVELOPMENT.md)): resetting Dana's Claim alone leaves Dana marked present and the
-"I'm lost" on screen. Then press **Start Session** again and reload the deck.
+Seed again after a rehearsal, so every number from 1001 to 1040 is free and the counts start at zero.
 
 ## The script
 
-### 1 · Title (0:10)
+### 1 · Title (0:15)
 
-This is Class Connect. You all did this project too, so I'll skip the brief, and tell you about one student instead.
+This is Class Connect. You all built this project too, so I'll skip the brief. I'll show you what's inside ours instead, by following one tap.
 
-### 2 · The room (0:30)
+### 2 · You're in it (0:40)
 
-This is a lecture. Forty students. From the front, it looks fine.
+First, I need you. Scan this with your normal camera and pick any number from 1001 to 1040. If it's taken, pick another.
 
-**[click]** That's Dana. Dana got lost ten minutes ago, and isn't going to put a hand up in front of forty people. So
-nobody knows. The lecturer couldn't even tell you whether Dana came today.
+*Scan it yourself too. 1001 is David.*
 
-So how does the lecturer find out about Dana?
+No app, no password. Every seat that fills in is one of your phones. That's attendance.
 
-### 3 · Live: Dana's phone (1:00)
+While you do that, meet David. He's in a lecture about Git. He's heard "commit", he's heard "push", and he has no idea what the difference is. He won't say that in front of forty people. But he'll tap his phone.
 
-Tonight, I'm Dana. I scan the code with my normal camera.
+### 3 · One tap (0:45)
 
-*Scan. Type 1001, Continue, "Yes, that's me".*
+Follow the dot. David taps "I'm lost". It goes to our server. The server writes it in the database, so it's safe. And it comes out on the lecturer's screen.
 
-The first time, it asks who I am. After that, the scan is enough. Now look at the lecturer's side. It's not only a
-count, it's a name: Dana Levi is here. No app, no password.
+Phones, a server, a database, a screen. That's the whole architecture.
 
-*On the phone: Comment, then "I'm lost".*
+**[click]** Your turn. On your phone, press Comment, then "I'm lost".
 
-And now the part Dana would never say out loud. One tap. There: Dana Levi, "I'm lost". The lecturer knows, and nobody
-in the room turned around.
+*Let the dots run for a few seconds.*
 
-### 4 · The poll (0:25)
+Those are your taps. Up here you only see how many, not who.
 
-Is it only Dana? The lecturer asks everyone. One question, you vote on your phone, and the answer goes up on the board.
+### 4 · Inside the server (0:40)
 
-More than half the room is stuck on the same thing. So the problem isn't Dana. And the lecturer can explain it again
-now, not after the exam.
+Let's open the server. It's one program, split into six boxes, and each box has one job.
 
-### 5 · That evening (0:25)
+The tap comes in at the front door and goes to Feedback. Feedback doesn't know who this is, so it asks Course. David Levi. Then it saves the comment and says: something changed.
 
-That evening, Dana wants to go over it. This is what Zoom gives you.
+**[click]** And there's one rule. Every box has one door. Homework can't just take something out of Course's drawer. It has to ask. That isn't a promise, it's an automatic check: break the rule and the code doesn't go in.
 
-**[click]** And this is what Dana gets. AI writes a draft, the lecturer fixes it and publishes it, and Dana reads it in Hebrew.
+### 5 · The nudge (0:30)
 
-### 6 · The homework (0:35)
+So how did the lecturer's screen know? The obvious way is to keep asking. Anything new? Anything new? Forty phones, once a second, is 2,400 questions a minute, and nearly every answer is "no".
 
-Then the homework. AI reviews it against the lecturer's criteria. Actors, got it. Goals, got it. Main flow: partly.
-The same thing the room was stuck on.
+**[click]** So we turned it around. Nobody asks. When something changes, the server gives the page a nudge, and only then the page gets what's new.
 
-**[click]** So Dana asks for help, and the app finds someone in the class who did get it. Dana, meet Noa.
+### 6 · The poll (0:40)
 
-### 7 · The hole (0:40)
+Is it only David who's lost? The lecturer can ask. It's on your phones now, under Polls. You just ran git commit. Where's your code?
 
-There's a hole in all this. Dana could stay in bed, and a friend could send a photo of the code. So we also check
-the network: same Wi-Fi as the lecturer means you're in the room.
+*Give them about ten seconds.*
 
-The first idea was: same Wi-Fi, same address. Then we measured it, in the classroom. A laptop, and a phone. Same room,
-same Wi-Fi, different addresses. That version would have locked you all out.
+Watch the dots. A vote takes the same road as "I'm lost", into the same box. Different message, same road.
 
-**[click]** But the beginning is the same, so that's what we compare.
+**[click]** It's only on your laptop, until you push. If you got that wrong, David isn't alone.
 
-**[click]** And this is Dana in bed. That one waits until the lecturer approves it.
+### 7 · Are you really here? (0:30)
 
-### 8 · Underneath (0:25)
+There's a hole. David could stay in bed while a friend sends him the code. So the Attendance box checks which network you're on.
 
-Underneath, it's small. The phone, the lecturer's screen and the board are web pages. One server, one database file.
+We measured it in the classroom. A laptop and a phone, same Wi-Fi, and the addresses are different. If we'd compared the whole address, we'd have locked you out.
 
-When Dana taps, the server saves it and nudges the lecturer's page. That's why you saw it straight away. The AI is
-slow, so it works in the background and nobody waits for it.
+**[click]** But the start is the same, so that's what we compare.
 
-### 9 · How it was made (0:30)
+**[click]** And this is David in bed. He waits until the lecturer says yes.
 
-AI agents wrote the code. The work was deciding what they should write. First, every open question got an answer, in writing.
+### 8 · The slow part (0:35)
 
-**[click]** Then each piece became one small ticket.
+After class, AI turns the lecture's transcript into a summary, and it reviews homework. But AI is slow. So the server writes a ticket, puts it in a waiting line, and works on it in the background. Look: the taps keep moving.
 
-**[click]** An agent built it, the tests ran, and only then was it reviewed and merged. If a new version doesn't start
-properly, the server goes back to the old one by itself.
+**[click]** And if somebody pulls the plug? The ticket is in the database. The server comes back, finds it, and starts that job again.
 
-### 10 · The room again (0:15)
+### 9 · How it was built (0:15)
 
-Same lecture. Same forty students. But now the lecturer knows who's here and who's lost, and Dana knows who to ask.
+AI agents wrote the code, and the boxes are why that worked. We drew them first. Then each ticket was one small piece of one box. And 735 tests run before anything goes live.
 
-That's Class Connect. Thank you.
+### 10 · The end (0:10)
+
+So that's one tap. The lecturer knows David is lost, and he never had to raise his hand. Thank you.
