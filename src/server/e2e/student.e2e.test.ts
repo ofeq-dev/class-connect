@@ -110,6 +110,22 @@ describe("Claiming", () => {
   });
 });
 
+describe("Today, with several Sessions in one day", () => {
+  it("shows the Session taking Check-ins, not the day's first", async () => {
+    const { date, start } = t.modules.course.readSession(code);
+    t.modules.course.createSession(courseId, { date, start: "00:00", end: "00:30" });
+    const late = t.modules.course.createSession(courseId, { date, start: "23:00", end: "23:30" });
+    const { cookie } = await claim();
+    const shown = async () => (await (await get("/api/student/me", cookie)).json()).session;
+
+    t.modules.attendance.openWindow(late.id, { ipv4: "127.0.0.1", ipv6: null });
+    expect(await shown()).toMatchObject({ start: "23:00" });
+    t.modules.attendance.closeWindow(late.id);
+    // None open: the one under way or next, past the one that has ended.
+    expect(await shown()).toMatchObject({ start });
+  });
+});
+
 describe("Student identity", () => {
   it("refreshes the cookie with the full attributes on each visit", async () => {
     const { cookie } = await claim();
