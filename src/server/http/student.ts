@@ -94,6 +94,17 @@ export function studentRoutes(deps: AppDeps) {
     return id;
   };
 
+  /**
+   * The Session Today is about, on a day that may have several: the one taking Check-ins, else the
+   * one under way or coming up next, else the day's last.
+   */
+  function todaysSession(courseId: number): Session | null {
+    const today = deps.course.today();
+    const sessions = deps.course.listSessions(courseId).filter((s) => s.date === today);
+    const id = deps.attendance.openCheckIn(courseId)?.sessionId ?? deps.course.nextSession(courseId)?.id;
+    return sessions.find((s) => s.id === id) ?? sessions.at(-1) ?? null;
+  }
+
   const qrSession = (c: Context) => deps.course.readSession(c.req.param("code") ?? "");
 
   return new Hono<Vars>()
@@ -136,7 +147,7 @@ export function studentRoutes(deps: AppDeps) {
       const viewer: Viewer | null = deps.course.whoIs(c.var.deviceToken);
       if (!viewer) return c.json({ claimed: false as const });
       const today = deps.course.today();
-      const session = deps.course.listSessions(viewer.course.id).find((s) => s.date === today) ?? null;
+      const session = todaysSession(viewer.course.id);
       return c.json({
         claimed: true as const,
         course: { id: viewer.course.id, name: viewer.course.name },

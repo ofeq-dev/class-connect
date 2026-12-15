@@ -9,15 +9,14 @@ test("the presentation plays through every slide as a simulation", async ({ page
 
   await page.keyboard.press("ArrowRight");
   await expect(page.locator(".here")).not.toHaveText(/^0/);
-  await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("ArrowRight");
+  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
   await expect(page.locator("#tap-cap")).toContainText("Your turn");
   const lost = page.locator("#counts [data-v=lost]");
-  await expect(lost).not.toHaveText("0");
+  await expect(lost).not.toHaveText("0", { timeout: 15_000 }); // a dot takes a few seconds to cross
 
   // Every later slide and step, to the last.
-  for (let i = 0; i < 20; i++) await page.keyboard.press("ArrowRight");
-  await expect(page).toHaveURL(/#10$/);
+  for (let i = 0; i < 25; i++) await page.keyboard.press("ArrowRight");
+  await expect(page).toHaveURL(/#11$/);
   await expect(page.locator("#sum")).toContainText("31 phones");
   expect(errors).toEqual([]);
 });

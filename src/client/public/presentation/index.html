@@ -41,8 +41,8 @@ button { font: inherit; color: inherit; }
 
 /* ---------- the drawing ---------- */
 #world { position: fixed; inset: 0; inline-size: 100%; block-size: 100%; transition: opacity 500ms; }
-.s-net #world { opacity: 0; }
 #world text { font-family: var(--display); font-weight: 800; fill: var(--ink); text-anchor: middle; }
+#inner text { text-anchor: start !important; }
 #world .sub { font-family: var(--font); font-weight: 600; fill: var(--soft); }
 .ln { fill: var(--paper); stroke: var(--ink); stroke-linejoin: round; stroke-linecap: round; }
 .road { fill: none; stroke: var(--rule); stroke-linejoin: round; stroke-linecap: round; }
@@ -55,29 +55,34 @@ button { font: inherit; color: inherit; }
 .seat.david.present, .s-title .seat.david { fill: var(--mark); stroke: var(--ink); }
 .sim.can-tap .seat, .sim .box { cursor: pointer; }
 .sim.can-tap .seat:hover { stroke: var(--mark); }
-.shell { fill: var(--ink); stroke: var(--ink); transition: fill 300ms; }
+.shell { fill: var(--ink); stroke: var(--ink); transition: fill 1200ms; }
 .box rect { fill: var(--paper); transition: fill 250ms, opacity 400ms; }
 .box.hot > rect:first-child { fill: var(--mark); }
-.box.bad > rect:first-child { fill: #FCE6E7; }
+.box.bad > rect:first-child { fill: #F7B9BD; }
 .box.hot .sub { fill: var(--ink); }
-.box .drawer { fill: none; stroke: var(--hair); stroke-width: 5; }
-.box .knob { fill: var(--hair); }
-.box.bad .drawer { stroke: var(--stop); stroke-width: 9; }
-.box .tag { opacity: 0; transition: opacity 300ms; }
+.box { transition: opacity 600ms; }
+.box.back { opacity: .3; }
+.box text { transition: opacity 300ms; }
+.deep .box text { opacity: 0; }
+.box .tag { opacity: 0; }
 .s-built .box .tag.in { opacity: 1; }
-.s-built .box .drawer, .s-built .box .knob, .s-built .box .sub { display: none; }
-.s-built .box:not(.up) > rect:first-child { opacity: .16; }
-.s-built .box:not(.up) text { fill: var(--paper); opacity: .4; }
+.s-built .box:not([data-box=door]) .sub { display: none; }
+.s-built .box:not(.up) { opacity: .2; }
 #inner, #outer-label { transition: opacity 350ms; }
-#outer-label { fill: var(--paper) !important; }
-.dead #inner { opacity: 0 !important; }
+#outer-label text { fill: var(--paper) !important; }
+#outer-label .sub { opacity: .8; }
+.house { fill: var(--tint); }
+.trail { fill: none; stroke: var(--mark); stroke-linejoin: round; stroke-linecap: round; }
+.dead #inner { opacity: 0 !important; transition-duration: 1200ms; }
 .dead .shell { fill: #05081c; }
+.roads { transition: opacity 1200ms; }
 .dead .roads { opacity: .25; }
+.ticket { opacity: 0; transition: opacity 600ms; }
+.ticket.in { opacity: 1; }
 .ticket rect { fill: var(--todo); stroke: var(--ink); stroke-width: 2.5; }
-.ticket text { font-size: 15px; }
-.ai-box { stroke-dasharray: 3 11; }
-.ai-box.busy { fill: var(--todo); animation: think 1.1s ease-in-out infinite alternate; }
-@keyframes think { to { fill: var(--paper); } }
+.ticket text { font-size: 21px; }
+.ai-box { stroke-dasharray: 3 11; transition: fill 900ms; }
+.ai-box.busy { fill: var(--todo); }
 .dot { fill: var(--mark); stroke: var(--ink); }
 .dot.todo { fill: var(--todo); }
 .dot.grey { fill: var(--hair); stroke: none; }
@@ -94,6 +99,9 @@ button { font: inherit; color: inherit; }
 .slide.on { display: block; }
 .slide.on > * { animation: arrive 500ms var(--ease) 150ms both; }
 @keyframes arrive { from { opacity: 0; } }
+/* words that land where the drawing was wait for the camera to leave */
+:is(.join, .poll).on > * { animation-delay: 1150ms; }
+.tap.on > .phone { animation-delay: 900ms; }
 .note { display: none !important; }
 [data-step] { visibility: hidden; }
 [data-step].in { visibility: visible; animation: arrive 400ms var(--ease) both; }
@@ -112,6 +120,16 @@ button { font: inherit; color: inherit; }
 .join .how { font: 800 min(3.3vw, 5.6vh)/1.15 var(--display); letter-spacing: -.02em; }
 .join .how small { display: block; font: 600 min(2vw, 3.4vh)/1.3 var(--font); letter-spacing: 0; color: var(--soft); margin-block-start: .4em; }
 
+/* David's phone: the app's own screens */
+.tap .phone { position: absolute; inset-inline-start: 11vw; inset-block-start: 4vh; block-size: 78vh; aspect-ratio: 390 / 780; border: .9vh solid var(--ink-dk); border-radius: 3.6vh; overflow: hidden; background: var(--paper); transition: inset-inline-start 1300ms var(--ease), block-size 1300ms var(--ease), inset-block-start 1300ms var(--ease), opacity 700ms; }
+.tap .phone img { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; opacity: 0; transition: opacity 250ms; }
+.tap .phone img.in { opacity: 1; }
+.tap.s1 .phone { opacity: 0; }
+.tap.s2 .phone { inset-inline-start: 3vw; inset-block-start: 14vh; block-size: 62vh; opacity: 1; }
+.finger { position: absolute; inline-size: 13%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: var(--mark); border: .35vh solid var(--ink-dk); opacity: 0; }
+.finger.in { opacity: .85; animation: press 1.5s var(--ease) infinite; }
+@keyframes press { 0%, 100% { transform: scale(1.35); } 45%, 60% { transform: scale(.85); } }
+
 .poll .ask { position: absolute; inset-inline: 4vw 46vw; inset-block: 5vh 8vh; display: grid; align-content: center; gap: 2.2vh; }
 .poll h2 { font: 800 min(4vw, 7.4vh)/1.08 var(--display); letter-spacing: -.03em; margin-block-end: 1.5vh; }
 .poll code { font: 700 .86em/1 ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace; letter-spacing: -.04em; background: var(--tint); padding: .1em .2em; }
@@ -124,7 +142,8 @@ button { font: inherit; color: inherit; }
 .poll.s1 .opt b { visibility: visible; }
 .poll .votes { font: 800 min(2.8vw, 5vh)/1 var(--display); }
 
-.net { background: none; }
+/* the camera is inside the Attendance box: its words arrive once it's there */
+.net.on > * { animation-delay: 1500ms; animation-duration: 700ms; }
 .net h2 { position: absolute; inset-inline: 0; inset-block-start: 6vh; text-align: center; font: 800 var(--big)/1 var(--display); letter-spacing: -.02em; }
 .net h2 span { background: var(--ink); color: var(--paper); padding: .16em .3em .1em; margin-inline-end: .2em; }
 .net .rows { position: absolute; inset-inline: 0; inset-block: 19vh 8vh; display: grid; gap: 4vh; align-content: center; justify-content: center; }
@@ -173,6 +192,7 @@ button { font: inherit; color: inherit; }
   .title h1 { font-size: 19vw; inset-block-start: 12vh; }
   .title p { font-size: 8vw; inset-block-end: 12vh; }
   .s-title .seat:not(.david) { opacity: 0; }
+  .tap .phone { inset-inline-start: 24vw; block-size: 54vh; } .tap.s2 .phone { opacity: 0; }
   .join .here { inline-size: 92vw; font-size: 15vw; }
   .join .scan { inset-inline: 4vw; inset-block: 54vh 3vh; gap: 1.4vh; }
   .join svg { inline-size: min(56vw, 27vh); }
@@ -182,7 +202,7 @@ button { font: inherit; color: inherit; }
   .net .row { grid-template-columns: 12vw auto; } .net .row svg { inline-size: 11vw; } .net .ip { font-size: 11vw; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .slide.on > *, [data-step].in, .ring, .ai-box.busy { animation: none; }
+  .slide.on > *, [data-step].in, .ring, .finger.in { animation: none; }
 }
 </style>
 </head>
@@ -194,7 +214,7 @@ button { font: inherit; color: inherit; }
 <section class="slide title" data-id="title">
   <h1>Class<br>Connect</h1>
   <p><span class="hl">Follow one tap.</span></p>
-  <aside class="note" data-t="15" data-name="Title"><p>This is Class Connect. You all built this project too, so I'll skip the brief. I'll show you what's inside ours instead, by following one tap.</p></aside>
+  <aside class="note" data-t="10" data-name="Title"><p>This is Class Connect. You all built this project too, so I'll skip the brief and show you what's inside ours, by following one tap.</p></aside>
 </section>
 
 <section class="slide join" data-id="join">
@@ -204,22 +224,26 @@ button { font: inherit; color: inherit; }
     <p class="url" id="url"></p>
     <p class="how"><span id="how">Scan, then pick a number from <span class="hl">1001</span> to <span class="hl">1040</span></span><small>Taken? Pick another.</small></p>
   </div>
-  <aside class="note" data-t="40" data-name="You're in it"><p>First, I need you. Scan this with your normal camera and pick any number from 1001 to 1040. If it's taken, pick another.</p><p class="do">Scan it yourself too. 1001 is David.</p><p>No app, no password. Every seat that fills in is one of your phones. That's attendance.</p><p>While you do that, meet David. He's in a lecture about Git. He's heard "commit", he's heard "push", and he has no idea what the difference is. He won't say that in front of forty people. But he'll tap his phone.</p></aside>
+  <aside class="note" data-t="35" data-name="You're in it"><p>First, I need you. Scan this with your normal camera and pick any number from 1001 to 1040. If it's taken, pick another.</p><p class="do">Scan it yourself too. 1001 is David.</p><p>Every seat that fills in is one of your phones. That's attendance. Keep that page open: it's the app.</p><p>While you do that, meet David. He's in a lecture about Git. He's heard "commit", he's heard "push", he has no idea what the difference is, and he won't say that in front of forty people.</p></aside>
 </section>
 
-<section class="slide tap" data-id="tap" data-steps="1">
+<section class="slide tap" data-id="tap" data-steps="2">
+  <div class="phone" aria-hidden="true">
+    <img data-screen="today" src="/presentation/img/phone-today.webp" alt=""><img data-screen="comment" src="/presentation/img/phone-comment.webp" alt=""><img data-screen="sent" src="/presentation/img/phone-sent.webp" alt="">
+    <i class="finger"></i>
+  </div>
   <p class="cap" id="tap-cap"></p>
-  <aside class="note" data-t="45" data-name="One tap"><p>Follow the dot. David taps "I'm lost". It goes to our server. The server writes it in the database, so it's safe. And it comes out on the lecturer's screen.</p><p>Phones, a server, a database, a screen. That's the whole architecture.</p><p><b class="click">click</b> Your turn. On your phone, press Comment, then "I'm lost".</p><p class="do">Let the dots run for a few seconds.</p><p>Those are your taps. Up here you only see how many, not who.</p></aside>
+  <aside class="note" data-t="50" data-name="One tap"><p>This is David's phone. After the scan he's already in the app. He presses Comment at the bottom, then "I'm lost".</p><p><b class="click">click</b> Now follow the dot. It goes to our server. The server saves it in the database. And it comes out on the lecturer's screen. That's the whole architecture.</p><p><b class="click">click</b> Your turn. Comment, then "I'm lost".</p><p class="do">Let the dots run for a few seconds.</p><p>Those are you, live. Up here you only see how many, not who.</p></aside>
 </section>
 
 <section class="slide inside" data-id="inside" data-steps="1">
   <p class="cap" id="inside-cap"></p>
-  <aside class="note" data-t="40" data-name="Inside the server"><p>Let's open the server. It's one program, split into six boxes, and each box has one job.</p><p>The tap comes in at the front door and goes to Feedback. Feedback doesn't know who this is, so it asks Course. David Levi. Then it saves the comment and says: something changed.</p><p><b class="click">click</b> And there's one rule. Every box has one door. Homework can't just take something out of Course's drawer. It has to ask. That isn't a promise, it's an automatic check: break the rule and the code doesn't go in.</p></aside>
+  <aside class="note" data-t="35" data-name="Inside the server"><p>Let's open the server. It's one program, split into six boxes, and each has one job.</p><p>The tap comes in at the front door. Feedback looks after comments, but it doesn't know who sent this, so it asks Course. David Levi. Feedback saves it, and Live events tells the lecturer's screen.</p><p><b class="click">click</b> And one rule. A box never takes things out of another box. It has to ask. If our code breaks that rule, an automatic check stops it.</p></aside>
 </section>
 
 <section class="slide nudge" data-id="nudge" data-steps="1">
   <p class="cap" id="nudge-cap"></p>
-  <aside class="note" data-t="30" data-name="The nudge"><p>So how did the lecturer's screen know? The obvious way is to keep asking. Anything new? Anything new? Forty phones, once a second, is 2,400 questions a minute, and nearly every answer is "no".</p><p><b class="click">click</b> So we turned it around. Nobody asks. When something changes, the server gives the page a nudge, and only then the page gets what's new.</p></aside>
+  <aside class="note" data-t="25" data-name="The nudge"><p>How does the screen know? It could keep asking. Anything new? Anything new? Forty phones, once a second, is 2,400 questions a minute, and nearly every answer is "no".</p><p><b class="click">click</b> So we turned it around. The page keeps one line open, and the server speaks when something changes. It's called Server-Sent Events.</p></aside>
 </section>
 
 <section class="slide poll" data-id="poll" data-steps="1">
@@ -231,7 +255,12 @@ button { font: inherit; color: inherit; }
     <button type="button" class="opt"><i></i><span>No idea</span><b></b></button>
     <p class="votes"><span data-v="votes">0</span> voted</p>
   </div>
-  <aside class="note" data-t="40" data-name="The poll"><p>Is it only David who's lost? The lecturer can ask. It's on your phones now, under Polls. You just ran git commit. Where's your code?</p><p class="do">Give them about ten seconds.</p><p>Watch the dots. A vote takes the same road as "I'm lost", into the same box. Different message, same road.</p><p><b class="click">click</b> It's only on your laptop, until you push. If you got that wrong, David isn't alone.</p></aside>
+  <aside class="note" data-t="35" data-name="The poll"><p>Is it only David who's lost? The lecturer can ask. It's on your phones now, under Polls. You just ran git commit. Where's your code?</p><p class="do">Give them about ten seconds.</p><p>A vote takes the same road as "I'm lost". Different message, same road.</p><p><b class="click">click</b> It's only on your laptop, until you push. If you got that wrong, David isn't alone.</p></aside>
+</section>
+
+<section class="slide tunnel" data-id="tunnel" data-steps="1">
+  <p class="cap" id="tunnel-cap"></p>
+  <aside class="note" data-t="30" data-name="The way in"><p>So where is this server? At my house. And nothing from the internet can get in, because there's no open door. So how did you?</p><p><b class="click">click</b> The server calls out, to a company called Cloudflare, and keeps that line open. It's called a tunnel. Your phone talks to Cloudflare, and your tap comes back down the tunnel, with the address it came from.</p></aside>
 </section>
 
 <section class="slide net" data-id="net" data-steps="2" aria-label="A laptop and a phone on the classroom Wi-Fi share the start of their address; a phone somewhere else doesn't">
@@ -241,17 +270,17 @@ button { font: inherit; color: inherit; }
     <div class="row"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="2" width="11" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path stroke="currentColor" stroke-width="1.6" d="M10.5 19h3"/></svg><p class="ip"><span class="same">192.114.52</span>.14</p></div>
     <div class="row away" data-step="2"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M2 18V6M2 15h20v3M22 15v-2.5a2.5 2.5 0 0 0-2.5-2.5H10v5"/><circle cx="6" cy="11.6" r="1.9" fill="none" stroke="currentColor" stroke-width="1.6"/></svg><p><span class="ip">2.54.12.23</span></p></div>
   </div>
-  <aside class="note" data-t="30" data-name="Are you really here?"><p>There's a hole. David could stay in bed while a friend sends him the code. So the Attendance box checks which network you're on.</p><p>We measured it in the classroom. A laptop and a phone, same Wi-Fi, and the addresses are different. If we'd compared the whole address, we'd have locked you out.</p><p><b class="click">click</b> But the start is the same, so that's what we compare.</p><p><b class="click">click</b> And this is David in bed. He waits until the lecturer says yes.</p></aside>
+  <aside class="note" data-t="25" data-name="Are you really here?"><p>We need that address. David could stay in bed while a friend sends him the code. So Attendance checks which network you're on. We measured it in the classroom. A laptop and a phone, same Wi-Fi, and the addresses are different.</p><p><b class="click">click</b> But the start is the same, so that's what we compare.</p><p><b class="click">click</b> And this is David in bed. He waits until the lecturer says yes.</p></aside>
 </section>
 
-<section class="slide ai" data-id="ai" data-steps="1">
+<section class="slide ai" data-id="ai" data-steps="2">
   <p class="cap" id="ai-cap"></p>
-  <aside class="note" data-t="35" data-name="The slow part"><p>After class, AI turns the lecture's transcript into a summary, and it reviews homework. But AI is slow. So the server writes a ticket, puts it in a waiting line, and works on it in the background. Look: the taps keep moving.</p><p><b class="click">click</b> And if somebody pulls the plug? The ticket is in the database. The server comes back, finds it, and starts that job again.</p></aside>
+  <aside class="note" data-t="30" data-name="The slow part"><p>AI writes a summary of the lecture, and it's slow. So the server writes a ticket, puts it in a waiting line and saves it in the database. Meanwhile, your taps keep moving.</p><p><b class="click">click</b> Now somebody pulls the plug. The server is gone. The ticket isn't.</p><p><b class="click">click</b> The server comes back, finds the ticket, and starts that job again.</p></aside>
 </section>
 
 <section class="slide built" data-id="built">
   <p class="cap"><b>Boxes</b> first, then tickets, then code</p>
-  <aside class="note" data-t="15" data-name="How it was built"><p>AI agents wrote the code, and the boxes are why that worked. We drew them first. Then each ticket was one small piece of one box. And 735 tests run before anything goes live.</p></aside>
+  <aside class="note" data-t="15" data-name="How it was built"><p>AI agents wrote the code. We drew the boxes first, and each ticket was one small piece of one box. More than 700 tests run on every change. And if a new version won't start, the server goes back to the old one by itself.</p></aside>
 </section>
 
 <section class="slide end" data-id="end">
