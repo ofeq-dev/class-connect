@@ -101,6 +101,64 @@ describe("Polls", () => {
     expect(copy.id).not.toBe(p.id);
   });
 
+  describe("a correct answer", () => {
+    const quiz = (input = {}) =>
+      pace({ question: "2 + 2?", options: ["3", "4", "5"], correctOption: 1, explanation: " Count them. ", ...input });
+    const seenBy = (id: number) => [
+      feedback().results(courseId, id, "projector"),
+      feedback().results(courseId, id, { rosterEntryId: roster[0]!.id }),
+    ];
+
+    it("is the Lecturer's alone until the results are shared", () => {
+      const p = quiz({ opensAt: "now" });
+      expect(p).toMatchObject({ correctOptionId: optionId(p, "4"), explanation: "Count them." });
+      const hidden = { correctOptionId: null, explanation: null };
+      for (const v of seenBy(p.id)) expect(v).toMatchObject(hidden);
+      feedback().closePoll(courseId, p.id);
+      for (const v of seenBy(p.id)) {
+        expect(v).toMatchObject(hidden);
+        expect(JSON.stringify(v)).not.toContain("Count them");
+      }
+      feedback().shareResults(courseId, p.id);
+      for (const v of seenBy(p.id)) {
+        expect(v).toMatchObject({ correctOptionId: optionId(p, "4"), explanation: "Count them." });
+      }
+    });
+
+    it("is optional, and an explanation without one is dropped", () => {
+      expect(pace({ explanation: "Because" })).toMatchObject({ correctOptionId: null, explanation: null });
+    });
+
+    it("stays on the marked answer when blank ones before it are dropped, and can't be a blank one", () => {
+      const p = quiz({ options: ["", "3", " ", "4"], correctOption: 3 });
+      expect(p.correctOptionId).toBe(optionId(p, "4"));
+      for (const correctOption of [0, 9, -1, 1.5]) {
+        expect(refusal(() => quiz({ options: ["", "3", "4"], correctOption }))).toBe("poll.bad-correct-option");
+      }
+    });
+
+    it("can change while open with the Votes kept, but not once shared", () => {
+      const p = quiz({ opensAt: "now" });
+      feedback().vote(p.id, roster[0]!.id, optionId(p, "3"));
+      const input = { topicId, question: p.question, options: ["3", "4", "5"] };
+      const edited = feedback().updatePoll(courseId, p.id, { ...input, correctOption: 2, explanation: "New" });
+      expect(edited).toMatchObject({ votes: 1, correctOptionId: optionId(p, "5"), explanation: "New" });
+      expect(feedback().updatePoll(courseId, p.id, input)).toMatchObject({ votes: 1, correctOptionId: null, explanation: null });
+      feedback().closePoll(courseId, p.id);
+      feedback().shareResults(courseId, p.id);
+      expect(refusal(() => feedback().updatePoll(courseId, p.id, { ...input, correctOption: 1 }))).toBe("poll.shared");
+    });
+
+    it("is copied with the Poll", () => {
+      const copy = feedback().copyPoll(courseId, quiz().id);
+      expect(copy).toMatchObject({ correctOptionId: optionId(copy, "4"), explanation: "Count them." });
+    });
+
+    it("refuses an explanation over 500 characters", () => {
+      expect(refusal(() => quiz({ explanation: "x".repeat(501) }))).toBe("poll.explanation-too-long");
+    });
+  });
+
   it("refuses to close a Poll that isn't open", () => {
     expect(refusal(() => feedback().closePoll(courseId, pace().id))).toBe("poll.not-open");
   });
@@ -230,6 +288,8 @@ describe("Votes", () => {
     const open = feedback().results(courseId, p.id, "projector");
     expect(open).toEqual({
       id: p.id,
+      correctOptionId: null,
+      explanation: null,
       question: "How is the pace so far?",
       status: "open",
       shared: false,

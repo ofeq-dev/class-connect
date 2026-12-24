@@ -5,11 +5,12 @@ import { TopicSelect } from "../ui/TopicSelect";
 import { defaultTopic } from "../../shared/topics";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { TickIcon } from "../ui/icons";
 import { api, ok } from "../api";
 import { useToast } from "../ui/toast";
 import { useConfirm } from "../ui/confirm";
 import { currentPoll, useProjector, useSessionPolls, useSessions, useTopics, type LecturerPoll } from "./queries";
-import { Plate } from "../ui/marks";
+import { CorrectMark, Plate } from "../ui/marks";
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -175,7 +176,10 @@ function Bars({ poll }: { poll: LecturerPoll }) {
         return (
           <div className="bar" key={o.id}>
             <i style={{ width: `${pct}%` }} />
-            <span dir="auto">{o.label}</span>
+            <span dir="auto">
+              {o.label}
+              {poll.correctOptionId === o.id && <CorrectMark />}
+            </span>
             <b>{o.votes}</b>
           </div>
         );
@@ -240,6 +244,7 @@ function Glance(props: {
         </div>
         {question}
         <Bars poll={p} />
+        {p.explanation && <p className="small" dir="auto">{p.explanation}</p>}
         {!p.shared && (
           <div className="row">
             {p.rerunnable && (
@@ -298,6 +303,9 @@ interface FormState {
   topicId?: number;
   question: string;
   options: string[];
+  /** The index in `options` of the correct answer, or null for an opinion Poll. */
+  correct: number | null;
+  explanation: string;
   opens: "now" | "at" | "later";
   openAt: string;
   closes: "hand" | "after";
@@ -310,6 +318,8 @@ const hhmm = (d: Date) => d.toTimeString().slice(0, 5);
 const blankForm = (): FormState => ({
   question: "",
   options: ["", "", ""],
+  correct: null,
+  explanation: "",
   opens: "now",
   openAt: hhmm(new Date(Date.now() + 10 * 60_000)),
   closes: "hand",
@@ -323,6 +333,8 @@ const formFrom = (p: LecturerPoll): FormState => ({
   topicId: p.topicId,
   question: p.question,
   options: [...p.options.map((o) => o.label), ...(p.options.length < 2 ? [""] : [])],
+  correct: p.correctOptionId === null ? null : p.options.findIndex((o) => o.id === p.correctOptionId),
+  explanation: p.explanation ?? "",
   opens: p.status === "scheduled" ? "at" : "later",
   openAt: p.opensAt ? hhmm(new Date(p.opensAt)) : blankForm().openAt,
   closes: p.closeAfterMinutes ? "after" : "hand",
@@ -365,6 +377,8 @@ function PollForm(props: {
         topicId: topicId ?? 0,
         question: f.question,
         options: f.options,
+        correctOption: f.correct ?? undefined,
+        explanation: f.correct === null ? undefined : f.explanation,
         opensAt: f.opens === "now" ? "now" : f.opens === "at" ? todayAt(f.openAt) : undefined,
         closeAfterMinutes: f.opens !== "later" && f.closes === "after" ? f.minutes : undefined,
         clearVotes,
@@ -418,15 +432,32 @@ function PollForm(props: {
         <span>Answers</span>
         <div className="answers">
           {f.options.map((o, i) => (
-            <input
-              key={i}
-              type="text"
-              dir="auto"
-              value={o}
-              placeholder={`Answer ${i + 1}`}
-              aria-label={`Answer ${i + 1}`}
-              onChange={(e) => set({ options: f.options.map((x, j) => (j === i ? e.target.value : x)) })}
-            />
+            <div className="answer" key={i}>
+              <input
+                type="text"
+                dir="auto"
+                value={o}
+                placeholder={`Answer ${i + 1}`}
+                aria-label={`Answer ${i + 1}`}
+                onChange={(e) =>
+                  set({
+                    options: f.options.map((x, j) => (j === i ? e.target.value : x)),
+                    // An emptied answer can't be the correct one.
+                    correct: f.correct === i && !e.target.value.trim() ? null : f.correct,
+                  })
+                }
+              />
+              <button
+                type="button"
+                className="btn sm"
+                aria-pressed={f.correct === i}
+                aria-label={`Answer ${i + 1} is correct`}
+                disabled={!o.trim()}
+                onClick={() => set({ correct: f.correct === i ? null : i })}
+              >
+                <TickIcon />
+              </button>
+            </div>
           ))}
         </div>
         {f.options.length < 6 && (
@@ -434,7 +465,21 @@ function PollForm(props: {
             + answer
           </button>
         )}
+        {f.correct === null && <span className="small muted">Tick the correct answer, if there is one.</span>}
       </div>
+      {f.correct !== null && (
+        <label className="field">
+          <span>Why it’s correct (optional)</span>
+          <textarea
+            dir="auto"
+            rows={2}
+            maxLength={500}
+            value={f.explanation}
+            onChange={(e) => set({ explanation: e.target.value })}
+          />
+          <span className="small muted">Students see the correct answer and this when you share the results.</span>
+        </label>
+      )}
       {f.opened ? null : f.more ? (
         <>
         {topics.data && topics.data.length > 1 && (

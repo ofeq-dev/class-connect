@@ -1,5 +1,6 @@
 import { useMemo, type CSSProperties } from "react";
 import type { ProjectorView as View } from "../../server/http/projector";
+import { CorrectMark } from "../ui/marks";
 import { qrModules } from "./qr";
 import "./projector.css";
 
@@ -105,7 +106,10 @@ function PollScreen({ poll, checkIn, origin }: { poll: Poll; checkIn: CheckIn | 
               const pct = poll.votes ? Math.round((n * 100) / poll.votes) : 0;
               return (
                 <li key={o.id}>
-                  <span className="l" dir="auto">{o.label}</span>
+                  <span className="l" dir="auto">
+                    {o.label}
+                    {poll.correctOptionId === o.id && <CorrectMark />}
+                  </span>
                   <b className="num">{pct}%</b>
                   <span className="tr" aria-hidden="true">
                     <i style={{ inlineSize: `${pct}%` }} />
@@ -123,6 +127,7 @@ function PollScreen({ poll, checkIn, origin }: { poll: Poll; checkIn: CheckIn | 
             ))}
           </ol>
         )}
+        {poll.explanation && <p className="p-why" dir="auto">{poll.explanation}</p>}
       </div>
       <div className="p-corner">
         <div className="p-qrw">

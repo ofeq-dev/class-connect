@@ -518,6 +518,12 @@ span.chip { display: inline-block; min-block-size: 0; font-size: 13px; font-weig
 .prow .grow { flex: 1; min-inline-size: 0; text-align: start; border: 0; background: none; padding: 0; color: inherit; }
 .poll-form { display: flex; flex-direction: column; gap: 10px; }
 .poll-form .answers { display: flex; flex-direction: column; gap: 6px; }
+.poll-form .answer { display: flex; gap: 6px; align-items: stretch; }
+.poll-form .answer input { flex: 1; min-inline-size: 0; }
+.poll-form .answer .btn svg.i { inline-size: 18px; block-size: 18px; }
+.poll-form .answer .btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.correct { margin-inline-start: .5em; font-weight: 800; white-space: nowrap; }
+.correct svg.i { display: inline-block; inline-size: 1em; block-size: 1em; margin-inline-end: .2em; vertical-align: -.12em; }
 
 /* ---------- motion: live things only ---------- */
 @keyframes cc-swipe { from { background-size: 0% 100%; } }

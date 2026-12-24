@@ -116,6 +116,45 @@ test("Prepare, Start Session and a projector that follows what's happening", asy
   await expect(header).toContainText("No projector connected");
 });
 
+test("a Poll's correct answer: ticked in the form, on the projector only once shared", async ({ page, browser }, info) => {
+  const { live, secret } = await setUp(page, COURSE[info.project.name]!);
+  const classroom = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  try {
+    const projector = await classroom.newPage();
+    await projector.goto(`/p/${secret}`);
+    await page.goto(live);
+    const column = page.locator('[data-s="poll"]');
+    const question = `Which is an actor? (${info.project.name})`;
+    await column.getByRole("button", { name: "+ New poll" }).click();
+    await column.getByLabel("Question").fill(question);
+    const tick = column.getByRole("button", { name: "Answer 2 is correct" });
+    await expect(tick).toBeDisabled();
+    await column.getByLabel("Answer 1", { exact: true }).fill("The login screen");
+    await column.getByLabel("Answer 2", { exact: true }).fill("A Student");
+    await tick.click();
+    await expect(tick).toHaveAttribute("aria-pressed", "true");
+    await column.getByLabel("Why it’s correct (optional)").fill("Actors are outside the system.");
+    await axe(page);
+    await page.screenshot({ path: info.outputPath("form.png"), fullPage: true });
+    await column.getByRole("button", { name: "Open poll" }).click();
+
+    await expect(projector.getByRole("heading", { name: question })).toBeVisible();
+    await expect(column.locator(".bar", { hasText: "A Student" })).toContainText("Correct");
+    await column.getByRole("button", { name: "Close poll" }).click();
+    await expect(projector.getByText("Poll closed")).toBeVisible();
+    await expect(projector.getByText("Correct", { exact: true })).toHaveCount(0);
+    await expect(projector.getByText("Actors are outside the system.")).toHaveCount(0);
+
+    await column.getByRole("button", { name: "Share results" }).click();
+    await expect(projector.locator("li", { hasText: "A Student" })).toContainText("Correct");
+    await expect(projector.getByText("Actors are outside the system.")).toBeVisible();
+    await axe(projector);
+    await projector.screenshot({ path: info.outputPath("projector.png") });
+  } finally {
+    await classroom.close();
+  }
+});
+
 test("Who's here filters as you type", async ({ page }, info) => {
   const { live } = await setUp(page, COURSE[info.project.name]!);
   await page.goto(live);

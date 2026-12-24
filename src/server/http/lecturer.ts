@@ -52,6 +52,8 @@ const pollBody = (b: Body) => ({
   topicId: Number(b.topicId),
   question: str(b.question),
   options: Array.isArray(b.options) ? b.options.map(str) : [],
+  correctOption: typeof b.correctOption === "number" ? b.correctOption : undefined,
+  explanation: optStr(b.explanation),
   opensAt: optStr(b.opensAt),
   closeAfterMinutes: typeof b.closeAfterMinutes === "number" ? b.closeAfterMinutes : undefined,
   /** On an edit: the Lecturer confirmed that changing the answers clears the Votes. */

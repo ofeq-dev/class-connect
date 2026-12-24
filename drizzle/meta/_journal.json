@@ -148,6 +148,13 @@
       "when": 1796056669851,
       "tag": "0020_projector_show_poll",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1798151801032,
+      "tag": "0021_poll_correct_answer",
+      "breakpoints": true
     }
   ]
 }
