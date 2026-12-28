@@ -32,10 +32,11 @@ OOMScoreAdjust=-600
 
 # The app shares this distro with other projects. It needs none of them: an empty /home (tmpfs, not
 # hidden, so `git rev-parse` for the commit SHA still works), no Windows drives, no WSL interop.
+# Leave /mnt/wsl visible: /etc/resolv.conf points into it, and without it there is no DNS.
 ProtectHome=tmpfs
 ProtectSystem=strict
 ReadWritePaths=/var/lib/class-connect
-InaccessiblePaths=-/mnt/c -/mnt/d -/mnt/e -/mnt/f -/mnt/wsl -/run/WSL -/run/user
+InaccessiblePaths=-/mnt/c -/mnt/d -/mnt/e -/mnt/f -/run/WSL -/run/user
 PrivateTmp=yes
 PrivatePIDs=yes
 NoNewPrivileges=yes

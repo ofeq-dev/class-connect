@@ -27,7 +27,9 @@ Never shut `Ubuntu` down as part of this: other things still watch it. The old c
 
 ## 2. Rehearse on port 3100
 
-Use a copy made with SQLite's backup API, throwaway secrets and `LLM_ADAPTER=fake`, so copied jobs can't call the LLM. Check: `/healthz` shows the SHA, sign-in works, uploaded PDFs match their hashes, row counts match, a restart works, and a backup runs and restores. Do it inside the unit's sandbox too.
+Use a copy made with SQLite's backup API, throwaway secrets and `LLM_ADAPTER=fake`, so copied jobs can't call the LLM. Check: `/healthz` shows the SHA, sign-in works, uploaded PDFs match their hashes, row counts match, a restart works, and a backup runs and restores. Do it inside the unit's sandbox too, and check the app can reach `https://openrouter.ai` from there. Run `scripts/deploy.sh` once inside the runner's sandbox, with `CC_ROOT` and the other `CC_*` paths pointing at throwaway folders.
+
+Passed on 28 December 2026.
 
 ## 3. Cutover (about a minute offline)
 
@@ -42,7 +44,7 @@ Agree the time first. Not during a class, and not while a deploy is running (`gh
 7. Start `cloudflared-class-connect.service` and `cloudflared-cc1.service`, wait until they are connected, then stop and disable the old ones. A tunnel can have two connectors, so this causes no outage.
 
    The old `cloudflared.service` also carries `ai.ofeq.dev` (`localhost:7000`). The route is part of the tunnel, so it keeps working from the new connector.
-8. Enable the backup and health timers. Register and start the runner.
+8. Enable the backup and health timers. Register the runner as `workhorse-dev` with the label `wsl` (a new name, so the old registration stays usable for a rollback), and start it.
 
 ## 4. Check
 
