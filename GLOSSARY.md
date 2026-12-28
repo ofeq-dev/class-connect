@@ -146,6 +146,10 @@ _Avoid_: Homework (as a count noun), task, exercise
 An Assignment's questions on paper, printed from the app in a Homework only Course: a copy for each Student with their name, the page number and a QR code. It is typeset from the questions, or is the Lecturer's own PDF. The QR code says whose copy it is only to the app; it holds no name and isn't a link.
 _Avoid_: Worksheet, handout, form
 
+**Scanned page**:
+A picture of one page of a Student's homework, from the pile the Lecturer scans in. Its QR code says whose it is; the Lecturer places any that can't be matched, then confirms the pile. It isn't a Submission: the Student's work still has to be typed in from it.
+_Avoid_: Upload, attachment
+
 **Submission**:
 What a Student hands in for an Assignment: pasted text or a PDF. They can replace it until the due date. One handed in after the due date is Late. In a Homework only Course the Lecturer adds it for them, and it is never Late.
 _Avoid_: Answer, upload, attempt

@@ -31,7 +31,7 @@ export const noticeQueryKeys: { [T in NoticeType]: (id: number) => QueryKey[] } 
   "topic.changed": () => [["topics"], ["comments"], ["student", "topics"]],
   // Lecturer scope only: the console's column, the Course page section, the all-comments screen.
   "comment.changed": () => [["comments"]],
-  "assignment.changed": (id) => [["assignment", id], ["assignments"], ["student", "assignment", id], ["student", "assignments"]],
+  "assignment.changed": (id) => [["assignment", id], ["scans", id], ["assignments"], ["student", "assignment", id], ["student", "assignments"]],
   // Lecturer only: a review run moved on (and may have spent LLM requests).
   "job.progress": (assignmentId) => [["assignment", assignmentId], ["assignments"], ["llm-usage"]],
   // A Poll opened, closed (Students and projector too), changed as a draft or got a Vote (Lecturer and projector).

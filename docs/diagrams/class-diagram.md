@@ -496,6 +496,19 @@ classDiagram
     roster_entry_id
     created_at
   }
+  class scan_page {
+    <<table>>
+    id
+    assignment_id
+    position
+    file_hash
+    code
+    roster_entry_id
+    page
+    other_assignment_id
+    confirmed_at
+    created_at
+  }
   class submission {
     <<table>>
     id
@@ -577,6 +590,7 @@ classDiagram
   assignment "1" --> "3..5" criterion
   assignment "1" --> "*" submission
   assignment "1" --> "*" sheet : one per Student
+  assignment "1" --> "*" scan_page
   roster_entry "1" --> "*" submission : at most one per Assignment
   submission ..> file : PDF, text extracted in-app
   assignment "1" --> "*" review_run
