@@ -98,7 +98,7 @@ test("a Poll: choose an answer, Send vote, then change it", async ({ page }, inf
   await signIn(page);
   const topics = (await (await page.request.get(`/api/lecturer/courses/${d.courseId}/topics`)).json()) as { id: number }[];
   const res = await page.request.post(`/api/lecturer/courses/${d.courseId}/polls`, {
-    data: { topicId: topics[0]!.id, question: "Which diagram shows who uses the system?", options: ["Use case diagram", "Class diagram"] },
+    data: { topicId: topics[0]!.id, question: "Which diagram shows who uses the system?", options: ["Use case diagram", "Class diagram"], correctOption: 0, explanation: "Actors are its users." },
   });
   expect(res.ok()).toBe(true);
   const poll = (await res.json()) as { id: number };
@@ -120,8 +120,24 @@ test("a Poll: choose an answer, Send vote, then change it", async ({ page }, inf
   await card.getByRole("button", { name: "Change vote" }).click();
   await expect(card.getByRole("radio", { name: /Class diagram/ })).toBeChecked();
   await expect(card.getByRole("button", { name: "Change vote" })).toBeDisabled();
+  await expect(page.getByText("Actors are its users.")).toHaveCount(0);
   await page.evaluate(() => document.documentElement.setAttribute("dir", "rtl"));
   await axe(page);
+
+  // Closed and shared: the correct answer and why.
+  await signIn(page);
+  for (const verb of ["close", "share"]) {
+    expect((await page.request.post(`/api/lecturer/courses/${d.courseId}/polls/${poll.id}/${verb}`)).ok()).toBe(true);
+  }
+  await page.context().clearCookies();
+  await usePhone(page);
+  await page.goto("/polls");
+  await settle(page);
+  const shared = page.locator("div.st-poll", { hasText: "Which diagram shows who uses the system?" });
+  await expect(shared.locator(".res", { hasText: "Use case diagram" })).toContainText("Correct");
+  await expect(shared.getByText("Actors are its users.")).toBeVisible();
+  await axe(page);
+  await page.screenshot({ path: info.outputPath("student.png") });
 });
 
 test("the Undo toast docks without covering Send", async ({ page }) => {

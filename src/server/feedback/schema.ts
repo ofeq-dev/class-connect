@@ -55,6 +55,8 @@ export const poll = sqliteTable(
       .notNull()
       .references(() => topic.id),
     question: text("question").notNull(),
+    /** Why the correct answer is correct; only ever set on a Poll that has one. */
+    explanation: text("explanation"),
     /** When the Poll opens by itself ("Opens at a time"); null for Opens now or later. */
     scheduledOpenAt: integer("scheduled_open_at", { mode: "timestamp_ms" }),
     /** "Closes after N min", counted from whenever it opens; null for "when I close it". */
@@ -78,6 +80,8 @@ export const pollOption = sqliteTable(
       .references(() => poll.id, { onDelete: "cascade" }),
     label: text("label").notNull(),
     position: integer("position").notNull(),
+    /** At most one per Poll; none on an opinion Poll. */
+    correct: integer("correct", { mode: "boolean" }).notNull().default(false),
   },
   (t) => [index("poll_option_poll").on(t.pollId, t.position)],
 );

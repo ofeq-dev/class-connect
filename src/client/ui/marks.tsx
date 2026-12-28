@@ -25,6 +25,16 @@ export function Tag({ children, todo, go }: { children: ReactNode; todo?: boolea
   return <span className={`tag${todo ? " todo" : ""}${go ? " go" : ""}`}>{children}</span>;
 }
 
+/** Marks a Poll's correct answer, after its label: a tick and the word, never colour alone. */
+export function CorrectMark() {
+  return (
+    <span className="correct">
+      <TickIcon />
+      Correct
+    </span>
+  );
+}
+
 /** A rubber stamp for things already shared ("Shared", "Reviews shared"). */
 export function Stamp({ children }: { children: ReactNode }) {
   return (

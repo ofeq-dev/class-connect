@@ -18,6 +18,10 @@ export interface PollInput {
   question: string;
   /** Up to six; blank ones are dropped. Two or more are needed to open. */
   options: string[];
+  /** Which of `options` (its index as sent) is the correct answer; null or absent: an opinion Poll. */
+  correctOption?: number | null;
+  /** Why it is correct; dropped when no answer is marked correct. */
+  explanation?: string | null;
   /** "now" opens it at once; a time schedules it; null or absent leaves it a draft. */
   opensAt?: Date | "now" | null;
   /** Closes by itself this long after it opens; null or absent: when the Lecturer closes it. */
@@ -30,6 +34,12 @@ interface PollBase {
   status: PollStatus;
   /** The Lecturer has shared the closed Poll's results with the Students and the projector. */
   shared: boolean;
+  /**
+   * The correct answer and why. Null when none is marked, and, for everyone but the Lecturer, until
+   * the results are shared: nothing before then gives away that the Poll has one.
+   */
+  correctOptionId: number | null;
+  explanation: string | null;
 }
 
 /** The Lecturer's view: live totals, never who voted. */
@@ -90,7 +100,8 @@ export interface PollOps {
   /**
    * A draft or scheduled Poll is rewritten whole (finishing a draft, or moving its schedule). An open
    * or closed one keeps its Topic and times: only the question and answers change, and changing the
-   * answers of a Poll with Votes clears them, so it's refused unless `clearVotes`. A Poll whose
+   * answers of a Poll with Votes clears them, so it's refused unless `clearVotes`. Changing which
+   * answer is correct, or the explanation, keeps the Votes. A Poll whose
    * results are shared can't be edited.
    */
   updatePoll(courseId: number, pollId: number, input: PollInput, options?: EditOptions): PollChange;
@@ -103,7 +114,7 @@ export interface PollOps {
   restartPoll(courseId: number, pollId: number): PollChange;
   /** Shows a closed Poll's totals to the Students and the projector; can't be undone. */
   shareResults(courseId: number, pollId: number): LecturerPoll;
-  /** A new draft with the same Topic, question and options (the way to run a closed Poll again). */
+  /** A new draft with the same Topic, question, options and correct answer (the way to run a closed Poll again). */
   copyPoll(courseId: number, pollId: number): LecturerPoll;
   /** One Vote per Roster entry; voting again changes it. Refused unless the Poll is open. */
   vote(pollId: number, rosterEntryId: number, optionId: number): void;
@@ -140,6 +151,7 @@ interface PollDeps {
 const MAX_OPTIONS = 6;
 const MAX_QUESTION = 200;
 const MAX_OPTION = 80;
+const MAX_EXPLANATION = 500;
 const MIN = 60_000;
 
 type PollRow = typeof pollTable.$inferSelect;
@@ -185,7 +197,15 @@ function statusAt(row: PollRow, course: PollRow[], now: Date): PollStatus {
 
 function cleanInput(input: PollInput) {
   const question = input.question.trim();
-  const options = input.options.map((o) => o.trim()).filter(Boolean);
+  const labels = input.options.map((o) => o.trim());
+  const options = labels.filter(Boolean);
+  const marked = input.correctOption ?? null;
+  if (marked !== null && !labels[marked]) {
+    throw new DomainError("poll.bad-correct-option", "Mark one of the Poll's answers as correct.");
+  }
+  // Blank answers are dropped, so the marked one moves up past those before it.
+  const correct = marked === null ? null : labels.slice(0, marked).filter(Boolean).length;
+  const explanation = (correct !== null && input.explanation?.trim()) || null;
   if (options.length > MAX_OPTIONS) {
     throw new DomainError("poll.too-many-options", `A Poll has at most ${MAX_OPTIONS} answers.`);
   }
@@ -195,11 +215,14 @@ function cleanInput(input: PollInput) {
   if (options.some((o) => o.length > MAX_OPTION)) {
     throw new DomainError("poll.option-too-long", `Keep each answer under ${MAX_OPTION} characters.`);
   }
+  if (explanation && explanation.length > MAX_EXPLANATION) {
+    throw new DomainError("poll.explanation-too-long", `Keep the explanation under ${MAX_EXPLANATION} characters.`);
+  }
   const minutes = input.closeAfterMinutes ?? null;
   if (minutes !== null && (!Number.isInteger(minutes) || minutes < 1 || minutes > 24 * 60)) {
     throw new DomainError("poll.bad-duration", "Close after a whole number of minutes.");
   }
-  return { question, options, minutes, complete: question.length > 0 && options.length >= 2 };
+  return { question, options, correct, explanation, minutes, complete: question.length > 0 && options.length >= 2 };
 }
 
 const incomplete = () =>
@@ -256,7 +279,16 @@ export function createPollOps({
       const mine = options.filter((o) => o.pollId === row.id);
       const cast = votes.filter((v) => v.pollId === row.id);
       const count = (optionId: number) => cast.filter((v) => v.optionId === optionId).length;
-      const base = { id: row.id, question: row.question, status, shared: row.resultsSharedAt !== null };
+      const shared = row.resultsSharedAt !== null;
+      const reveal = viewer === "lecturer" || shared;
+      const base = {
+        id: row.id,
+        question: row.question,
+        status,
+        shared,
+        correctOptionId: reveal ? (mine.find((o) => o.correct)?.id ?? null) : null,
+        explanation: reveal ? row.explanation : null,
+      };
       if (viewer === "lecturer") {
         const { opensAt, closesAt } = moments(row, siblings);
         return {
@@ -376,6 +408,7 @@ export function createPollOps({
     const fields = {
       topicId: input.topicId,
       question: clean.question,
+      explanation: clean.explanation,
       scheduledOpenAt: opens instanceof Date && !opensNow ? opens : null,
       closeAfterMinutes: clean.minutes,
       openedAt: opensNow ? now : null,
@@ -387,7 +420,7 @@ export function createPollOps({
       if (existing) db.delete(pollOption).where(eq(pollOption.pollId, id)).run();
       if (clean.options.length) {
         db.insert(pollOption)
-          .values(clean.options.map((label, position) => ({ pollId: id, label, position })))
+          .values(clean.options.map((label, position) => ({ pollId: id, label, position, correct: position === clean.correct })))
           .run();
       }
       return id;
@@ -424,13 +457,20 @@ export function createPollOps({
       throw new DomainError("poll.clears-votes", `This clears ${votes} Vote${votes === 1 ? "" : "s"}.`);
     }
     db.transaction(() => {
-      db.update(pollTable).set({ question: clean.question }).where(eq(pollTable.id, row.id)).run();
+      db.update(pollTable)
+        .set({ question: clean.question, explanation: clean.explanation })
+        .where(eq(pollTable.id, row.id))
+        .run();
       if (answersChange) {
         db.delete(voteTable).where(eq(voteTable.pollId, row.id)).run();
         db.delete(pollOption).where(eq(pollOption.pollId, row.id)).run();
         db.insert(pollOption)
-          .values(clean.options.map((label, position) => ({ pollId: row.id, label, position })))
+          .values(clean.options.map((label, position) => ({ pollId: row.id, label, position, correct: position === clean.correct })))
           .run();
+      } else {
+        for (const [i, o] of before.entries()) {
+          db.update(pollOption).set({ correct: i === clean.correct }).where(eq(pollOption.id, o.id)).run();
+        }
       }
     });
     changed(courseId, row.id, "all", true);
@@ -503,7 +543,14 @@ export function createPollOps({
       const source = view(courseId, pollId, "lecturer");
       const topicId = readTopic(courseId, source.topicId).archived ? undefined : source.topicId;
       if (topicId === undefined) throw new DomainError("poll.topic-archived", "That Poll's Topic is archived.");
-      return writeWhole(courseId, { topicId, question: source.question, options: source.options.map((o) => o.label) });
+      const correct = source.options.findIndex((o) => o.id === source.correctOptionId);
+      return writeWhole(courseId, {
+        topicId,
+        question: source.question,
+        options: source.options.map((o) => o.label),
+        correctOption: correct === -1 ? null : correct,
+        explanation: source.explanation,
+      });
     },
 
     vote(pollId, rosterEntryId, optionId) {

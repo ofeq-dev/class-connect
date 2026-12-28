@@ -122,6 +122,7 @@ There is exactly one Lecturer account. It can run several Courses.
 | FR-FB-11 | A Poll must open and close by hand, on a schedule, or both; the latest action wins. Several Polls may be open at once. A closed Poll can't reopen (the Lecturer copies it instead). |
 | FR-FB-12 | Any claimed Student must be able to Vote with one tap, once per Roster entry, and change the Vote while the Poll is open. |
 | FR-FB-13 | The Lecturer must see live totals only, never who voted for what. Closing a Poll only ends voting; Students and the projector see the totals only once the Lecturer chooses **Share results** on the closed Poll, which can't be undone. A Poll closed on its timer is not shared. |
+| FR-FB-13a | The Lecturer may mark one answer of a Poll as correct and add an explanation of up to 500 characters. Until **Share results**, nothing a Student or the projector receives shows that the Poll has a correct answer. Changing either keeps the Votes. |
 | FR-FB-14 | A Poll that opens while the Student app is open must show a badge on the Polls tab and a banner; the app never switches tab on its own. |
 | FR-FB-15 | Past Polls must be browsable by Topic. |
 

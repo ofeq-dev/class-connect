@@ -324,6 +324,7 @@ classDiagram
     id
     topic_id
     question
+    explanation
     scheduled_open_at
     close_after_minutes
     opened_at
@@ -335,6 +336,7 @@ classDiagram
     poll_id
     label
     position
+    correct
   }
   class vote {
     <<table>>

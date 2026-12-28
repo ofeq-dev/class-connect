@@ -254,6 +254,7 @@ The brief's features as stories, each pointing at its use case.
 **Alternative flows**
 - 1a. The Poll is prepared in advance, to open at a set time and/or close after N minutes. The Clock opens and closes it.
 - 1b. "Later" saves an incomplete draft; it can't open until it has a question and two options.
+- 1c. The Lecturer ticks the correct answer and may add why. Students and the projector see both only after step 4.
 - 2a. The Lecturer turns on **Show QR** in the header: the Poll stays, with a small QR and count in the corner for latecomers.
 - 3a. A closed Poll can't reopen; the Lecturer copies it.
 - 4a. The Lecturer doesn't share: Students see the Poll as closed, with their own Vote and "Results not shared".

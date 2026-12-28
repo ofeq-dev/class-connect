@@ -192,9 +192,9 @@ const ASSIGNMENT_COMMENTS: (SeedComment & { day: number })[] = [
 ];
 
 /** A closed, shared Poll in each of the first three past Sessions (the fourth is scripted in `seedDemo`). */
-const PAST_POLLS: { min: number; question: string; options: string[] }[] = [
+const PAST_POLLS: { min: number; question: string; options: string[]; correctOption?: number; explanation?: string }[] = [
   { min: 50, question: "How much software engineering have you done before?", options: ["None", "A course project", "An internship", "A job"] },
-  { min: 60, question: "Which is a non-functional requirement?", options: ["Users can reset a password", "Pages load in under 2 s", "Admins can export a report"] },
+  { min: 60, question: "Which is a non-functional requirement?", options: ["Users can reset a password", "Pages load in under 2 s", "Admins can export a report"], correctOption: 1, explanation: "It says how well the system must work. The other two say what it does." },
   { min: 55, question: "Is the bike-share payment system an actor?", options: ["Yes, a supporting actor", "No, it's inside the system", "Not sure"] },
 ];
 
@@ -427,9 +427,9 @@ export async function seedDemo(deps: SeedDeps, options: SeedOptions): Promise<Se
   };
 
   /** A Poll run in class: opened, voted on by most of those present, closed and its results shared. */
-  const runPoll = (courseId: number, session: Session, topicId: number, minute: number, poll: { question: string; options: string[] }, roster: RosterEntry[], seedN: number) => {
+  const runPoll = (courseId: number, session: Session, topicId: number, minute: number, poll: { question: string; options: string[]; correctOption?: number; explanation?: string }, roster: RosterEntry[], seedN: number) => {
     at(local(session.date, session.start, minute));
-    const made = feedback.createPoll(courseId, { topicId, question: poll.question, options: poll.options, opensAt: "now" });
+    const made = feedback.createPoll(courseId, { topicId, question: poll.question, options: poll.options, correctOption: poll.correctOption, explanation: poll.explanation, opensAt: "now" });
     roster.forEach((e, i) => {
       if ((i + seedN) % 4 === 3 || !attendance.isPresent(session.id, e.id)) return;
       // Lean towards one answer so the bars aren't flat.

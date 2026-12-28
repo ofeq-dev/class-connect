@@ -4,7 +4,7 @@ import { Link } from "react-router";
 import { api, ok } from "../api";
 import { useStudentPolls } from "./queries";
 import { usePageTitle } from "../ui/Page";
-import { Stamp, Status } from "../ui/marks";
+import { CorrectMark, Stamp, Status } from "../ui/marks";
 
 type Polls = NonNullable<ReturnType<typeof useStudentPolls>["data"]>;
 type Poll = Polls["open"][number];
@@ -155,12 +155,14 @@ function ClosedPoll({ poll }: { poll: Poll }) {
               <span dir="auto">
                 {o.label}
                 {mine === o.id && " · your Vote"}
+                {poll.correctOptionId === o.id && <CorrectMark />}
               </span>
               {pct !== null && <b>{pct}%</b>}
             </div>
           );
         })}
       </div>
+      {poll.explanation && <p className="st-poll-why" dir="auto">{poll.explanation}</p>}
       <p className="st-poll-foot">{poll.shared ? plural(poll.votes ?? 0, "Vote") : "Results not shared"}</p>
     </div>
   );
