@@ -155,6 +155,13 @@
       "when": 1798151801032,
       "tag": "0021_poll_correct_answer",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "6",
+      "when": 1798458017436,
+      "tag": "0022_graded_assignments",
+      "breakpoints": true
     }
   ]
 }

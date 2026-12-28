@@ -6,7 +6,9 @@ import type { Db } from "../db";
 import {
   classSummary,
   draftCriteria,
+  draftRubric,
   type ClassSummaryInput,
+  type GradeSubmissionInput,
   reviewSubmission,
   type ReviewSubmissionInput,
 } from "../homework";
@@ -143,6 +145,23 @@ function derivedReview({ criteria, text }: ReviewSubmissionInput) {
   };
 }
 
+/** A graded draft: the derived levels as points (none, half or all of them). */
+function derivedGrade({ instructions, criteria, text }: GradeSubmissionInput) {
+  const share = { "Not yet": 0, Partly: 0.5, "Got it": 1 } as const;
+  const { criteria: levels } = derivedReview({ instructions, criteria: criteria.map((c) => c.label), text });
+  return {
+    criteria: levels.map(({ level, ...rest }, i) => ({ ...rest, points: criteria[i]!.points * share[level] })),
+  };
+}
+
+const GENERIC_RUBRIC = {
+  criteria: [
+    { label: "Answers every part", points: 40, guidance: "10 points off for each part left out." },
+    { label: "Correct and well explained", points: 40, guidance: "Half the points for a right idea with no reason." },
+    { label: "Clear writing", points: 20, guidance: "2 points off for each mistake that makes a sentence hard to follow." },
+  ],
+};
+
 const GENERIC_MISTAKES = [
   (c: string) => `${c}: several answers name the idea without a concrete example from the brief.`,
   (c: string) => `${c}: answers are often too vague to check, such as "fast" or "easy" with no number.`,
@@ -187,6 +206,8 @@ export function scriptRehearsalReplies(gateway: ScriptedGateway, fixtures: Rehea
     input.criteria.length === fixtures.reviewCriteriaCount ? fixtures.classSummary : genericClassSummary(input),
   );
   gateway.reply(draftCriteria.name, fixtures.draftCriteria);
+  gateway.reply("gradeSubmission", derivedGrade);
+  gateway.reply(draftRubric.name, GENERIC_RUBRIC);
 }
 
 /**

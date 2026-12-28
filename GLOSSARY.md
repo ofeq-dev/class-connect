@@ -136,7 +136,19 @@ _Avoid_: Rubric item, question (as the thing judged), mark, "Q1"
 
 **Review**:
 The judgement of one Submission: for every Criterion, a level, the evidence for it and feedback. It starts as an automatic draft. Students see it only after Share reviews.
-_Avoid_: Grade, marking, feedback (as the whole)
+_Avoid_: Marking, feedback (as the whole)
+
+**Graded Assignment**:
+An Assignment whose Reviews give a Grade. Each Criterion has points, adding up to 100, and can say what earns them. The Lecturer can add an **answer key**, with any rules for the review run to follow; Students never see it, or what earns the points. Its levels follow from the points: all of them is Got it, none is Not yet, anything between is Partly.
+_Avoid_: Test, scored assignment
+
+**Grade**:
+A Review's number out of 100 on a Graded Assignment. The app adds it up from the points on each Criterion; the Lecturer can give a different one. AI suggests points, never the Grade.
+_Avoid_: Score, mark (as the number)
+
+**Surprising grade**:
+A Grade 20 or more away from the Student's usual one, which is the middle of at least two earlier Checked Grades in the Course. It is listed first so the Lecturer looks at it. Only the Lecturer sees this.
+_Avoid_: Outlier, anomaly, wrong grade
 
 **Checked**:
 A Review the Lecturer has looked at and saved or approved, rather than left as an automatic draft. Reviews can be shared while some are unchecked, but the Lecturer is told first.

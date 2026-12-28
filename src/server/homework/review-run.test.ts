@@ -95,7 +95,7 @@ describe("Starting a review run", () => {
 });
 
 describe("Draft Reviews", () => {
-  it("drafts a level, an evidence quote and feedback per Criterion, with no overall mark", async () => {
+  it("drafts a level, an evidence quote and feedback per Criterion, with no grade", async () => {
     homework().startReviewRun(assignmentId);
     await t.jobs.runDue();
     const v = view();
@@ -108,6 +108,7 @@ describe("Draft Reviews", () => {
     expect(first.levels[0]).toEqual({
       criterionId: v.criteria[0]!.id,
       level: "partly",
+      points: null,
       evidence: "The librarian is the primary actor",
       feedback: "Feedback on Criterion 1.",
     });

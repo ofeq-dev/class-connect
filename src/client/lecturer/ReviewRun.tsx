@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
-import { LEVEL_LABEL, LEVELS } from "../../shared/homework";
+import { FULL_GRADE, isPoints, LEVEL_LABEL, LEVELS, sumPoints } from "../../shared/homework";
 import { api, ok } from "../api";
 import { Time } from "../Time";
 import { Actions } from "../ui/Dialog";
@@ -14,6 +14,9 @@ type SubmissionData = AssignmentData["submissions"][number];
 type ReviewData = SubmissionData["review"];
 type LevelData = ReviewData["levels"][number];
 type Level = LevelData["level"];
+
+/** Points as typed, with a decimal comma or point; NaN when it isn't a number. */
+const toPoints = (typed: string) => (typed.trim() ? Number(typed.trim().replace(",", ".")) : NaN);
 
 const percent = (x: number) => `${Math.round(x * 100)}%`;
 
@@ -85,7 +88,11 @@ export function ReviewRun({ courseId, data }: { courseId: string; data: Assignme
   const run = data.reviewRun;
   const unreviewed = data.submissions.filter((s) => s.review.status === "not-started").length;
   const past = data.state !== "open";
-  const subs = data.submissions;
+  // Surprising grades first, each group in the order it was handed in.
+  const subs = [...data.submissions].sort((a, b) => Number(!!b.review.surprise) - Number(!!a.review.surprise));
+  const reviewed = subs.filter((s) => s.review.grade !== null);
+  const surprising = reviewed.filter((s) => s.review.surprise).length;
+  const noHistory = reviewed.filter((s) => s.review.usualGrade === null).length;
   const openIndex = subs.findIndex((s) => s.id === open);
   /** After a save or Looks right, the next Student, or close at the end. */
   const advance = () => setOpen(subs[openIndex + 1]?.id ?? null);
@@ -136,6 +143,14 @@ export function ReviewRun({ courseId, data }: { courseId: string; data: Assignme
             (m, i) => m.error && <p key={i} className="error">{m.error.message}</p>,
           )}
 
+          {reviewed.length > 0 && (
+            <p className="hint">
+              {surprising > 0 && <b>{surprising === 1 ? "1 surprising grade is" : `${surprising} surprising grades are`} listed first. </b>}
+              {noHistory > 0 &&
+                `${noHistory === 1 ? "1 Student has" : `${noHistory} Students have`} too few earlier grades to compare with. `}
+              A grade that isn’t flagged can still be wrong, so check every Review.
+            </p>
+          )}
           {subs.length === 0 ? (
             <p className="empty">Nothing handed in yet. Students hand in from the Assignment on their phone’s Today tab.</p>
           ) : (
@@ -146,6 +161,7 @@ export function ReviewRun({ courseId, data }: { courseId: string; data: Assignme
                     <th scope="col">Student</th>
                     <th scope="col">Handed in</th>
                     <th scope="col">Review</th>
+                    {data.graded && <th scope="col">Grade</th>}
                     <th scope="col"><span className="vh">Actions</span></th>
                   </tr>
                 </thead>
@@ -170,6 +186,23 @@ export function ReviewRun({ courseId, data }: { courseId: string; data: Assignme
                             {r.status === "drafted" && r.author === "lecturer" && <span className="muted small"> by hand</span>}
                             {r.error && <div className="error small">{r.error}</div>}
                           </td>
+                          {data.graded && (
+                            <td className="num">
+                              {r.grade !== null && (
+                                <b>
+                                  {r.grade}
+                                  <span className="hw-of"> of {FULL_GRADE}</span>
+                                </b>
+                              )}
+                              {r.gradeOverride !== null && <span className="muted small"> set by you</span>}
+                              {r.surprise && (
+                                <div className="small">
+                                  <span className="chip c-warn">{r.surprise === "lower" ? "Lower" : "Higher"} than usual</span>{" "}
+                                  usually about {Math.round(r.usualGrade!)}
+                                </div>
+                              )}
+                            </td>
+                          )}
                           <td className="hw-act">
                             {r.status === "failed" && (
                               <button className="btn sm" disabled={retry.isPending} onClick={() => retry.mutate(s.id)}>
@@ -202,7 +235,7 @@ export function ReviewRun({ courseId, data }: { courseId: string; data: Assignme
                         </tr>
                         {open === s.id && (
                           <tr className="hw-editor-row">
-                            <td colSpan={4} id={`review-${s.id}`}>
+                            <td colSpan={data.graded ? 5 : 4} id={`review-${s.id}`}>
                               <ReviewEditor
                                 key={s.id}
                                 courseId={courseId}
@@ -250,12 +283,18 @@ function ReviewEditor(props: {
   const { data, submission } = props;
   const review = submission.review;
   const { routes, param, settle } = useRoutes(props.courseId, data.id);
+  const [override, setOverride] = useState(review.gradeOverride?.toString() ?? "");
+  // Points as typed, by Criterion, so a half-typed "7." isn't lost.
+  const [typed, setTyped] = useState<string[]>(() =>
+    data.criteria.map((c) => review.levels.find((l) => l.criterionId === c.id)?.points?.toString() ?? ""),
+  );
   const [levels, setLevels] = useState<LevelData[]>(() =>
     data.criteria.map(
       (c) =>
         review.levels.find((l) => l.criterionId === c.id) ?? {
           criterionId: c.id,
           level: "partly",
+          points: null,
           evidence: "",
           feedback: "",
         },
@@ -264,7 +303,16 @@ function ReviewEditor(props: {
   const [dirty, setDirty] = useState(false);
   const subParam = { ...param, submissionId: String(submission.id) };
   const save = useMutation({
-    mutationFn: async () => ok(await routes.submissions[":submissionId"].review.$put({ param: subParam, json: { levels } })),
+    mutationFn: async () =>
+      ok(
+        await routes.submissions[":submissionId"].review.$put({
+          param: subParam,
+          json: {
+            levels: levels.map((l, i) => ({ ...l, points: data.graded ? toPoints(typed[i]!) : undefined })),
+            gradeOverride: override.trim() ? toPoints(override) : undefined,
+          },
+        }),
+      ),
     onSuccess: (a) => {
       settle(a);
       props.onDone();
@@ -282,6 +330,7 @@ function ReviewEditor(props: {
     setDirty(true);
   };
   const { errors, check, clear, fieldId } = useFormErrors<string>();
+  const sum = sumPoints(typed.map((x) => ({ points: toPoints(x) || 0 })));
   const canLookRight = review.status === "drafted" && !review.checkedAt && !dirty;
   const headingId = `review-heading-${submission.id}`;
 
@@ -293,9 +342,16 @@ function ReviewEditor(props: {
       onKeyDown={escapeTo(props.onClose)}
       onSubmit={(e) => {
         e.preventDefault();
-        const rules = Object.fromEntries(
-          levels.map((l, i) => [`feedback-${i}`, !l.feedback.trim() && "Write the feedback for this Criterion."]),
-        );
+        const rules: Record<string, string | false> = {};
+        for (const [i, l] of levels.entries()) {
+          const most = data.criteria[i]!.maxPoints;
+          if (most !== null) {
+            rules[`points-${i}`] = !isPoints(toPoints(typed[i]!), most) && `Give 0 to ${most} points, in whole or half points.`;
+          }
+          rules[`feedback-${i}`] = !l.feedback.trim() && "Write the feedback for this Criterion.";
+        }
+        rules.grade =
+          !!override.trim() && !isPoints(toPoints(override), FULL_GRADE) && `Give a grade from 0 to ${FULL_GRADE}, in whole or half points.`;
         if (check(rules)) save.mutate();
       }}
     >
@@ -327,15 +383,39 @@ function ReviewEditor(props: {
           {data.criteria.map((c, i) => (
             <fieldset key={c.id} className="field">
               <legend dir="auto">{c.label}</legend>
-              <Field label="Level">
-                {(a11y) => (
-                  <select {...a11y} value={levels[i]!.level} onChange={(e) => set(i, { level: e.target.value as Level })}>
-                    {LEVELS.map((l) => (
-                      <option key={l} value={l}>{LEVEL_LABEL[l]}</option>
-                    ))}
-                  </select>
-                )}
-              </Field>
+              {c.maxPoints !== null ? (
+                <Field
+                  label={`Points of ${c.maxPoints}`}
+                  id={fieldId(`points-${i}`)}
+                  hint={c.guidance || undefined}
+                  error={errors[`points-${i}`]}
+                >
+                  {(a11y) => (
+                    <input
+                      {...a11y}
+                      type="text"
+                      inputMode="decimal"
+                      className="hw-points num"
+                      value={typed[i]}
+                      onChange={(e) => {
+                        setTyped((ts) => ts.map((x, j) => (j === i ? e.target.value : x)));
+                        setDirty(true);
+                        clear(`points-${i}`);
+                      }}
+                    />
+                  )}
+                </Field>
+              ) : (
+                <Field label="Level">
+                  {(a11y) => (
+                    <select {...a11y} value={levels[i]!.level} onChange={(e) => set(i, { level: e.target.value as Level })}>
+                      {LEVELS.map((l) => (
+                        <option key={l} value={l}>{LEVEL_LABEL[l]}</option>
+                      ))}
+                    </select>
+                  )}
+                </Field>
+              )}
               <Field label="Evidence" hint="A short quote from the Submission.">
                 {(a11y) => (
                   <textarea {...a11y} dir="auto" rows={2} value={levels[i]!.evidence} onChange={(e) => set(i, { evidence: e.target.value })} />
@@ -357,6 +437,35 @@ function ReviewEditor(props: {
               </Field>
             </fieldset>
           ))}
+          {data.graded && (
+            <div className="hw-total">
+              <p>
+                Points add up to <b className="num">{sum} of {FULL_GRADE}</b>
+                {review.usualGrade !== null && <span className="meta num"> · usually about {Math.round(review.usualGrade)}</span>}
+              </p>
+              <Field
+                label="Give a different grade (optional)"
+                hint="Leave empty to use the points."
+                id={fieldId("grade")}
+                error={errors.grade}
+              >
+                {(a11y) => (
+                  <input
+                    {...a11y}
+                    type="text"
+                    inputMode="decimal"
+                    className="hw-points num"
+                    value={override}
+                    onChange={(e) => {
+                      setOverride(e.target.value);
+                      setDirty(true);
+                      clear("grade");
+                    }}
+                  />
+                )}
+              </Field>
+            </div>
+          )}
         </div>
       </div>
       {(save.error ?? looksRight.error) && <p className="error">{(save.error ?? looksRight.error)!.message}</p>}

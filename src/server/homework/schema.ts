@@ -10,6 +10,10 @@ export const assignment = sqliteTable(
     courseId: integer("course_id").notNull(),
     title: text("title").notNull(),
     instructions: text("instructions").notNull(),
+    /** Graded out of 100: every Criterion has max_points, and they add up to 100. */
+    graded: integer("graded", { mode: "boolean" }).notNull().default(false),
+    /** The Lecturer's answer key and notes for grading. Never shown to a Student. */
+    gradingNotes: text("grading_notes").notNull().default(""),
     dueAt: integer("due_at", { mode: "timestamp_ms" }).notNull(),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     /** Set once by Share reviews: every Review and the class summary go out, and Help opens. */
@@ -30,6 +34,10 @@ export const criterion = sqliteTable(
       .notNull()
       .references(() => assignment.id, { onDelete: "cascade" }),
     label: text("label").notNull(),
+    /** On a graded Assignment only. */
+    maxPoints: integer("max_points"),
+    /** What earns the points. Never shown to a Student. */
+    guidance: text("guidance").notNull().default(""),
     /** 0-based order within the Assignment. */
     position: integer("position").notNull(),
   },
@@ -103,9 +111,11 @@ export const review = sqliteTable("review", {
   checkedAt: integer("checked_at", { mode: "timestamp_ms" }),
   /** When the Student could first see it: at Share reviews, or on its own for a Late one after. */
   releasedAt: integer("released_at", { mode: "timestamp_ms" }),
+  /** The grade the Lecturer gave instead of the sum of the points; null when it is the sum. */
+  gradeOverride: real("grade_override"),
 });
 
-/** One per Criterion of a Review. There is no overall mark. */
+/** One per Criterion of a Review. The grade of a graded one is worked out from these when read. */
 export const reviewLevel = sqliteTable(
   "review_level",
   {
@@ -117,6 +127,8 @@ export const reviewLevel = sqliteTable(
       .references(() => criterion.id, { onDelete: "cascade" }),
     /** not-yet | partly | secure (secure is Got it) */
     level: text("level").notNull(),
+    /** On a graded Assignment, in halves; the level is then worked out from it. */
+    points: real("points"),
     evidence: text("evidence").notNull(),
     feedback: text("feedback").notNull(),
   },

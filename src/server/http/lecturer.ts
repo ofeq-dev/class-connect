@@ -6,6 +6,7 @@ import type { SessionChanges } from "../course";
 import { NotFoundError } from "../errors";
 import { COMMENT_STATUSES, isOpen, TIMINGS, type CommentStatus, type Timing } from "../../shared/feedback";
 import type { CommentFilter, PollInput } from "../feedback";
+import type { CriterionInput } from "../homework";
 import { verifyPassword } from "../lecturer-auth";
 import { streamLiveEvents } from "../live-events";
 import { DAILY_LIMIT } from "../llm";
@@ -16,6 +17,7 @@ const THIRTY_DAYS = 60 * 60 * 24 * 30;
 
 type Body = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === "string" ? v : "");
+const num = (v: unknown) => (typeof v === "number" ? v : undefined);
 const optStr = (v: unknown) => (typeof v === "string" ? v : undefined);
 
 /**
@@ -29,7 +31,14 @@ const assignmentBody = (b: Body) => ({
   title: str(b.title),
   instructions: str(b.instructions),
   dueAt: str(b.dueAt),
-  criteria: Array.isArray(b.criteria) ? b.criteria.map(str) : [],
+  /** Each a label, or with points and guidance on a graded Assignment. */
+  criteria: (Array.isArray(b.criteria) ? b.criteria : []).map((c): string | CriterionInput => {
+    if (!c || typeof c !== "object") return str(c);
+    const o = c as Body;
+    return { label: str(o.label), points: num(o.points), guidance: str(o.guidance) };
+  }),
+  graded: b.graded === true,
+  gradingNotes: str(b.gradingNotes),
 });
 
 /** The Diagnostics flag on attendance routes: ?diagnostics=1 adds IPs, blocks and device IDs. */
@@ -41,10 +50,12 @@ const reviewBody = (b: Body) => ({
     return {
       criterionId: Number(o.criterionId),
       level: str(o.level),
+      points: num(o.points),
       evidence: str(o.evidence),
       feedback: str(o.feedback),
     };
   }),
+  gradeOverride: num(b.gradeOverride),
 });
 
 /** A Poll form as sent: opensAt is "now", an ISO time, or absent (a draft). */
@@ -503,6 +514,15 @@ export function lecturerRoutes(deps: AppDeps) {
         return c.json({ criteria: await deps.homework.draftCriteria(c.req.valid("json")) });
       },
     )
+    .post(
+      "/courses/:courseId/assignments/draft-rubric",
+      requireLecturer,
+      json((b) => ({ title: str(b.title), instructions: str(b.instructions), gradingNotes: str(b.gradingNotes) })),
+      async (c) => {
+        ownCourse(c);
+        return c.json({ criteria: await deps.homework.draftRubric(c.req.valid("json")) });
+      },
+    )
     .get("/courses/:courseId/assignments/:assignmentId", requireLecturer, (c) => c.json(ownAssignment(c)))
     .put("/courses/:courseId/assignments/:assignmentId", requireLecturer, json(assignmentBody), (c) => {
       const { courseId, id } = ownAssignment(c);
@@ -523,7 +543,9 @@ export function lecturerRoutes(deps: AppDeps) {
       json(reviewBody),
       (c) =>
         c.json(
-          deps.homework.editReview(ownAssignment(c).id, idParam(c, "submissionId"), c.req.valid("json").levels),
+          deps.homework.editReview(ownAssignment(c).id, idParam(c, "submissionId"), c.req.valid("json").levels, {
+            gradeOverride: c.req.valid("json").gradeOverride,
+          }),
         ),
     )
 
