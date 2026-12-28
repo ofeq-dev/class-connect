@@ -4,6 +4,8 @@ Both WSL distros are on the same PC (workhorse) and share one network, so only o
 
 Never shut `Ubuntu` down as part of this: other things still watch it. The old copy stays there stopped, disabled and complete, as the rollback.
 
+**Done on 28 December 2026**, at 15:28, with 3 seconds offline. Section 5 is still the way back.
+
 ## What moves
 
 | Part | Where, in both distros |
@@ -51,7 +53,7 @@ Agree the time first. Not during a class, and not while a deploy is running (`gh
 - `https://cc.ofeq.dev/healthz` and `https://cc1.ofeq.dev/healthz` show the SHA; the login page loads.
 - `class-connect.service` runs in `dev` and is inactive in `Ubuntu`.
 - One backup: `sudo systemctl start class-connect-backup.service`; the new file opens and its counts match.
-- One deploy: re-run the last `deploy` job on GitHub. It must run on the new runner and end with `live: <sha>`.
+- One deploy: re-run the last `deploy` job on GitHub. It must run on the new runner and end with `live: <sha>`. Also check that the log has no `restart command failed` and that `systemctl show class-connect -p ActiveEnterTimestamp` changed: a re-run of the live release goes green without a restart.
 
 ## 5. Roll back
 
@@ -63,3 +65,13 @@ After it, `dev` has the newer data:
 2. Make a backup-API copy of `/var/lib/class-connect/app.db`, and copy it and `files/` to `Ubuntu`. There, move the old `app.db`, `-wal` and `-shm` aside first: an old WAL next to a new database corrupts it.
 3. **[Ubuntu]** `sudo systemctl enable --now class-connect.service cloudflared.service class-connect-backup.timer class-connect-health.timer`, the runner, and `systemctl --user enable --now cloudflared-cc1.service`.
 4. Stop and disable the two tunnel units in `dev`.
+
+## Notes on the sandbox
+
+The app, the backup and the runner run as josh, but can't see josh's home, the Windows drives (except D: for backups) or other processes. Three things that broke on the way, all handled in `deploy/`:
+
+- `/mnt/wsl` must stay visible, or there is no DNS (`/etc/resolv.conf` points into it).
+- With `PrivatePIDs`, `systemctl` works only over D-Bus: `SYSTEMCTL_FORCE_BUS=1` in the runner's drop-in, kept by the sudoers rule.
+- With `PrivatePIDs`, Node must not be process 1, or it ignores the stop signal and each restart takes 90 seconds.
+
+`deploy/setup-home-server.sh` does not install the health timer, the tunnel unit or the runner's drop-in. After a rebuild with it, install those by hand.

@@ -25,7 +25,10 @@ Environment=FILES_DIR=/var/lib/class-connect/files
 EnvironmentFile=/etc/class-connect.env
 # Migrations apply at startup, then it listens on 127.0.0.1 only; the tunnel is the only way in.
 # Adjust the node path if Node is not installed at /usr/bin/node.
-ExecStart=/usr/bin/node dist/server/main.js
+# The shell stays as process 1 of the private PID namespace (PrivatePIDs below). Node must not be it:
+# Linux ignores SIGTERM for process 1 without a handler, and every stop would take 90 s.
+ExecStart=/bin/sh -c '/usr/bin/node dist/server/main.js; exit $?'
+SuccessExitStatus=143
 Restart=always
 RestartSec=2
 OOMScoreAdjust=-600
