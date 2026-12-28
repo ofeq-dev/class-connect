@@ -28,9 +28,10 @@ jobs:
   # Every push to master deploys (#19). The self-hosted runner on the home server makes only
   # outbound connections; scripts/deploy.sh builds the commit there, checks it again, switches
   # and rolls back if /healthz doesn't report the new SHA.
+  # Skipped while the repo variable DEPLOY_PAUSED is "true": a deploy would start a paused site.
   deploy:
     needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.DEPLOY_PAUSED != 'true'
     runs-on: [self-hosted, wsl]
     concurrency:
       group: deploy
