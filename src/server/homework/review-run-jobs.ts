@@ -4,7 +4,9 @@ import type { Db } from "../db";
 import type { Job, Jobs } from "../jobs";
 import type { LlmGateway } from "../llm";
 import { classSummary as classSummaryTask } from "./class-summary-task";
-import type { Criterion, ReviewLevel } from "./index";
+import { levelOfPoints } from "../../shared/homework";
+import { gradeSubmission } from "./grade-task";
+import type { Criterion, LecturerCriterion, ReviewLevel } from "./index";
 import { reviewSubmission } from "./review-task";
 import {
   assignment as assignmentTable,
@@ -23,7 +25,7 @@ export interface ReviewRunContext {
   llm: LlmGateway;
   jobs: Jobs;
   assignmentRow(assignmentId: number): typeof assignmentTable.$inferSelect;
-  criteriaOf(assignmentId: number): Criterion[];
+  criteriaOf(assignmentId: number): LecturerCriterion[];
   runJobIds(runId: number): number[];
   reviewsOf(
     submissionIds: number[],
@@ -79,25 +81,42 @@ export function registerReviewRunJobs(ctx: ReviewRunContext) {
     db.update(reviewRun).set({ compareJobId: compare.id, classSummaryJobId: null }).where(eq(reviewRun.id, runId)).run();
   }
 
+  /** One LLM call for the draft. Graded, the level is worked out from the points the LLM gave. */
+  async function draftLevels(row: typeof assignmentTable.$inferSelect, text: string): Promise<ReviewLevel[]> {
+    const criteria = criteriaOf(row.id);
+    if (row.graded) {
+      const max = criteria.map((c) => c.maxPoints ?? 0);
+      const result = await llm.generate(gradeSubmission(max), {
+        instructions: row.instructions,
+        notes: row.gradingNotes,
+        criteria: criteria.map((c, i) => ({ label: c.label, points: max[i]!, guidance: c.guidance })),
+        text,
+      });
+      if (!result.ok) throw new Error(result.error.message);
+      return result.value.criteria.map((c, i) => ({
+        criterionId: criteria[i]!.id,
+        level: levelOfPoints(c.points, max[i]!),
+        ...c,
+      }));
+    }
+    const result = await llm.generate(reviewSubmission(criteria.length), {
+      instructions: row.instructions,
+      criteria: criteria.map((c) => c.label),
+      text,
+    });
+    if (!result.ok) throw new Error(result.error.message);
+    return result.value.levels.map((l, i) => ({ criterionId: criteria[i]!.id, points: null, ...l }));
+  }
+
   async function handleReviewSubmission(job: Job<"review.submission">) {
     const { runId, submissionId } = job.payload;
     const sub = db.select().from(submissionTable).where(eq(submissionTable.id, submissionId)).get();
     if (!sub) return jobs.fail(job, "The Submission is gone.");
     const row = assignmentRow(sub.assignmentId);
-    const criteria = criteriaOf(row.id);
-    const result = await llm.generate(reviewSubmission(criteria.length), {
-      instructions: row.instructions,
-      criteria: criteria.map((c) => c.label),
-      text: sub.text,
-    });
-    // Thrown, so Jobs queues it again; after its last attempt onFailed settles it.
-    if (!result.ok) throw new Error(result.error.message);
+    // A failure is thrown, so Jobs queues it again; after its last attempt onFailed settles it.
+    const levels = await draftLevels(row, sub.text);
     jobs.complete(job, () => {
-      writeReview(
-        submissionId,
-        result.value.levels.map((l, i) => ({ criterionId: criteria[i]!.id, ...l })),
-        "ai",
-      );
+      writeReview(submissionId, levels, "ai");
       settleDraft(runId, job.id, true);
     });
     publishProgress(row.courseId, row.id, runId);

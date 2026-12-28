@@ -1,4 +1,4 @@
-import { LEVEL_LABEL } from "../../shared/homework";
+import { FULL_GRADE, LEVEL_LABEL } from "../../shared/homework";
 import { Time } from "../Time";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
@@ -39,7 +39,7 @@ export function AssignmentPage() {
             {a.state !== "open" && " · past the due date"}
           </p>
           <p className="hw-instructions" dir="auto">{a.instructions}</p>
-          <CriteriaSection criteria={a.criteria} levels={a.review?.levels ?? null} />
+          <CriteriaSection criteria={a.criteria} levels={a.review?.levels ?? null} grade={a.review?.grade ?? null} />
 
           {a.submission && <HandedIn assignmentId={assignmentId} submission={a.submission} />}
           {a.canReplace ? (
@@ -169,11 +169,20 @@ type Levels = NonNullable<StudentAssignmentView["review"]>["levels"];
  * The Criteria as a numbered list. Once the Reviews are shared it becomes "Your Review": each
  * Criterion's level sits in its place, with the evidence and feedback under it.
  */
-function CriteriaSection({ criteria, levels }: { criteria: StudentAssignmentView["criteria"]; levels: Levels | null }) {
+function CriteriaSection({
+  criteria,
+  levels,
+  grade,
+}: {
+  criteria: StudentAssignmentView["criteria"];
+  levels: Levels | null;
+  grade: number | null;
+}) {
   const byId = new Map((levels ?? []).map((l) => [l.criterionId, l]));
   return (
     <section className="hw-crit-sec" aria-labelledby="hw-crit-h">
       <h2 className="st-h2" id="hw-crit-h">{levels ? "Your Review" : "Criteria"}</h2>
+      {grade !== null && <p className="hw-grade num"><b>{grade}</b> of {FULL_GRADE}</p>}
       <ol className="hw-criteria">
         {criteria.map((c) => {
           const l = byId.get(c.id);
@@ -181,7 +190,10 @@ function CriteriaSection({ criteria, levels }: { criteria: StudentAssignmentView
             <li key={c.id}>
               <span className="hw-crit">
                 <b dir="auto">{c.label}</b>
-                {l && <span className={`tag hw-level hw-${l.level}`}>{LEVEL_LABEL[l.level]}</span>}
+                {l && l.points === null && <span className={`tag hw-level hw-${l.level}`}>{LEVEL_LABEL[l.level]}</span>}
+                {c.maxPoints !== null && (
+                  <span className="tag hw-level num">{l ? `${l.points} of ${c.maxPoints}` : `${c.maxPoints} points`}</span>
+                )}
               </span>
               {l?.evidence && <q dir="auto">{l.evidence}</q>}
               {l?.feedback && <p dir="auto">{l.feedback}</p>}

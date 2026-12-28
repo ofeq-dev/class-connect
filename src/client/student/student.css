@@ -166,6 +166,8 @@
 .st-sec ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
 /* The Criteria: a numbered list; once the Reviews are shared each one's level sits beside it. */
 .hw-crit-sec { display: grid; gap: 8px; }
+.hw-grade { margin: 0; font-size: 20px; }
+.hw-grade b { font-family: var(--display); font-size: 40px; line-height: 1; }
 .hw-criteria { list-style: decimal; margin: 0; padding-inline-start: 1.6em; display: grid; gap: 12px; }
 .hw-criteria li::marker { font-weight: 800; }
 .hw-crit { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }

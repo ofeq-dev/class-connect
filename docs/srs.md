@@ -147,13 +147,16 @@ There is exactly one Lecturer account. It can run several Courses.
 | ID | Requirement |
 |---|---|
 | FR-HW-1 | The Lecturer must be able to set an Assignment on a Course with instructions, a due date and 3–5 Criteria. The LLM may draft Criteria for the Lecturer to edit. |
+| FR-HW-1a | The Lecturer may make an Assignment graded out of 100. It then has 1–10 Criteria, each with a whole number of points that together make exactly 100, optional guidance on what earns them, and an optional answer key. Students see each Criterion's points, never its guidance or the answer key. A new Assignment starts graded or not as the Course's newest one was. |
 | FR-HW-2 | A Student must be able to hand in one Submission per Assignment as pasted text or a PDF (text extracted in-app), and replace it until the due date. One handed in after the due date is accepted and marked Late. |
 
 **Review run**
 
 | ID | Requirement |
 |---|---|
-| FR-HW-3 | The Lecturer must be able to start a review run. Each Submission gets one structured LLM call producing, per Criterion, a level (Not yet / Partly / Got it), a short evidence quote and feedback. There is no overall mark. |
+| FR-HW-3 | The Lecturer must be able to start a review run. Each Submission gets one structured LLM call producing, per Criterion, a level (Not yet / Partly / Got it), a short evidence quote and feedback. Ungraded, there is no overall mark. |
+| FR-HW-3a | On a graded Assignment the call gives points per Criterion, in halves, instead of a level. The app must work out the level and the Grade from the points, never take them from the LLM. The Lecturer can change any points or give a different Grade, which is shown as theirs. |
+| FR-HW-3b | A Grade 20 or more away from the median of the Student's earlier Checked Grades in the Course (at least two) must be flagged to the Lecturer and listed first. Earlier Grades must not be sent to the LLM, and Students never see the flag. |
 | FR-HW-4 | The Lecturer must see the run's progress and a Retry on each Submission whose review failed after 3 attempts. Other Submissions are unaffected. |
 | FR-HW-5 | Once every Submission's review has settled, the app must compute similarity (fingerprints plus one batched embedding call) and one class summary (counts per Criterion and common mistakes), over the Reviews that succeeded. A successful Retry re-runs both. |
 | FR-HW-6 | The Lecturer must see Submission pairs above a similarity threshold, each with a score, both signals and the overlapping passages side by side. A pair never changes a level or blocks Share reviews. Students never see similarity. |

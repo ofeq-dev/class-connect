@@ -111,6 +111,97 @@ test("the review flow: Looks right, Edit Criteria, Share reviews and the Student
   await phoneContext.close();
 });
 
+test("a graded Assignment: points add up to 100, a surprising grade comes first, the Student sees the grade", async ({ page: lecturer, browser, baseURL }, info) => {
+  test.slow();
+  await signIn(lecturer);
+  const { courseId } = await demo();
+  const base = `/api/lecturer/courses/${courseId}/assignments`;
+  const phoneContext = await browser.newContext({ baseURL, viewport: { width: 390, height: 844 } });
+  const phone = await phoneContext.newPage();
+  await usePhone(phone);
+  const handIn = async (id: number) =>
+    expect((await phone.request.post(`/api/student/assignments/${id}/submission`, { data: { text: "He go to school every day." } })).ok()).toBe(true);
+  /** Hands in and saves a Review with these points for the two Criteria. */
+  const review = async (id: number, points: [number, number]) => {
+    await handIn(id);
+    const a = (await (await lecturer.request.get(`${base}/${id}`)).json()) as { criteria: { id: number }[]; submissions: { id: number }[] };
+    const levels = a.criteria.map((c, i) => ({ criterionId: c.id, points: points[i], evidence: "", feedback: "Good." }));
+    expect((await lecturer.request.put(`${base}/${id}/submissions/${a.submissions[0]!.id}/review`, { data: { levels } })).ok()).toBe(true);
+  };
+  // Two earlier Checked grades of 90. Each viewport has its own days, so neither sees the other's.
+  const offset = info.project.name === "390" ? 40 : 60;
+  const daysAgo = (n: number) => new Date(Date.now() - (offset - n) * 24 * 60 * 60 * 1000).toISOString();
+  for (const n of [1, 2]) {
+    const res = await lecturer.request.post(base, {
+      data: { title: `Unit ${n} ${info.project.name}`, instructions: "Write.", dueAt: daysAgo(n), graded: true,
+        criteria: [{ label: "Reading", points: 60 }, { label: "Writing", points: 40 }] },
+    });
+    await review(((await res.json()) as { id: number }).id, [60, 30]);
+  }
+
+  // The form says what the points add up to.
+  await lecturer.goto(`/lecturer/courses/${courseId}/assignments/new`);
+  await settle(lecturer);
+  const title = `Unit 3 ${info.project.name}`;
+  await lecturer.getByLabel("Grade out of 100").check();
+  await lecturer.getByLabel("Title").fill(title);
+  await lecturer.getByLabel("Instructions").fill("Write five sentences about your day.");
+  await lecturer.getByLabel("Answer key (optional)").fill("Ignore spelling.");
+  await lecturer.getByLabel("Criterion 1", { exact: true }).fill("Verbs");
+  await lecturer.getByLabel("Points for Criterion 1", { exact: true }).fill("60");
+  await lecturer.getByLabel("What earns the points for Criterion 1").fill("10 off for each wrong verb.");
+  await lecturer.getByLabel("Criterion 2", { exact: true }).fill("Full sentences");
+  await lecturer.getByLabel("Points for Criterion 2", { exact: true }).fill("30");
+  await lecturer.getByRole("button", { name: "Create Assignment" }).click();
+  await expect(lecturer.getByText("The points must add up to 100. They add up to 90 now.")).toBeVisible();
+  await axe(lecturer);
+  await lecturer.screenshot({ path: info.outputPath("graded-form.png"), fullPage: true });
+  await lecturer.getByLabel("Points for Criterion 2", { exact: true }).fill("40");
+  await expect(lecturer.getByText("100 of 100 points")).toBeVisible();
+
+  // Saved through the API with a due date in the past, so it can be reviewed now.
+  const res = await lecturer.request.post(base, {
+    data: { title, instructions: "Write.", dueAt: daysAgo(3), graded: true, gradingNotes: "Ignore spelling.",
+      criteria: [{ label: "Verbs", points: 60, guidance: "10 off for each wrong verb." }, { label: "Full sentences", points: 40 }] },
+  });
+  const { id } = (await res.json()) as { id: number };
+  await handIn(id);
+  await lecturer.goto(`/lecturer/courses/${courseId}/assignments/${id}`);
+  await settle(lecturer);
+  await lecturer.getByRole("button", { name: "Start review run" }).click();
+  const row = lecturer.locator(".hw-subs tbody tr").first();
+  await expect(row.getByText("Draft", { exact: true })).toBeVisible();
+  await row.getByRole("button", { name: /^Check / }).click();
+  const editor = lecturer.locator(".hw-editor");
+  await editor.getByLabel("Points of 60").fill("61");
+  await editor.getByRole("button", { name: "Save Review" }).click();
+  await expect(editor.getByText("Give 0 to 60 points, in whole or half points.")).toBeVisible();
+  await editor.getByLabel("Points of 60").fill("22.5");
+  await editor.getByLabel("Points of 40").fill("20");
+  await expect(editor.getByText("42.5 of 100")).toBeVisible();
+  await axe(lecturer);
+  await lecturer.screenshot({ path: info.outputPath("graded-editor.png"), fullPage: true });
+  await editor.getByRole("button", { name: "Save Review" }).click();
+  await expect(row).toContainText("42.5 of 100");
+  await expect(row).toContainText("Lower than usual");
+  await expect(row).toContainText("usually about 90");
+  await expect(lecturer.getByText("1 surprising grade is listed first.")).toBeVisible();
+  await axe(lecturer);
+  await lecturer.screenshot({ path: info.outputPath("graded-list.png"), fullPage: true });
+
+  expect((await lecturer.request.post(`${base}/${id}/release`, { data: {} })).ok()).toBe(true);
+  await phone.goto(`/assignments/${id}`);
+  await settle(phone);
+  const mine = phone.getByRole("region", { name: "Your Review" });
+  await expect(mine).toContainText("42.5 of 100");
+  await expect(mine).toContainText("22.5 of 60");
+  await expect(phone.getByText(/Ignore spelling|10 off|than usual/)).toHaveCount(0);
+  await axe(phone);
+  await phone.screenshot({ path: info.outputPath("graded-student.png"), fullPage: true });
+
+  await phoneContext.close();
+});
+
 test("New Assignment: one column, the reason Draft with AI is off, Create Assignment", async ({ page }) => {
   await signIn(page);
   const d = await demo();

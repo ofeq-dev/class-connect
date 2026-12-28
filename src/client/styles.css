@@ -572,6 +572,15 @@ span.chip { display: inline-block; min-block-size: 0; font-size: 13px; font-weig
 .hw-criteria-list { margin: 0; padding-inline-start: 1.6em; display: grid; gap: 6px; font-weight: 700; }
 .hw-criteria-edit { display: grid; gap: var(--s3); }
 .hw-criteria-edit legend .hint { font-weight: 400; }
+.hw-guidance { margin: 2px 0 0; font-weight: 400; font-size: 15px; white-space: pre-line; }
+input.hw-points { inline-size: 6.5em; flex: none; }
+@media (max-width: 500px) { .hw-criteria-inputs input.hw-points { inline-size: 5em; } }
+.hw-criteria-edit .check-row { border-block-start: 0; }
+.hw-criteria-inputs li:has(.hw-guidance-input) { flex-wrap: wrap; padding-block-end: var(--s3); }
+.hw-criteria-inputs .hw-guidance-input { flex: 1 0 100%; }
+.hw-total { display: grid; gap: var(--s3); border-block-start: var(--rule-w) solid var(--ink); padding-block-start: var(--s3); }
+.hw-total p { margin: 0; font-size: 18px; }
+.hw-of { font-weight: 400; }
 .hw-criteria-inputs li { border-block-start: 0; padding-block: 2px; }
 .hw-form .dt-input { inline-size: 100%; }
 /* The visually hidden Student name inside a row's button stays inside the button. */

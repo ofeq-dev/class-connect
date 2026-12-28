@@ -12,13 +12,12 @@ import { Plate } from "../ui/marks";
 import { Page } from "../ui/Page";
 import { AssignmentStateTag } from "./AssignmentStateTag";
 import { TrashIcon } from "./icons";
-import { useAssignment, useCourse, useCourseLive } from "./queries";
+import { CRITERIA_LIMITS, FULL_GRADE } from "../../shared/homework";
+import { useAssignment, useAssignments, useCourse, useCourseLive } from "./queries";
+import { splitEvenly, startsGraded } from "./assignment-form";
 import { ReviewRun } from "./ReviewRun";
 import { HelpTables, SharePanel } from "./SharePanel";
 import { AccountMenu, CourseMenu } from "./menus";
-
-const MIN = 3;
-const MAX = 5;
 
 type AssignmentData = NonNullable<ReturnType<typeof useAssignment>["data"]>;
 
@@ -27,14 +26,28 @@ interface Form {
   instructions: string;
   /** A datetime-local value, in the browser's time zone. */
   due: string;
-  criteria: string[];
+  graded: boolean;
+  gradingNotes: string;
+  criteria: CriterionForm[];
 }
+
+/** Points as typed; they and the guidance count only on a graded Assignment. */
+interface CriterionForm {
+  label: string;
+  points: string;
+  guidance: string;
+}
+
+const blankCriterion: CriterionForm = { label: "", points: "", guidance: "" };
+
 
 const formOf = (a: AssignmentData): Form => ({
   title: a.title,
   instructions: a.instructions,
   due: localInput(a.dueAt),
-  criteria: a.criteria.map((c) => c.label),
+  graded: a.graded,
+  gradingNotes: a.gradingNotes,
+  criteria: a.criteria.map((c) => ({ label: c.label, points: c.maxPoints?.toString() ?? "", guidance: c.guidance })),
 });
 
 /** The Assignment screen: New Assignment (one form), or an Assignment with its Submissions and Share reviews. */
@@ -46,6 +59,7 @@ export function AssignmentPage() {
 function NewAssignment() {
   const { courseId = "" } = useParams();
   const course = useCourse(courseId);
+  const assignments = useAssignments(courseId);
   const navigate = useNavigate();
   const back = `/lecturer/courses/${courseId}`;
   return (
@@ -60,13 +74,22 @@ function NewAssignment() {
       </header>
       <section className="rack">
         <div className="pad">
-          <AssignmentForm
-            courseId={courseId}
-            initial={{ title: "", instructions: "", due: "", criteria: ["", "", ""] }}
-            criteriaLocked={false}
-            onDone={(a) => void navigate(`${back}/assignments/${a.id}`, { replace: true })}
-            onCancel={() => void navigate(back)}
-          />
+          {!assignments.isPending && (
+            <AssignmentForm
+              courseId={courseId}
+              initial={{
+                title: "",
+                instructions: "",
+                due: "",
+                graded: startsGraded(assignments.data ?? []),
+                gradingNotes: "",
+                criteria: [blankCriterion, blankCriterion, blankCriterion],
+              }}
+              criteriaLocked={false}
+              onDone={(a) => void navigate(`${back}/assignments/${a.id}`, { replace: true })}
+              onCancel={() => void navigate(back)}
+            />
+          )}
         </div>
       </section>
     </Page>
@@ -195,8 +218,20 @@ function CriteriaPanel({ courseId, data, onEdit }: { courseId: string; data: Ass
       </Plate>
       <div className="pad hw-criteria-panel">
         <ol className="hw-criteria-list">
-          {data.criteria.map((c) => <li key={c.id} dir="auto">{c.label}</li>)}
+          {data.criteria.map((c) => (
+            <li key={c.id}>
+              <span dir="auto">{c.label}</span>
+              {c.maxPoints !== null && <span className="meta num"> · {c.maxPoints} points</span>}
+              {c.guidance && <p className="hw-guidance" dir="auto">{c.guidance}</p>}
+            </li>
+          ))}
         </ol>
+        {data.gradingNotes && (
+          <details>
+            <summary>Answer key</summary>
+            <p className="hw-instructions" dir="auto">{data.gradingNotes}</p>
+          </details>
+        )}
         <p className="hint">
           {data.releasedAt
             ? "Locked for good: the Reviews are shared."
@@ -212,8 +247,9 @@ function CriteriaPanel({ courseId, data, onEdit }: { courseId: string; data: Ass
 }
 
 /**
- * Title, instructions, due date and 3–5 Criteria with "Draft with AI". Creates an Assignment, or
- * edits one (in the Edit dialog), where locked Criteria are shown read-only.
+ * Title, instructions, due date and Criteria with "Draft with AI"; graded, each Criterion also has
+ * points (adding up to 100) and what earns them, and there's an answer key. Creates an Assignment,
+ * or edits one (in the Edit dialog), where what the Reviews were judged by is shown read-only.
  */
 function AssignmentForm(props: {
   courseId: string;
@@ -235,7 +271,9 @@ function AssignmentForm(props: {
         title: form.title,
         instructions: form.instructions,
         dueAt: form.due ? new Date(form.due).toISOString() : "",
-        criteria: form.criteria,
+        graded: form.graded,
+        gradingNotes: form.gradingNotes,
+        criteria: form.criteria.map((c) => ({ label: c.label, points: Number(c.points) || 0, guidance: c.guidance })),
       };
       return assignmentId
         ? ok(await routes[":assignmentId"].$put({ param: { courseId, assignmentId: String(assignmentId) }, json }))
@@ -249,30 +287,46 @@ function AssignmentForm(props: {
   });
 
   const draft = useMutation({
-    mutationFn: async () =>
-      ok(
-        await routes["draft-criteria"].$post({
-          param: { courseId },
-          json: { title: form.title, instructions: form.instructions },
-        }),
-      ),
-    onSuccess: ({ criteria }) => {
+    mutationFn: async (): Promise<CriterionForm[]> => {
+      const json = { title: form.title, instructions: form.instructions };
+      if (!form.graded) {
+        const { criteria } = await ok(await routes["draft-criteria"].$post({ param: { courseId }, json }));
+        return criteria.map((label) => ({ ...blankCriterion, label }));
+      }
+      const { criteria } = await ok(
+        await routes["draft-rubric"].$post({ param: { courseId }, json: { ...json, gradingNotes: form.gradingNotes } }),
+      );
+      return criteria.map((c) => ({ ...c, points: String(c.points) }));
+    },
+    onSuccess: (criteria) => {
+      clear("criteria");
       setForm((f) => ({ ...f, criteria }));
       return client.invalidateQueries({ queryKey: ["llm-usage"] });
     },
   });
 
   const edit = (changes: Partial<Form>) => setForm((f) => ({ ...f, ...changes }));
-  const setCriterion = (i: number, label: string) => edit({ criteria: form.criteria.map((c, j) => (j === i ? label : c)) });
+  const setCriterion = (i: number, changes: Partial<CriterionForm>) => {
+    edit({ criteria: form.criteria.map((c, j) => (j === i ? { ...c, ...changes } : c)) });
+    clear("criteria");
+  };
+  const { min, max } = CRITERIA_LIMITS[form.graded ? "graded" : "levels"];
+  const filled = form.criteria.filter((c) => c.label.trim());
+  const total = filled.reduce((sum, c) => sum + (Number(c.points) || 0), 0);
 
   const { errors, check, clear, fieldId } = useFormErrors<"title" | "due" | "criteria">();
   function submit(e: FormEvent) {
     e.preventDefault();
-    const filled = form.criteria.filter((c) => c.trim()).length;
+    const badPoints = filled.find((c) => !/^[1-9]\d*$/.test(c.points.trim()));
     const valid = check({
       title: !form.title.trim() && "Enter a title for the Assignment.",
       due: !form.due && "Choose the date and time it is due.",
-      criteria: !criteriaLocked && filled < MIN && `Write at least ${MIN} Criteria.`,
+      criteria:
+        !criteriaLocked &&
+        ((filled.length < min && `Write at least ${min} ${min === 1 ? "Criterion" : "Criteria"}.`) ||
+          (filled.length > max && `Keep to ${max} Criteria.`) ||
+          (form.graded && badPoints && `Give “${badPoints.label.trim()}” a whole number of points, at least 1.`) ||
+          (form.graded && total !== FULL_GRADE && `The points must add up to ${FULL_GRADE}. They add up to ${total} now.`)),
     });
     if (valid) save.mutate();
   }
@@ -317,16 +371,35 @@ function AssignmentForm(props: {
       </Field>
 
       <fieldset className="field hw-criteria-edit" aria-describedby={errors.criteria ? `${fieldId("criteria")}-error` : undefined}>
-        <legend>Criteria <span className="hint">({MIN}–{MAX})</span></legend>
+        <legend>Criteria <span className="hint">({min}–{max})</span></legend>
         {criteriaLocked ? (
           <>
             <ol className="hw-criteria-list">
-              {form.criteria.map((c, i) => <li key={i} dir="auto">{c}</li>)}
+              {form.criteria.map((c, i) => (
+                <li key={i}>
+                  <span dir="auto">{c.label}</span>
+                  {form.graded && <span className="meta num"> · {c.points} points</span>}
+                </li>
+              ))}
             </ol>
             <p className="hint">Locked while there are Reviews. Use Edit Criteria beside the list to discard them first.</p>
           </>
         ) : (
           <>
+            <label className="check-row">
+              <input type="checkbox" checked={form.graded} onChange={(e) => {
+                edit({ graded: e.target.checked });
+                clear("criteria");
+              }} />
+              <span>Grade out of {FULL_GRADE}</span>
+            </label>
+            {form.graded && (
+              <Field label="Answer key (optional)" hint="Add any rules to follow, such as “ignore spelling in part 2”. Students never see this.">
+                {(a11y) => (
+                  <textarea {...a11y} dir="auto" rows={3} value={form.gradingNotes} onChange={(e) => edit({ gradingNotes: e.target.value })} />
+                )}
+              </Field>
+            )}
             <div className="row">
               <button
                 type="button"
@@ -335,7 +408,7 @@ function AssignmentForm(props: {
                 aria-describedby={noInstructions ? "draft-ai-reason" : undefined}
                 onClick={async () => {
                   if (
-                    !form.criteria.some((c) => c.trim()) ||
+                    !filled.length ||
                     (await confirm({
                       title: "Replace the Criteria?",
                       body: "A fresh draft from the instructions replaces the Criteria you have now.",
@@ -360,31 +433,70 @@ function AssignmentForm(props: {
                     className="grow"
                     dir="auto"
                     aria-label={`Criterion ${i + 1}`}
-                    aria-invalid={errors.criteria && !c.trim() ? true : undefined}
-                    value={c}
-                    onChange={(e) => {
-                      setCriterion(i, e.target.value);
-                      clear("criteria");
-                    }}
+                    aria-invalid={errors.criteria && filled.length < min && !c.label.trim() ? true : undefined}
+                    value={c.label}
+                    onChange={(e) => setCriterion(i, { label: e.target.value })}
                   />
+                  {form.graded && (
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      className="hw-points num"
+                      placeholder="Points"
+                      aria-label={`Points for Criterion ${i + 1}`}
+                      value={c.points}
+                      onChange={(e) => setCriterion(i, { points: e.target.value })}
+                    />
+                  )}
                   <button
                     type="button"
                     className="ib bad"
                     aria-label={`Remove Criterion ${i + 1}`}
                     title="Remove"
-                    disabled={form.criteria.length <= MIN}
+                    disabled={form.criteria.length <= min}
                     onClick={() => edit({ criteria: form.criteria.filter((_, j) => j !== i) })}
                   >
                     <TrashIcon />
                   </button>
+                  {form.graded && (
+                    <textarea
+                      className="hw-guidance-input"
+                      dir="auto"
+                      rows={2}
+                      placeholder="What earns the points, and what loses some"
+                      aria-label={`What earns the points for Criterion ${i + 1}`}
+                      value={c.guidance}
+                      onChange={(e) => setCriterion(i, { guidance: e.target.value })}
+                    />
+                  )}
                 </li>
               ))}
             </ol>
-            {form.criteria.length < MAX && (
-              <button type="button" className="link" onClick={() => edit({ criteria: [...form.criteria, ""] })}>
-                + Criterion
-              </button>
-            )}
+            <div className="row">
+              {form.criteria.length < max && (
+                <button type="button" className="link" onClick={() => edit({ criteria: [...form.criteria, blankCriterion] })}>
+                  + Criterion
+                </button>
+              )}
+              {form.graded && (
+                <>
+                  <span className="grow" />
+                  <button
+                    type="button"
+                    className="link"
+                    disabled={filled.length === 0}
+                    onClick={() => {
+                      const points = splitEvenly(filled.length);
+                      edit({ criteria: filled.map((c, i) => ({ ...c, points: String(points[i]) })) });
+                      clear("criteria");
+                    }}
+                  >
+                    Split evenly
+                  </button>
+                  <b className="num" role="status">{total} of {FULL_GRADE} points</b>
+                </>
+              )}
+            </div>
             {errors.criteria && <p id={`${fieldId("criteria")}-error`} className="errmsg">{errors.criteria}</p>}
             {draft.error && <p className="error">{draft.error.message}</p>}
           </>

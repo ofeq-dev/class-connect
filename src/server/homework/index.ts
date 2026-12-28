@@ -9,7 +9,19 @@ import type { LiveEvents } from "../live-events";
 import type { LlmGateway } from "../llm";
 import { draftCriteria as draftCriteriaTask } from "./draft-criteria-task";
 import { pdfText } from "./pdf";
-import { isLevel, type Level } from "../../shared/homework";
+import {
+  CRITERIA_LIMITS,
+  FULL_GRADE,
+  isLevel,
+  isPoints,
+  levelOfPoints,
+  sumPoints,
+  surpriseOf,
+  usualGrade,
+  type Level,
+  type Surprise,
+} from "../../shared/homework";
+import { draftRubric as draftRubricTask, type RubricDraft } from "./draft-rubric-task";
 import { createHelp } from "./help";
 import { registerReviewRunJobs } from "./review-run-jobs";
 import {
@@ -30,23 +42,41 @@ export { LEVELS, reviewSubmission, type Level, type ReviewSubmissionInput } from
 /** The LLM tasks, for the fake adapter's rehearsal fixtures (validated with the same schemas). */
 export { classSummary, type ClassSummaryInput } from "./class-summary-task";
 export { draftCriteria, type DraftCriteriaInput } from "./draft-criteria-task";
+export { draftRubric, type DraftRubricInput } from "./draft-rubric-task";
+export { gradeSubmission, type GradeSubmissionInput } from "./grade-task";
 
-export const MIN_CRITERIA = 3;
-export const MAX_CRITERIA = 5;
 export const MAX_PDF_BYTES = 10 * 1024 * 1024;
+
+/** A Criterion as sent; points and guidance count only on a graded Assignment. */
+export interface CriterionInput {
+  label: string;
+  points?: number;
+  guidance?: string;
+}
 
 export interface AssignmentInput {
   title: string;
   instructions: string;
   /** An instant (ISO 8601). */
   dueAt: string;
-  /** The Criteria labels, in order; blank ones are ignored. */
-  criteria: string[];
+  /** The Criteria in order, as labels or with points; ones with a blank label are ignored. */
+  criteria: (string | CriterionInput)[];
+  /** Graded out of 100: every Criterion then needs points, adding up to 100. */
+  graded?: boolean;
+  /** The answer key and notes the review run follows on a graded Assignment; never shown to Students. */
+  gradingNotes?: string;
 }
 
 export interface Criterion {
   id: number;
   label: string;
+  /** The most points it can earn; null unless the Assignment is graded. */
+  maxPoints: number | null;
+}
+
+/** With what earns the points, which only the Lecturer sees. */
+export interface LecturerCriterion extends Criterion {
+  guidance: string;
 }
 
 export interface Assignment {
@@ -55,6 +85,7 @@ export interface Assignment {
   title: string;
   instructions: string;
   dueAt: string;
+  graded: boolean;
   criteria: Criterion[];
 }
 
@@ -78,12 +109,17 @@ export const MIN_CLASS_SUMMARY_REVIEWS = 5;
 export interface ReviewLevel {
   criterionId: number;
   level: Level;
+  /** On a graded Assignment only, and then the level follows from them. */
+  points: number | null;
   evidence: string;
   feedback: string;
 }
 
-/** A Review level as the Lecturer sends it; the level is checked against LEVELS. */
-export type ReviewLevelInput = Omit<ReviewLevel, "level"> & { level: string };
+/**
+ * A Review level as the Lecturer sends it. Ungraded, the level is checked against LEVELS; graded,
+ * the points are what count and the level is worked out from them.
+ */
+export type ReviewLevelInput = Omit<ReviewLevel, "level" | "points"> & { level?: string; points?: number | null };
 
 /** not-started (no run has included it), queued / running / failed (its job), drafted (a Review exists). */
 export type ReviewStatus = "not-started" | "queued" | "running" | "failed" | "drafted";
@@ -101,6 +137,14 @@ export interface LecturerReview {
   releasedAt: string | null;
   /** One per Criterion, in the Criteria's order; empty without a Review. */
   levels: ReviewLevel[];
+  /** Out of 100: the sum of the points, unless overridden. Null without a Review or when not graded. */
+  grade: number | null;
+  /** The Lecturer's own grade in place of the sum. */
+  gradeOverride: number | null;
+  /** The Student's usual grade, from earlier Checked Reviews of this Course; null with too few. */
+  usualGrade: number | null;
+  /** The grade is far from the Student's usual one, so it is worth a look. Never shown to Students. */
+  surprise: Surprise | null;
 }
 
 export interface ReviewRunView {
@@ -196,6 +240,8 @@ export interface CheckedCount {
 }
 
 export interface LecturerAssignment extends Assignment {
+  criteria: LecturerCriterion[];
+  gradingNotes: string;
   state: LecturerAssignmentState;
   /** A review run's drafts, comparison or class summary are still going. */
   reviewing: boolean;
@@ -225,6 +271,7 @@ export interface LecturerAssignment extends Assignment {
 export interface AssignmentRow {
   id: number;
   title: string;
+  graded: boolean;
   dueAt: string;
   state: LecturerAssignmentState;
   reviewing: boolean;
@@ -249,6 +296,8 @@ export interface StudentSubmission {
 /** The Student's own shared Review. */
 export interface StudentReview {
   levels: (ReviewLevel & { label: string })[];
+  /** Out of 100; null when the Assignment isn't graded. */
+  grade: number | null;
 }
 
 export interface StudentAssignment extends Assignment {
@@ -279,12 +328,15 @@ export interface StudentAssignmentRow {
 
 export interface HomeworkModule {
   /**
-   * Creates an Assignment, or edits the given one. 3–5 Criteria, else refused. Once the Criteria
-   * are locked their wording, number and order can't change; after Share reviews nothing can.
+   * Creates an Assignment, or edits the given one. 3–5 Criteria, or 1–10 with points adding up to
+   * 100 when graded, else refused. Once the Criteria are locked nothing Reviews are judged by can
+   * change (Criteria, points, guidance, notes, graded or not); after Share reviews nothing can.
    */
   setAssignment(courseId: number, input: AssignmentInput, assignmentId?: number): LecturerAssignment;
   /** Asks the LLM to propose 3–5 Criteria from the instructions, for the Lecturer to edit. Saves nothing. */
   draftCriteria(input: { title: string; instructions: string }): Promise<string[]>;
+  /** The same for a graded Assignment: Criteria with points adding up to 100, and guidance. */
+  draftRubric(input: { title: string; instructions: string; gradingNotes: string }): Promise<RubricDraft["criteria"]>;
   lecturerView(assignmentId: number): LecturerAssignment;
   /** One row per Assignment of the Course, by due date, for the Course page. */
   forCourse(courseId: number): AssignmentRow[];
@@ -309,9 +361,15 @@ export interface HomeworkModule {
   retryReviewRun(assignmentId: number): LecturerAssignment;
   /**
    * The Lecturer's Review of a Submission: a level, evidence and feedback for every Criterion.
-   * Edits a draft, or writes one by hand (e.g. for a failed draft).
+   * Edits a draft, or writes one by hand (e.g. for a failed draft). On a graded Assignment it's
+   * points instead of a level, and `gradeOverride` replaces their sum as the grade.
    */
-  editReview(assignmentId: number, submissionId: number, levels: ReviewLevelInput[]): LecturerAssignment;
+  editReview(
+    assignmentId: number,
+    submissionId: number,
+    levels: ReviewLevelInput[],
+    options?: { gradeOverride?: number | null },
+  ): LecturerAssignment;
   /** Looks right: marks an automatic draft Checked as it is. */
   checkReview(assignmentId: number, submissionId: number): LecturerAssignment;
   /**
@@ -370,15 +428,16 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
     return row;
   }
 
-  function criteriaOf(assignmentId: number): Criterion[] {
+  function criteriaOf(assignmentId: number): LecturerCriterion[] {
     return db
-      .select({ id: criterion.id, label: criterion.label })
+      .select({ id: criterion.id, label: criterion.label, maxPoints: criterion.maxPoints, guidance: criterion.guidance })
       .from(criterion)
       .where(eq(criterion.assignmentId, assignmentId))
       .orderBy(asc(criterion.position))
       .all();
   }
 
+  /** What Students may see too: no guidance, no notes. */
   function toAssignment(row: typeof assignmentTable.$inferSelect): Assignment {
     return {
       id: row.id,
@@ -386,7 +445,8 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
       title: row.title,
       instructions: row.instructions,
       dueAt: row.dueAt.toISOString(),
-      criteria: criteriaOf(row.id),
+      graded: row.graded,
+      criteria: criteriaOf(row.id).map(({ id, label, maxPoints }) => ({ id, label, maxPoints })),
     };
   }
 
@@ -397,14 +457,38 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
     if (!input.dueAt || Number.isNaN(dueAt.getTime())) {
       throw new DomainError("assignment.bad-due-date", "Give the Assignment a due date.");
     }
-    const labels = input.criteria.map((c) => c.trim()).filter(Boolean);
-    if (labels.length < MIN_CRITERIA || labels.length > MAX_CRITERIA) {
+    const graded = input.graded === true;
+    const criteria = input.criteria
+      .map((c) => (typeof c === "string" ? { label: c } : c) as CriterionInput)
+      .map((c) => ({
+        label: c.label.trim(),
+        maxPoints: graded ? (c.points ?? 0) : null,
+        guidance: graded ? (c.guidance ?? "").trim() : "",
+      }))
+      .filter((c) => c.label);
+    const { min, max } = CRITERIA_LIMITS[graded ? "graded" : "levels"];
+    if (criteria.length < min || criteria.length > max) {
       throw new DomainError(
         "assignment.criteria-count",
-        `An Assignment needs ${MIN_CRITERIA}–${MAX_CRITERIA} Criteria; this has ${labels.length}.`,
+        `${graded ? "A graded" : "An"} Assignment needs ${min}–${max} Criteria; this has ${criteria.length}.`,
       );
     }
-    return { title, instructions: input.instructions.trim(), dueAt, labels };
+    if (graded) {
+      const bad = criteria.find((c) => !Number.isInteger(c.maxPoints) || c.maxPoints! < 1);
+      if (bad) throw new DomainError("assignment.bad-points", `Give "${bad.label}" a whole number of points, at least 1.`);
+      const total = criteria.reduce((sum, c) => sum + c.maxPoints!, 0);
+      if (total !== FULL_GRADE) {
+        throw new DomainError("assignment.points-total", `The points must add up to ${FULL_GRADE}; these add up to ${total}.`);
+      }
+    }
+    return {
+      title,
+      instructions: input.instructions.trim(),
+      dueAt,
+      criteria,
+      graded,
+      gradingNotes: graded ? (input.gradingNotes ?? "").trim() : "",
+    };
   }
 
   /** The Roster entry, which must be on the Assignment's Course. */
@@ -554,8 +638,50 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
         levels: levels
           .filter((l) => l.reviewId === review.id && position.has(l.criterionId))
           .sort((a, b) => position.get(a.criterionId)! - position.get(b.criterionId)!)
-          .map((l) => ({ criterionId: l.criterionId, level: l.level as Level, evidence: l.evidence, feedback: l.feedback })),
+          .map((l) => ({
+            criterionId: l.criterionId,
+            level: l.level as Level,
+            points: l.points,
+            evidence: l.evidence,
+            feedback: l.feedback,
+          })),
       });
+    }
+    return out;
+  }
+
+  const gradeOf = (written: { review: typeof reviewTable.$inferSelect; levels: ReviewLevel[] }) =>
+    written.review.gradeOverride ?? sumPoints(written.levels);
+
+  /** Each Student's Checked grades on this Course's graded Assignments due before this one. */
+  function earlierGrades(row: typeof assignmentTable.$inferSelect) {
+    const out = new Map<number, number[]>();
+    const reviewed = db
+      .select({ rosterEntryId: submissionTable.rosterEntryId, override: reviewTable.gradeOverride, reviewId: reviewTable.id })
+      .from(reviewTable)
+      .innerJoin(submissionTable, eq(submissionTable.id, reviewTable.submissionId))
+      .innerJoin(assignmentTable, eq(assignmentTable.id, submissionTable.assignmentId))
+      .where(
+        and(
+          eq(assignmentTable.courseId, row.courseId),
+          eq(assignmentTable.graded, true),
+          lt(assignmentTable.dueAt, row.dueAt),
+          isNotNull(reviewTable.checkedAt),
+        ),
+      )
+      .all();
+    if (reviewed.length === 0) return out;
+    const points = new Map<number, { points: number | null }[]>();
+    for (const l of db
+      .select({ reviewId: reviewLevel.reviewId, points: reviewLevel.points })
+      .from(reviewLevel)
+      .where(inArray(reviewLevel.reviewId, reviewed.map((r) => r.reviewId)))
+      .all()) {
+      points.set(l.reviewId, [...(points.get(l.reviewId) ?? []), l]);
+    }
+    for (const r of reviewed) {
+      const grade = r.override ?? sumPoints(points.get(r.reviewId) ?? []);
+      out.set(r.rosterEntryId, [...(out.get(r.rosterEntryId) ?? []), grade]);
     }
     return out;
   }
@@ -588,10 +714,19 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
     const ids = rows.map((s) => s.id);
     const reviews = reviewsOf(ids, assignment.criteria);
     const jobIds = latestJobs(ids);
+    const earlier = row.graded ? earlierGrades(row) : null;
     const submissions = rows.map((s) => {
       const written = reviews.get(s.id);
       const jobId = jobIds.get(s.id);
       const job = jobId ? jobs.read(jobId) : null;
+      const grade = written && row.graded ? gradeOf(written) : null;
+      const usual = usualGrade(earlier?.get(s.rosterEntryId) ?? []);
+      const grading = {
+        grade,
+        gradeOverride: written?.review.gradeOverride ?? null,
+        usualGrade: usual,
+        surprise: grade === null ? null : surpriseOf(grade, usual),
+      };
       const review: LecturerReview = written
         ? {
             status: "drafted",
@@ -601,6 +736,7 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
             checkedAt: written.review.checkedAt?.toISOString() ?? null,
             releasedAt: written.review.releasedAt?.toISOString() ?? null,
             levels: written.levels,
+            ...grading,
           }
         : {
             status: job && job.status !== "done" ? job.status : "not-started",
@@ -610,6 +746,7 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
             checkedAt: null,
             releasedAt: null,
             levels: [],
+            ...grading,
           };
       return {
         id: s.id,
@@ -658,6 +795,8 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
     const checked = drafts.filter((s) => s.review.checkedAt !== null).length;
     return {
       ...assignment,
+      criteria: criteriaOf(row.id),
+      gradingNotes: row.gradingNotes,
       state: lecturerStateOf(row),
       reviewing: runState(run) === "reviewing",
       checked: { checked, of: submissions.length },
@@ -702,20 +841,28 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
    * Replaces a Submission's Review levels, making the Review if there is none. The Lecturer's
    * save checks it; an automatic draft is unchecked.
    */
-  function writeReview(submissionId: number, levels: ReviewLevel[], author: "ai" | "lecturer") {
+  function writeReview(
+    submissionId: number,
+    levels: ReviewLevel[],
+    author: "ai" | "lecturer",
+    gradeOverride: number | null = null,
+  ) {
     const now = clock.now();
     const checkedAt = author === "lecturer" ? now : null;
     const existing = db.select().from(reviewTable).where(eq(reviewTable.submissionId, submissionId)).get();
     const reviewId = existing
       ? db
           .update(reviewTable)
-          .set(author === "lecturer" ? { editedAt: now, checkedAt } : { author, createdAt: now, editedAt: null, checkedAt })
+          .set({
+            gradeOverride,
+            ...(author === "lecturer" ? { editedAt: now, checkedAt } : { author, createdAt: now, editedAt: null, checkedAt }),
+          })
           .where(eq(reviewTable.id, existing.id))
           .returning({ id: reviewTable.id })
           .get().id
       : db
           .insert(reviewTable)
-          .values({ submissionId, author, createdAt: now, checkedAt })
+          .values({ submissionId, author, createdAt: now, checkedAt, gradeOverride })
           .returning({ id: reviewTable.id })
           .get().id;
     db.delete(reviewLevel).where(eq(reviewLevel.reviewId, reviewId)).run();
@@ -786,25 +933,30 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
     }
     return criteria.map((c) => {
       const l = given.get(c.id)!;
-      if (!isLevel(l.level)) {
+      const points = c.maxPoints === null ? null : (l.points ?? null);
+      if (c.maxPoints !== null && !isPoints(points, c.maxPoints)) {
+        throw new DomainError("review.points", `Give "${c.label}" from 0 to ${c.maxPoints} points, in whole or half points.`);
+      }
+      const level = c.maxPoints === null ? l.level : levelOfPoints(points!, c.maxPoints);
+      if (!isLevel(level)) {
         throw new DomainError("review.level", `Pick Not yet, Partly or Got it for "${c.label}".`);
       }
       const feedback = (l.feedback ?? "").trim();
       if (!feedback) throw new DomainError("review.no-feedback", `Write feedback for "${c.label}".`);
-      return { criterionId: c.id, level: l.level, evidence: (l.evidence ?? "").trim(), feedback };
+      return { criterionId: c.id, level, points, evidence: (l.evidence ?? "").trim(), feedback };
     });
   }
 
   const api: HomeworkModule = {
     setAssignment(courseId, input, assignmentId) {
       course.courseSummary(courseId);
-      const { title, instructions, dueAt, labels } = read(input);
+      const { title, instructions, dueAt, criteria, graded, gradingNotes } = read(input);
       const id = db.transaction((tx) => {
         let id: number;
         if (assignmentId === undefined) {
           id = tx
             .insert(assignmentTable)
-            .values({ courseId, title, instructions, dueAt, createdAt: clock.now() })
+            .values({ courseId, title, instructions, dueAt, graded, gradingNotes, createdAt: clock.now() })
             .returning({ id: assignmentTable.id })
             .get().id;
         } else {
@@ -813,8 +965,15 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
           if (existing.releasedAt) {
             throw new DomainError("assignment.released", "Reviews are shared, so this Assignment can't be edited.");
           }
-          const before = criteriaOf(existing.id).map((c) => c.label);
-          const same = before.length === labels.length && before.every((l, i) => l === labels[i]);
+          const before = criteriaOf(existing.id);
+          const same =
+            existing.graded === graded &&
+            existing.gradingNotes === gradingNotes &&
+            before.length === criteria.length &&
+            before.every((b, i) => {
+              const c = criteria[i]!;
+              return b.label === c.label && b.maxPoints === c.maxPoints && b.guidance === c.guidance;
+            });
           if (!same && criteriaLocked(existing)) {
             throw new DomainError(
               "assignment.criteria-locked",
@@ -822,7 +981,7 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
             );
           }
           id = existing.id;
-          tx.update(assignmentTable).set({ title, instructions, dueAt }).where(eq(assignmentTable.id, id)).run();
+          tx.update(assignmentTable).set({ title, instructions, dueAt, graded, gradingNotes }).where(eq(assignmentTable.id, id)).run();
         }
         // Criteria keep their ids by position, so later Reviews still point at the right one.
         const current = tx
@@ -831,12 +990,12 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
           .where(eq(criterion.assignmentId, id))
           .orderBy(asc(criterion.position))
           .all();
-        labels.forEach((label, position) => {
+        criteria.forEach((c, position) => {
           const at = current[position];
-          if (at) tx.update(criterion).set({ label }).where(eq(criterion.id, at.id)).run();
-          else tx.insert(criterion).values({ assignmentId: id, label, position }).run();
+          if (at) tx.update(criterion).set(c).where(eq(criterion.id, at.id)).run();
+          else tx.insert(criterion).values({ assignmentId: id, position, ...c }).run();
         });
-        const extra = current.slice(labels.length).map((c) => c.id);
+        const extra = current.slice(criteria.length).map((c) => c.id);
         if (extra.length) tx.delete(criterion).where(inArray(criterion.id, extra)).run();
         return id;
       });
@@ -849,6 +1008,16 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
         throw new DomainError("assignment.no-instructions", "Write the instructions first, then draft Criteria from them.");
       }
       const result = await llm.generate(draftCriteriaTask, { title: title.trim(), instructions: instructions.trim() });
+      if (!result.ok) throw new DomainError("assignment.draft-failed", result.error.message);
+      return result.value.criteria;
+    },
+
+    async draftRubric({ title, instructions, gradingNotes }) {
+      if (!instructions.trim()) {
+        throw new DomainError("assignment.no-instructions", "Write the instructions first, then draft Criteria from them.");
+      }
+      const input = { title: title.trim(), instructions: instructions.trim(), notes: gradingNotes.trim() };
+      const result = await llm.generate(draftRubricTask, input);
       if (!result.ok) throw new DomainError("assignment.draft-failed", result.error.message);
       return result.value.criteria;
     },
@@ -973,7 +1142,10 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
         canReplace: state === "open" || !mine,
         review:
           written?.review.releasedAt
-            ? { levels: written.levels.map((l) => ({ ...l, label: labels.get(l.criterionId)! })) }
+            ? {
+                levels: written.levels.map((l) => ({ ...l, label: labels.get(l.criterionId)! })),
+                grade: row.graded ? gradeOf(written) : null,
+              }
             : null,
         classSummary: shown ? { counts: summary.counts, commonMistakes: summary.commonMistakes } : null,
         classSummaryHidden: summary !== null && !shown,
@@ -1098,7 +1270,7 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
       return lecturerView(assignmentId);
     },
 
-    editReview(assignmentId, submissionId, levels) {
+    editReview(assignmentId, submissionId, levels, options = {}) {
       const row = assignmentRow(assignmentId);
       submissionOf(assignmentId, submissionId);
       const jobId = latestJobs([submissionId]).get(submissionId);
@@ -1106,7 +1278,13 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
         throw new DomainError("review.drafting", "This Submission is still being drafted. Wait for it to finish.");
       }
       const read = readLevels(criteriaOf(assignmentId), levels);
-      db.transaction(() => writeReview(submissionId, read, "lecturer"));
+      const override = row.graded ? (options.gradeOverride ?? null) : null;
+      if (override !== null && !isPoints(override, FULL_GRADE)) {
+        throw new DomainError("review.grade", `Give a grade from 0 to ${FULL_GRADE}, in whole or half points.`);
+      }
+      // A grade typed in that equals the sum isn't an override.
+      const gradeOverride = override === sumPoints(read) ? null : override;
+      db.transaction(() => writeReview(submissionId, read, "lecturer", gradeOverride));
       lecturerChanged(row.courseId, assignmentId);
       return lecturerView(assignmentId);
     },
@@ -1290,6 +1468,7 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
         return {
           id: r.id,
           title: r.title,
+          graded: r.graded,
           dueAt: r.dueAt.toISOString(),
           state: lecturerStateOf(r),
           reviewing: runState(run) === "reviewing",

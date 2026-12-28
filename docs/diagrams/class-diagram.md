@@ -424,6 +424,8 @@ classDiagram
     course_id
     title
     instructions
+    graded
+    grading_notes
     due_at
     released_at
     match_deadline
@@ -434,6 +436,8 @@ classDiagram
     id
     assignment_id
     label
+    max_points
+    guidance
     position
   }
   class submission {
@@ -467,12 +471,14 @@ classDiagram
     edited_at
     checked_at
     released_at
+    grade_override
   }
   class review_level {
     <<table>>
     review_id
     criterion_id
     level : Not yet, Partly, Got it
+    points
     evidence
     feedback
   }
