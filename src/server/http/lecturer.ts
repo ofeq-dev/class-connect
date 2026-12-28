@@ -28,6 +28,9 @@ const optStr = (v: unknown) => (typeof v === "string" ? v : undefined);
 const json = <T>(shape: (b: Body) => T) =>
   validator("json", (value) => shape(value && typeof value === "object" ? (value as Body) : {}));
 
+const sheetBody = (b: Body) => ({ pdfBase64: str(b.pdfBase64), fileName: str(b.fileName) });
+const pdfBytes = (base64: string) => new Uint8Array(Buffer.from(base64, "base64"));
+
 const assignmentBody = (b: Body) => ({
   title: str(b.title),
   instructions: str(b.instructions),
@@ -40,6 +43,8 @@ const assignmentBody = (b: Body) => ({
   }),
   graded: b.graded === true,
   gradingNotes: str(b.gradingNotes),
+  /** A blank sheet to keep with it, sent along so that both are saved or neither is. */
+  sheet: b.sheet && typeof b.sheet === "object" ? sheetBody(b.sheet as Body) : undefined,
 });
 
 /** The Diagnostics flag on attendance routes: ?diagnostics=1 adds IPs, blocks and device IDs. */
@@ -154,6 +159,15 @@ export function lecturerRoutes(deps: AppDeps) {
     if (assignment.courseId !== course.id) throw new NotFoundError("Assignment");
     return assignment;
   };
+
+  /** Saves the Assignment with its blank sheet; a sheet that can't be read is refused before either is saved. */
+  async function saveAssignment(courseId: number, { sheet, ...input }: ReturnType<typeof assignmentBody>, id?: number) {
+    if (!sheet) return deps.homework.setAssignment(courseId, input, id);
+    const pdf = pdfBytes(sheet.pdfBase64);
+    await deps.homework.readSheet(pdf);
+    const saved = deps.homework.setAssignment(courseId, input, id);
+    return deps.homework.attachSheet(saved.id, { pdf, fileName: sheet.fileName });
+  }
 
   const projectorState = (courseId: number) => ({
     secret: deps.course.projectorSecret(courseId),
@@ -505,9 +519,14 @@ export function lecturerRoutes(deps: AppDeps) {
     .get("/courses/:courseId/assignments", requireLecturer, (c) =>
       c.json(deps.homework.forCourse(ownCourse(c).id)),
     )
-    .post("/courses/:courseId/assignments", requireLecturer, json(assignmentBody), (c) =>
-      c.json(deps.homework.setAssignment(ownCourse(c).id, c.req.valid("json")), 201),
+    .post("/courses/:courseId/assignments", requireLecturer, json(assignmentBody), async (c) =>
+      c.json(await saveAssignment(ownCourse(c).id, c.req.valid("json")), 201),
     )
+    // The questions on a blank sheet, to fill the form in before the Assignment exists.
+    .post("/courses/:courseId/assignments/read-sheet", requireLecturer, json(sheetBody), async (c) => {
+      ownCourse(c);
+      return c.json(await deps.homework.readSheet(pdfBytes(c.req.valid("json").pdfBase64)));
+    })
     .post(
       "/courses/:courseId/assignments/draft-criteria",
       requireLecturer,
@@ -527,10 +546,21 @@ export function lecturerRoutes(deps: AppDeps) {
       },
     )
     .get("/courses/:courseId/assignments/:assignmentId", requireLecturer, (c) => c.json(ownAssignment(c)))
-    .put("/courses/:courseId/assignments/:assignmentId", requireLecturer, json(assignmentBody), (c) => {
+    .put("/courses/:courseId/assignments/:assignmentId", requireLecturer, json(assignmentBody), async (c) => {
       const { courseId, id } = ownAssignment(c);
-      return c.json(deps.homework.setAssignment(courseId, c.req.valid("json"), id));
+      return c.json(await saveAssignment(courseId, c.req.valid("json"), id));
     })
+    // Printed sheets: the Lecturer's own blank PDF, and a code for each Student's copy.
+    .get("/courses/:courseId/assignments/:assignmentId/sheet", requireLecturer, async (c) => {
+      const { bytes } = await deps.homework.sheetFile(ownAssignment(c).id);
+      return c.body(new Uint8Array(bytes), 200, { "Content-Type": "application/pdf", "Cache-Control": "private, no-store" });
+    })
+    .delete("/courses/:courseId/assignments/:assignmentId/sheet", requireLecturer, async (c) =>
+      c.json(await deps.homework.removeSheet(ownAssignment(c).id)),
+    )
+    .post("/courses/:courseId/assignments/:assignmentId/sheet-codes", requireLecturer, (c) =>
+      c.json(deps.homework.sheetCodes(ownAssignment(c).id)),
+    )
     // Homework only: the Lecturer hands in for a Student, or takes that back.
     .post(
       "/courses/:courseId/assignments/:assignmentId/submissions",

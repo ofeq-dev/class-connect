@@ -14,6 +14,9 @@ export const assignment = sqliteTable(
     graded: integer("graded", { mode: "boolean" }).notNull().default(false),
     /** The Lecturer's answer key and notes for grading. Never shown to a Student. */
     gradingNotes: text("grading_notes").notNull().default(""),
+    /** The blank question sheet as a PDF in the File store; null to print the instructions instead. */
+    sheetFileHash: text("sheet_file_hash"),
+    sheetFileName: text("sheet_file_name"),
     dueAt: integer("due_at", { mode: "timestamp_ms" }).notNull(),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     /** Set once by Share reviews: every Review and the class summary go out, and Help opens. */
@@ -42,6 +45,20 @@ export const criterion = sqliteTable(
     position: integer("position").notNull(),
   },
   (t) => [index("criterion_assignment").on(t.assignmentId, t.position)],
+);
+
+/** The random code in the QR code on a Student's printed sheet. Printing again uses the same one. */
+export const sheet = sqliteTable(
+  "sheet",
+  {
+    code: text("code").primaryKey(),
+    assignmentId: integer("assignment_id")
+      .notNull()
+      .references(() => assignment.id, { onDelete: "cascade" }),
+    rosterEntryId: integer("roster_entry_id").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [uniqueIndex("sheet_assignment_student").on(t.assignmentId, t.rosterEntryId)],
 );
 
 /** One per Student per Assignment; a replacement overwrites it. Late is worked out from submitted_at and due_at. */

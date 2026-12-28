@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
 import type { Clock } from "../clock";
 import type { CourseModule } from "../course";
@@ -8,7 +9,7 @@ import type { Jobs, JobStatus } from "../jobs";
 import type { LiveEvents } from "../live-events";
 import type { LlmGateway } from "../llm";
 import { draftCriteria as draftCriteriaTask } from "./draft-criteria-task";
-import { pdfText } from "./pdf";
+import { readPdf } from "./pdf";
 import {
   CRITERIA_LIMITS,
   FULL_GRADE,
@@ -22,6 +23,7 @@ import {
   type Surprise,
 } from "../../shared/homework";
 import { draftRubric as draftRubricTask, type RubricDraft } from "./draft-rubric-task";
+import { MAX_SHEET_PAGES, SHEET_ALPHABET, SHEET_CODE_LENGTH } from "../../shared/sheet";
 import { createHelp } from "./help";
 import { registerReviewRunJobs } from "./review-run-jobs";
 import {
@@ -34,6 +36,7 @@ import {
   reviewJob,
   reviewLevel,
   reviewRun,
+  sheet as sheetTable,
   similarityPair,
   submission as submissionTable,
 } from "./schema";
@@ -244,6 +247,8 @@ export interface CheckedCount {
 export interface LecturerAssignment extends Assignment {
   criteria: LecturerCriterion[];
   gradingNotes: string;
+  /** The Lecturer's own blank sheet, if they uploaded one; else the instructions are printed. */
+  sheet: { fileName: string } | null;
   state: LecturerAssignmentState;
   /** A review run's drafts, comparison or class summary are still going. */
   reviewing: boolean;
@@ -340,6 +345,19 @@ export interface HomeworkModule {
   /** The same for a graded Assignment: Criteria with points adding up to 100, and guidance. */
   draftRubric(input: { title: string; instructions: string; gradingNotes: string }): Promise<RubricDraft["criteria"]>;
   lecturerView(assignmentId: number): LecturerAssignment;
+  /**
+   * The questions on a blank sheet, for the Lecturer to correct, and its number of pages. The text is
+   * "" when the PDF is only pictures; it can still be printed. Saves nothing.
+   */
+  readSheet(pdf: Uint8Array): Promise<{ text: string; pages: number }>;
+  /** Keeps this PDF as the Assignment's blank sheet, in place of any before. */
+  attachSheet(assignmentId: number, input: { pdf: Uint8Array; fileName: string }): Promise<LecturerAssignment>;
+  removeSheet(assignmentId: number): Promise<LecturerAssignment>;
+  sheetFile(assignmentId: number): Promise<{ fileName: string; bytes: Uint8Array }>;
+  /** Every Student on the Roster with the code for their printed sheet, made the first time and then kept. */
+  sheetCodes(assignmentId: number): { rosterEntryId: number; name: string; code: string }[];
+  /** Whose sheet has this code, and for which Assignment; null for an unknown one. */
+  findSheet(code: string): { assignmentId: number; rosterEntryId: number } | null;
   /** One row per Assignment of the Course, by due date, for the Course page. */
   forCourse(courseId: number): AssignmentRow[];
   /**
@@ -532,9 +550,9 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
       if (input.pdf.byteLength > MAX_PDF_BYTES) {
         throw new DomainError("submission.too-big", "That PDF is over 10 MB. Try a smaller file or paste your work.");
       }
-      const extracted = await pdfText(input.pdf);
+      const extracted = await readPdf(input.pdf);
       if (extracted === null) throw new DomainError("submission.bad-pdf", "That file isn't a PDF we can read.");
-      const text = extracted.trim();
+      const text = extracted.text.trim();
       if (!text) {
         throw new DomainError("submission.empty-pdf", "No text could be read from that PDF. Paste your work instead.");
       }
@@ -809,6 +827,7 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
       ...assignment,
       criteria: criteriaOf(row.id),
       gradingNotes: row.gradingNotes,
+      sheet: row.sheetFileHash ? { fileName: row.sheetFileName ?? "sheet.pdf" } : null,
       state: lecturerStateOf(row),
       reviewing: runState(run) === "reviewing",
       checked: { checked, of: submissions.length },
@@ -927,7 +946,7 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
     lecturerChanged,
   });
 
-  /** Deletes these Submission files, except any that another Submission uses. */
+  /** Deletes these files, except any that another Submission or blank sheet uses. */
   const deleteFiles = (hashes: (string | null)[]) =>
     deleteUnusedFiles(files, hashes.filter((h): h is string => h !== null), (left) =>
       db
@@ -935,8 +954,28 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
         .from(submissionTable)
         .where(inArray(submissionTable.fileHash, left))
         .all()
+        .concat(
+          db
+            .select({ fileHash: assignmentTable.sheetFileHash })
+            .from(assignmentTable)
+            .where(inArray(assignmentTable.sheetFileHash, left))
+            .all(),
+        )
         .map((r) => r.fileHash),
     );
+
+  const newSheetCode = () =>
+    Array.from({ length: SHEET_CODE_LENGTH }, () => SHEET_ALPHABET[randomInt(SHEET_ALPHABET.length)]).join("");
+
+  async function readSheet(pdf: Uint8Array) {
+    if (pdf.byteLength > MAX_PDF_BYTES) throw new DomainError("sheet.too-big", "That PDF is over 10 MB. Try a smaller file.");
+    const read = await readPdf(pdf);
+    if (!read) throw new DomainError("sheet.bad-pdf", "That file isn't a PDF we can read. In Word, use Save as PDF.");
+    if (read.pages > MAX_SHEET_PAGES) {
+      throw new DomainError("sheet.too-long", `A sheet can have up to ${MAX_SHEET_PAGES} pages; this has ${read.pages}.`);
+    }
+    return { text: read.text.trim(), pages: read.pages };
+  }
 
   /** A Submission of this Assignment, else 404. */
   function submissionOf(assignmentId: number, submissionId: number) {
@@ -1047,6 +1086,58 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
 
     lecturerView,
 
+    readSheet,
+
+    async attachSheet(assignmentId, { pdf, fileName }) {
+      const row = assignmentRow(assignmentId);
+      await readSheet(pdf);
+      const sheetFileHash = await files.put(pdf);
+      db.update(assignmentTable)
+        .set({ sheetFileHash, sheetFileName: fileName.trim() || "sheet.pdf" })
+        .where(eq(assignmentTable.id, assignmentId))
+        .run();
+      await deleteFiles([row.sheetFileHash]);
+      lecturerChanged(row.courseId, assignmentId);
+      return lecturerView(assignmentId);
+    },
+
+    async removeSheet(assignmentId) {
+      const row = assignmentRow(assignmentId);
+      db.update(assignmentTable).set({ sheetFileHash: null, sheetFileName: null }).where(eq(assignmentTable.id, assignmentId)).run();
+      await deleteFiles([row.sheetFileHash]);
+      lecturerChanged(row.courseId, assignmentId);
+      return lecturerView(assignmentId);
+    },
+
+    async sheetFile(assignmentId) {
+      const row = assignmentRow(assignmentId);
+      const bytes = row.sheetFileHash ? await files.get(row.sheetFileHash) : null;
+      if (!bytes) throw new NotFoundError("Sheet");
+      return { fileName: row.sheetFileName ?? "sheet.pdf", bytes };
+    },
+
+    sheetCodes(assignmentId) {
+      const row = assignmentRow(assignmentId);
+      const roster = course.listRoster(row.courseId);
+      return db.transaction((tx) => {
+        for (const { id: rosterEntryId } of roster) {
+          tx.insert(sheetTable)
+            .values({ code: newSheetCode(), assignmentId, rosterEntryId, createdAt: clock.now() })
+            .onConflictDoNothing({ target: [sheetTable.assignmentId, sheetTable.rosterEntryId] })
+            .run();
+        }
+        const codes = new Map(
+          tx.select().from(sheetTable).where(eq(sheetTable.assignmentId, assignmentId)).all().map((s) => [s.rosterEntryId, s.code]),
+        );
+        return roster.map((e) => ({ rosterEntryId: e.id, name: e.name, code: codes.get(e.id)! }));
+      });
+    },
+
+    findSheet(code) {
+      const row = db.select().from(sheetTable).where(eq(sheetTable.code, code)).get();
+      return row ? { assignmentId: row.assignmentId, rosterEntryId: row.rosterEntryId } : null;
+    },
+
     async deleteCourseData(courseId) {
       const assignmentIds = db
         .select({ id: assignmentTable.id })
@@ -1076,7 +1167,14 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
           .select({ fileHash: submissionTable.fileHash })
           .from(submissionTable)
           .where(inArray(submissionTable.assignmentId, assignmentIds))
-          .all();
+          .all()
+          .concat(
+            tx
+              .select({ fileHash: assignmentTable.sheetFileHash })
+              .from(assignmentTable)
+              .where(inArray(assignmentTable.id, assignmentIds))
+              .all(),
+          );
         // Everything under an Assignment goes with it (on delete cascade).
         tx.delete(assignmentTable).where(inArray(assignmentTable.id, assignmentIds)).run();
         return submitted.map((r) => r.fileHash);
@@ -1099,6 +1197,7 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
         ].map((r) => r.criterionId);
         // Reviews, similarity pairs and review_job rows go with the Submission (on delete cascade);
         // the queued job-table entries were discarded above. Help matches go with their request or offer.
+        tx.delete(sheetTable).where(eq(sheetTable.rosterEntryId, rosterEntryId)).run();
         if (submissionIds.size) tx.delete(submissionTable).where(inArray(submissionTable.id, [...submissionIds])).run();
         return criterionIds.length
           ? tx.select({ assignmentId: criterion.assignmentId }).from(criterion).where(inArray(criterion.id, criterionIds)).all()

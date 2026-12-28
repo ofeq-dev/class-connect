@@ -8,7 +8,8 @@ import { settle, signIn } from "./fixtures";
  */
 
 const WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-const PHONE_WORDS = /\bphones?\b|\bQR\b|check-?in|\bClaim|projector|\bPolls?\b|\bSessions?\b|\bComments?\b|Share reviews|Help match/i;
+// "QR" is allowed: the printed homework has one. A QR code for phones would say Check-in or phone.
+const PHONE_WORDS = /\bphones?\b|check-?in|\bClaim|projector|\bPolls?\b|\bSessions?\b|\bComments?\b|Share reviews|Help match/i;
 
 /** axe, no sideways overflow, and no phone words in what's on screen, the title or a label. */
 async function look(page: Page, { setting = false } = {}) {
@@ -64,7 +65,7 @@ test("a Homework only Course, from its name to printed Reviews", async ({ page }
   await settle(page);
   await expect(page.getByLabel("Grade out of 100")).toBeChecked();
   await page.getByLabel("Title").fill("My day");
-  await page.getByLabel("Instructions").fill("Write three sentences about your day.");
+  await page.getByLabel("Questions", { exact: true }).fill("Write three sentences about your day.");
   await page.getByRole("button", { name: "Draft with AI" }).click();
   await expect(page.getByText("100 of 100 points")).toBeVisible();
   await look(page);
