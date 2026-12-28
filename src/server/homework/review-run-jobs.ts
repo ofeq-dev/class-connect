@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import type { Clock } from "../clock";
+import type { CourseModule } from "../course";
 import type { Db } from "../db";
 import type { Job, Jobs } from "../jobs";
 import type { LlmGateway } from "../llm";
@@ -23,6 +24,7 @@ export interface ReviewRunContext {
   db: Db;
   clock: Clock;
   llm: LlmGateway;
+  course: Pick<CourseModule, "lecturerOf">;
   jobs: Jobs;
   assignmentRow(assignmentId: number): typeof assignmentTable.$inferSelect;
   criteriaOf(assignmentId: number): LecturerCriterion[];
@@ -51,6 +53,7 @@ export function registerReviewRunJobs(ctx: ReviewRunContext) {
     db,
     clock,
     llm,
+    course,
     jobs,
     assignmentRow,
     criteriaOf,
@@ -91,7 +94,7 @@ export function registerReviewRunJobs(ctx: ReviewRunContext) {
         notes: row.gradingNotes,
         criteria: criteria.map((c, i) => ({ label: c.label, points: max[i]!, guidance: c.guidance })),
         text,
-      });
+      }, course.lecturerOf(row.courseId));
       if (!result.ok) throw new Error(result.error.message);
       return result.value.criteria.map((c, i) => ({
         criterionId: criteria[i]!.id,
@@ -103,7 +106,7 @@ export function registerReviewRunJobs(ctx: ReviewRunContext) {
       instructions: row.instructions,
       criteria: criteria.map((c) => c.label),
       text,
-    });
+    }, course.lecturerOf(row.courseId));
     if (!result.ok) throw new Error(result.error.message);
     return result.value.levels.map((l, i) => ({ criterionId: criteria[i]!.id, points: null, ...l }));
   }
@@ -158,7 +161,7 @@ export function registerReviewRunJobs(ctx: ReviewRunContext) {
     let vectors: number[][] | null = null;
     if (subs.length >= 2) {
       try {
-        vectors = await llm.embed(subs.map((s) => s.text));
+        vectors = await llm.embed(subs.map((s) => s.text), course.lecturerOf(row.courseId));
       } catch (error) {
         if (!job.lastAttempt) throw error;
       }
@@ -213,7 +216,7 @@ export function registerReviewRunJobs(ctx: ReviewRunContext) {
         instructions: row.instructions,
         criteria: criteria.map((c) => c.label),
         reviews: levels.map((r) => r.map((l) => ({ level: l.level, feedback: l.feedback }))),
-      });
+      }, course.lecturerOf(row.courseId));
       if (!result.ok) throw new Error(result.error.message);
       commonMistakes = result.value.commonMistakes;
     }

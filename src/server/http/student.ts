@@ -1,6 +1,5 @@
 import { randomBytes } from "node:crypto";
 import { Hono, type Context } from "hono";
-import { getConnInfo } from "@hono/node-server/conninfo";
 import { getCookie, setCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
 import { validator } from "hono/validator";
@@ -8,6 +7,7 @@ import type { RosterEntry, Session, Viewer } from "../course";
 import { DomainError, NotFoundError } from "../errors";
 import { streamLiveEvents } from "../live-events";
 import type { AppDeps } from "./app";
+import { clientIp } from "./client-ip";
 import { submissionBody, submissionInput } from "./submission-body";
 
 export const DEVICE_COOKIE = "cc_device";
@@ -38,20 +38,6 @@ function setDeviceCookie(c: Context, token: string) {
 
 /** What the Student app may know about its own Roster entry: never the device token. */
 const me = (entry: RosterEntry) => ({ name: entry.name, studentId: entry.studentId });
-
-/**
- * The phone's public IP. Behind the Cloudflare Tunnel (the only way in, ADR 0003) that is
- * CF-Connecting-IP; without it (local development) the socket's own address.
- */
-function clientIp(c: Context): string {
-  const header = c.req.header("cf-connecting-ip")?.trim();
-  if (header) return header;
-  try {
-    return getConnInfo(c).remote.address ?? "";
-  } catch {
-    return "";
-  }
-}
 
 export function studentRoutes(deps: AppDeps) {
   /**

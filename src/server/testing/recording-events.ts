@@ -1,8 +1,10 @@
 import type { Notice } from "../../shared/notices";
-import { createLiveEvents, type Audience, type LiveEvents, type Listener, type Scope } from "../live-events";
+import { createLiveEvents, type Audience, type LiveEvents, type Listener, type Scope, type Target } from "../live-events";
 
 export interface RecordedNotice {
+  /** Null for a notice to one Lecturer, above any Course. */
   courseId: number | null;
+  lecturerId?: number;
   audience: Audience;
   notice: Notice;
 }
@@ -15,9 +17,11 @@ export class RecordingEvents implements LiveEvents {
   readonly published: RecordedNotice[] = [];
   private readonly bus = createLiveEvents();
 
-  publish(courseId: number | null, audience: Audience, notice: Notice): void {
-    this.published.push({ courseId, audience, notice });
-    this.bus.publish(courseId, audience, notice);
+  publish(target: Target, audience: Audience, notice: Notice): void {
+    this.published.push(
+      typeof target === "number" ? { courseId: target, audience, notice } : { courseId: null, lecturerId: target.lecturerId, audience, notice },
+    );
+    this.bus.publish(target, audience, notice);
   }
   subscribe(scope: Scope, listener: Listener): () => void {
     return this.bus.subscribe(scope, listener);

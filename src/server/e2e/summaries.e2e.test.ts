@@ -56,7 +56,7 @@ describe("Session summaries over HTTP", () => {
     expect(await (await call("GET", `/courses/${courseId}/summaries`)).json()).toEqual([
       { sessionId, state: "draft", error: null },
     ]);
-    expect(await (await call("GET", "/llm-usage")).json()).toEqual({ today: 1, limit: 1000 });
+    expect(await (await call("GET", "/llm-usage")).json()).toEqual({ today: 1, mine: 1, limit: 1000 });
     stream.close();
   });
 

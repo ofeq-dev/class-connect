@@ -24,10 +24,11 @@ export interface LlmError {
 export type LlmResult<O> = { ok: true; value: O } | { ok: false; error: LlmError };
 
 export interface LlmGateway {
-  generate<I, O>(task: LlmTask<I, O>, input: I): Promise<LlmResult<O>>;
-  embed(texts: string[]): Promise<number[][]>;
-  /** LLM requests sent today, against DAILY_LIMIT. */
-  usageToday(): number;
+  /** `lecturerId`: whose Course it's for, so their own requests can be counted. */
+  generate<I, O>(task: LlmTask<I, O>, input: I, lecturerId?: number): Promise<LlmResult<O>>;
+  embed(texts: string[], lecturerId?: number): Promise<number[][]>;
+  /** LLM requests sent today, against DAILY_LIMIT (which everyone shares), or one Lecturer's own. */
+  usageToday(lecturerId?: number): number;
 }
 
 export const DAILY_LIMIT = 1000;

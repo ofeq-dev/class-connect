@@ -9,35 +9,40 @@ export type Audience = Role | "all";
 
 /**
  * A subscriber's scope: one Course (or none, for Lecturer pages above any Course) and one role.
- * A Lecturer subscribed to a Course also gets Lecturer-wide notices (Course null).
+ * Every stream of a Lecturer's also gets the notices for that Lecturer.
  */
 export interface Scope {
   courseId: number | null;
   role: Role;
+  /** On a Lecturer's stream: whose it is. */
+  lecturerId?: number;
 }
+
+/** Where a notice goes: a Course, or everything one Lecturer has open (their list of Courses). */
+export type Target = number | { lecturerId: number };
 
 export type Listener = (notice: Notice) => void;
 
 export interface LiveEvents {
-  publish(courseId: number | null, audience: Audience, notice: Notice): void;
+  publish(target: Target, audience: Audience, notice: Notice): void;
   subscribe(scope: Scope, listener: Listener): () => void;
 }
 
-export function reaches(scope: Scope, courseId: number | null, audience: Audience): boolean {
+export function reaches(scope: Scope, target: Target, audience: Audience): boolean {
   const roleMatches =
     audience === scope.role || (audience === "all" && scope.role !== "projector");
   if (!roleMatches) return false;
-  if (scope.courseId === courseId) return true;
-  return courseId === null && scope.role === "lecturer";
+  if (typeof target === "number") return scope.courseId === target;
+  return scope.role === "lecturer" && scope.lecturerId === target.lecturerId;
 }
 
 /** The in-process event bus. */
 export function createLiveEvents(): LiveEvents {
   const subscribers = new Set<{ scope: Scope; listener: Listener }>();
   return {
-    publish(courseId, audience, notice) {
+    publish(target, audience, notice) {
       for (const s of subscribers) {
-        if (reaches(s.scope, courseId, audience)) s.listener(notice);
+        if (reaches(s.scope, target, audience)) s.listener(notice);
       }
     },
     subscribe(scope, listener) {

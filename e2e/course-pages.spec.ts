@@ -66,7 +66,11 @@ test.describe("signed in", () => {
     }
     const account = page.getByRole("button", { name: LECTURER.name, exact: true });
     await account.click();
-    await expect(page.getByText(/AI requests today: \d+ of 1,000/)).toBeVisible();
+    // Their own, then everyone's against the limit they share.
+    await expect(page.getByText(/AI requests today: \d+/)).toBeVisible();
+    await expect(page.getByText(/Everyone: \d+ of 1,000/)).toBeVisible();
+    await expect(page.getByRole("link", { name: "Your account" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Lecturers" })).toBeVisible();
     await expect(page.getByRole("button", { name: /Diagnostics/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
     await expect(page.locator("body")).not.toContainText("LLM requests");

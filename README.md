@@ -214,7 +214,7 @@ All settings are environment variables, read from `.env` in development and from
 | Variable | Required | Default | What it does |
 |---|---|---|---|
 | `LECTURER_ID_NUMBER` | yes | | The ID the Lecturer signs in with. |
-| `LECTURER_PASSWORD_HASH` | yes | | From `npm run hash-password -- '<password>'`. |
+| `LECTURER_PASSWORD_HASH` | yes | | The Admin's starting password, from `npm run hash-password -- '<password>'`. Once it's changed in the app this one no longer works; put a new hash here to get back in. |
 | `COOKIE_SECRET` | yes | | Any long random string; signs the sign-in cookie. |
 | `LECTURER_NAME` | | `Lecturer` | Shown in the console and to Students. |
 | `PORT` | | `3000` | The server listens on `127.0.0.1:PORT`. |

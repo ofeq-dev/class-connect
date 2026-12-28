@@ -30,7 +30,7 @@ describe("Course", () => {
   it("notifies the Lecturer scope, and only the Lecturer, when a Course is created", () => {
     const created = aCourse(t);
     expect(t.fakes.events.published).toEqual([
-      { courseId: null, audience: "lecturer", notice: { type: "course.changed", id: created.id } },
+      { courseId: null, lecturerId: t.lecturer.id, audience: "lecturer", notice: { type: "course.changed", id: created.id } },
     ]);
   });
 
@@ -51,6 +51,7 @@ describe("Course", () => {
     expect(() => t.modules.course.updateCourse(id, { translationLanguages: ["Arabic"] })).toThrow(DomainError);
     expect(t.fakes.events.published.at(-1)).toEqual({
       courseId: null,
+      lecturerId: t.lecturer.id,
       audience: "lecturer",
       notice: { type: "course.changed", id },
     });

@@ -65,9 +65,18 @@ export interface SessionInput {
 export type SessionChanges = Partial<SessionInput>;
 
 export interface CourseModule {
-  /** The one Lecturer (real accounts are v2). Creates the row on first start. */
+  /** The first Lecturer, set in the server's config, who is the admin. Creates the row on first start. */
   ensureLecturer(name: string): Lecturer;
   readLecturer(lecturerId: number): Lecturer;
+  listLecturers(): Lecturer[];
+  /** The Lecturer who signs in with this Lecturer ID, or null. */
+  findLecturer(idNumber: string): Lecturer | null;
+  /** Adds a Lecturer; no two have the same Lecturer ID. The Accounts module gives them a way to sign in. */
+  addLecturer(name: string, idNumber: string): Lecturer;
+  /** Refused while they still have Courses: the other modules delete those first. */
+  deleteLecturer(lecturerId: number): void;
+  /** Whose Course it is. */
+  lecturerOf(courseId: number): number;
   /** Sets the Lecturer ID the Lecturer signs in with. */
   setLecturerIdNumber(lecturerId: number, idNumber: string): Lecturer;
 
@@ -244,7 +253,8 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
       .all()
       .map(toSession);
 
-  const courseChanged = (id: number) => events.publish(null, "lecturer", { type: "course.changed", id });
+  const courseChanged = ({ id, lecturerId }: { id: number; lecturerId: number }) =>
+    events.publish({ lecturerId }, "lecturer", { type: "course.changed", id });
   const rosterChanged = (courseId: number) =>
     events.publish(courseId, "lecturer", { type: "roster.changed", id: courseId });
   const sessionChanged = (s: { id: number; courseId: number }) =>
@@ -298,6 +308,19 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
     if (!row) throw new NotFoundError("Roster entry");
     return row;
   }
+  /** A Lecturer ID nobody else signs in with. */
+  function newIdNumber(raw: string, lecturerId?: number): string {
+    const idNumber = raw.trim();
+    if (!idNumber) throw new DomainError("lecturer.id-number-required", "The Lecturer needs a Lecturer ID.");
+    if (idNumber.length > MAX_ID_NUMBER) {
+      throw new DomainError("lecturer.id-number-too-long", `Keep the Lecturer ID under ${MAX_ID_NUMBER} characters.`);
+    }
+    const holder = db.select().from(lecturer).where(eq(lecturer.idNumber, idNumber)).get();
+    if (holder && holder.id !== lecturerId) {
+      throw new DomainError("lecturer.id-number-taken", "Another Lecturer has that Lecturer ID.");
+    }
+    return idNumber;
+  }
   const newSecret = () => randomBytes(16).toString("base64url");
   function newQrCode(): string {
     for (;;) {
@@ -308,7 +331,7 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
 
   return {
     ensureLecturer(name) {
-      const existing = db.select().from(lecturer).limit(1).get();
+      const existing = db.select().from(lecturer).orderBy(asc(lecturer.id)).limit(1).get();
       if (existing) {
         if (existing.name !== name) {
           db.update(lecturer).set({ name }).where(eq(lecturer.id, existing.id)).run();
@@ -324,12 +347,34 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
       return row;
     },
 
-    setLecturerIdNumber(lecturerId, raw) {
-      const idNumber = raw.trim();
-      if (!idNumber) throw new DomainError("lecturer.id-number-required", "The Lecturer needs a Lecturer ID.");
-      if (idNumber.length > MAX_ID_NUMBER) {
-        throw new DomainError("lecturer.id-number-too-long", `Keep the Lecturer ID under ${MAX_ID_NUMBER} characters.`);
+    listLecturers() {
+      return db.select().from(lecturer).orderBy(asc(lecturer.id)).all();
+    },
+
+    findLecturer(idNumber) {
+      return db.select().from(lecturer).where(eq(lecturer.idNumber, idNumber)).get() ?? null;
+    },
+
+    addLecturer(rawName, rawIdNumber) {
+      const name = rawName.trim().replace(/\s+/g, " ");
+      if (!name) throw new DomainError("lecturer.name-required", "Enter the Lecturer's name.");
+      if (name.length > MAX_NAME) throw new DomainError("lecturer.name-too-long", `Keep the name under ${MAX_NAME} characters.`);
+      return db.insert(lecturer).values({ name, idNumber: newIdNumber(rawIdNumber) }).returning().get();
+    },
+
+    deleteLecturer(lecturerId) {
+      if (db.select({ id: course.id }).from(course).where(eq(course.lecturerId, lecturerId)).get()) {
+        throw new DomainError("lecturer.has-courses", "Delete their Courses first.");
       }
+      db.delete(lecturer).where(eq(lecturer.id, lecturerId)).run();
+    },
+
+    lecturerOf(courseId) {
+      return courseRow(courseId).lecturerId;
+    },
+
+    setLecturerIdNumber(lecturerId, raw) {
+      const idNumber = newIdNumber(raw, lecturerId);
       const row = db.update(lecturer).set({ idNumber }).where(eq(lecturer.id, lecturerId)).returning().get();
       if (!row) throw new NotFoundError("Lecturer");
       return row;
@@ -341,7 +386,7 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
         .values({ lecturerId, name: courseName(rawName), homeworkOnly, projectorSecret: newSecret(), createdAt: clock.now() })
         .returning()
         .get();
-      courseChanged(row.id);
+      courseChanged(row);
       return toCourse(row);
     },
 
@@ -384,15 +429,15 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
       }
       if (!Object.keys(set).length) return toCourse(courseRow(courseId));
       const row = db.update(course).set(set).where(eq(course.id, courseId)).returning().get()!;
-      courseChanged(courseId);
+      courseChanged(row);
       return toCourse(row);
     },
 
     deleteCourse(courseId) {
-      courseRow(courseId);
+      const row = courseRow(courseId);
       // Roster entries and Sessions go with it (on delete cascade).
       db.delete(course).where(eq(course.id, courseId)).run();
-      courseChanged(courseId);
+      courseChanged(row);
     },
 
     importRoster(courseId, csv) {
