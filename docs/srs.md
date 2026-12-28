@@ -36,7 +36,7 @@ A new, self-contained system. It runs as one Node process on the developer's hom
 | **Lecturer** | Laptop on an extended display (live screen private, projector public) | Every Session; setup at the start of term | A calm live view of attendance, Comments and the current Poll; the Attendance sheet; review and publish LLM output |
 | **Classroom audience** | The projector, via the Projector window | During a Session | The QR code and live count, or the current Poll |
 
-There is exactly one Lecturer account. It can run several Courses.
+Each Lecturer has an account and can run several Courses. The first is the Admin, who adds the others (ADR 0005).
 
 ### 2.3 Operating environment
 
@@ -63,7 +63,12 @@ There is exactly one Lecturer account. It can run several Courses.
 
 | ID | Requirement |
 |---|---|
-| FR-ID-1 | The Lecturer must sign in with one password set in server configuration; the server then keeps a signed session cookie. |
+| FR-ID-1 | Each Lecturer must sign in with their own Lecturer ID and password (ADR 0005); the server then keeps a signed session cookie. The first Lecturer, set in server configuration, is the Admin. |
+| FR-ID-1a | A Lecturer must reach only their own Courses. Anything of another's is "not found", for the Admin too unless they have Stepped in, and live events must not mention it. |
+| FR-ID-1b | The Admin must be able to add a Lecturer and get a One-time link for them to set their password, make a new link, pause and unpause them, and delete them with all their data. The link works once, for 7 days, and only its hash is stored. |
+| FR-ID-1c | The Admin must be able to Step in to a Lecturer's Courses for up to an hour. Every screen then says whose Courses they are. Each time, and every change made, must be on a list the Lecturer can see. |
+| FR-ID-1d | A Lecturer must be able to change their password (at least 10 characters, 14 for the Admin) and sign out their other devices. Changing it signs out the others too. |
+| FR-ID-1e | After 10 wrong passwords for a Lecturer ID, or 30 in all, from one network in 15 minutes, sign-in from that network must be refused until they are 15 minutes old. |
 | FR-ID-2 | The Lecturer must be able to import a Roster per Course from a CSV of name and student ID. Bad rows are reported, and re-importing doesn't duplicate student IDs. |
 | FR-ID-3 | The Lecturer must be able to add a single Student to the Roster by hand. |
 | FR-ID-3a | A Course may be **Homework only** (ADR 0004). The Lecturer can then add Students by pasting names, one a line, with no student ID. No phone can claim in it, and claimed phones don't resolve to it, until the setting is turned off. Turning it on or off must delete nothing. |
@@ -196,7 +201,7 @@ There is exactly one Lecturer account. It can run several Courses.
 | FR-LC-5 | The Poll column must show only the current Poll (the last one acted on, else open, else next scheduled); others sit behind "All polls (n)". **+ New poll** is always there. The New poll form shows the question and answers and **Open poll**; Topic, Opens and Closes sit under **More options**. **Show on projector / Hide from projector** is the only way to put a Poll on screen; showing one turns Show QR off. A closed Poll shows its totals to the Lecturer and a **Share results** button until shared. |
 | FR-LC-6 | IP addresses, network blocks and a short device ID (the first 6 characters of the stored device-token hash) must be shown only when the Diagnostics flag is on (off by default). |
 | FR-LC-7 | The Projector window must be its own page, updated live, showing either the QR code with the Session title and checked-in count, or nothing; a Poll the Lecturer shows sits on top, with its own QR code and vote count (totals only once its results are shared) and, while Show QR is on, a small Check-in QR and count in the corner. Each QR code has its Word link under it. It never shows Comments or Pending names. It opens from an unguessable per-Course link (`/p/<secret>`) with no sign-in, so a classroom PC can be set up once; the Lecturer can make a new link, which stops the old one working. It shows the Course's Session whose projector mode was set most recently, else Blank. The projector mode is server state, so the live screen, the window and a classroom PC always agree. |
-| FR-LC-8 | The account menu, on every Lecturer screen, must show today's AI request count against the 1000-a-day limit. |
+| FR-LC-8 | The account menu, on every Lecturer screen, must show the Lecturer's own AI requests today, and everyone's against the shared 1000-a-day limit. |
 | FR-LC-8a | In a Homework only Course the Lecturer's screens must show only the Roster, Assignments, Reviews and settings, and must not mention phones or Check-in (the only QR codes are those on printed homework). |
 | FR-LC-9 | Outside a live Session, the Lecturer must work from a **Course page** per Course, named by the Course: its Sessions (with **Start Session**, or **Return to Session** once the Check-in window has been opened, and **Prepare** for today's), Session summaries, Comments and Assignments, with the Roster, Topics, All comments, the Attendance sheet and Course settings in its Course menu. The projector link is copied and renewed from Course settings. |
 

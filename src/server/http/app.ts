@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
+import type { AccountsModule } from "../accounts";
 import type { AttendanceModule } from "../attendance";
 import type { CourseModule } from "../course";
 import { DomainError, NotFoundError } from "../errors";
@@ -12,6 +13,7 @@ import type { LlmGateway } from "../llm";
 import type { SummariesModule } from "../summaries";
 import type { WordLinksModule } from "../word-links";
 import type { ProjectorModule } from "../projector";
+import { accountRoutes } from "./account";
 import { lecturerRoutes } from "./lecturer";
 import { projectorRoutes } from "./projector";
 import { studentRoutes } from "./student";
@@ -26,7 +28,7 @@ export interface AppDeps {
   projector: ProjectorModule;
   llm: Pick<LlmGateway, "usageToday">;
   events: LiveEvents;
-  lecturer: { id: number; passwordHash: string };
+  accounts: AccountsModule;
   cookieSecret: string;
   sseHeartbeatMs: number;
   health: () => { sha: string; migration: string };
@@ -52,6 +54,7 @@ export function createApp(deps: AppDeps) {
       return c.redirect(to === "/" ? "/?link=unknown" : to);
     })
     .route("/api/lecturer", lecturerRoutes(deps))
+    .route("/api/account", accountRoutes(deps))
     .route("/api/student", studentRoutes(deps))
     .route("/api/projector", projectorRoutes(deps));
 

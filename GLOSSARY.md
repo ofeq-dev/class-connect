@@ -7,11 +7,23 @@ Simple, phone-first tools for teaching a live course: attendance, comments, poll
 ### People
 
 **Lecturer**:
-The person who runs a Course and its Sessions.
-_Avoid_: Teacher, instructor, admin
+The person who runs a Course and its Sessions. Each has their own account, and sees only their own Courses.
+_Avoid_: Teacher, instructor
+
+**Admin**:
+The Lecturer who runs Class Connect: the first one, set in the server's config. They add, pause and delete other Lecturers, and can Step in. They never know another Lecturer's password.
+_Avoid_: Superuser, root, owner, manager
+
+**Step in**:
+The Admin opening a Lecturer's Courses to help, with everything the Lecturer can do. It ends after an hour, or when they Step out. The Lecturer sees each time and what was changed.
+_Avoid_: Impersonate, take over, override, log in as
+
+**One-time link**:
+The link the Admin sends a Lecturer to set their password, the first time or when they've forgotten it. It works once, for 7 days.
+_Avoid_: Invite, invitation, reset link, magic link
 
 **Lecturer ID**:
-The number the Lecturer signs in with, along with a password, such as 123456789. It is only for signing in and is never shown as part of who the Lecturer is. For now there is one Lecturer; real accounts come in v2.
+The number the Lecturer signs in with, along with a password, such as 123456789. It is only for signing in: just the Lecturer and the Admin see it.
 _Avoid_: Staff number
 
 **Student**:

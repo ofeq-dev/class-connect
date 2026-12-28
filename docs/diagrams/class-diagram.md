@@ -192,6 +192,7 @@ classDiagram
     <<table>>
     id
     name
+    id_number
   }
   class course {
     <<table>>
@@ -228,6 +229,51 @@ classDiagram
 ```
 
 The Lecturer's password hash lives in server config, not in `lecturer`. A Claim reset clears `device_token_hash` and `claimed_at`; it never touches attendance.
+
+### Accounts
+
+```mermaid
+classDiagram
+  direction LR
+  class lecturer {
+    <<Course>>
+  }
+  class account {
+    <<table>>
+    lecturer_id
+    admin
+    password_hash
+    config_hash
+    session_version
+    paused_at
+    last_sign_in_at
+    told_at
+  }
+  class password_link {
+    <<table>>
+    lecturer_id
+    token_hash
+    expires_at
+  }
+  class admin_visit {
+    <<table>>
+    admin_id
+    lecturer_id
+    started_at
+    ends_at
+  }
+  class admin_visit_change {
+    <<table>>
+    visit_id
+    at
+    course
+    what
+  }
+  lecturer "1" --> "1" account
+  account "1" --> "0..1" password_link : one-time
+  account "1" --> "*" admin_visit : Stepped in to
+  admin_visit "1" --> "*" admin_visit_change
+```
 
 ### Attendance
 
@@ -581,6 +627,12 @@ classDiagram
   class llm_usage {
     <<table>>
     day
+    requests
+  }
+  class llm_usage_by_lecturer {
+    <<table>>
+    day
+    lecturer_id
     requests
   }
   class file {

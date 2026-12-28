@@ -89,6 +89,7 @@ Each is a deep module: a small interface over the rules and the tables it owns. 
 | Module | Responsibility | Key operations | Requirements |
 |---|---|---|---|
 | **Course** | Courses, the Roster, Claims and Sessions, the projector link; resolves who is calling | `importRoster`, `addRosterEntry`, `findRosterEntry`, `claim`, `resetClaim`, `whoIs(token)`, `projectorCourse(secret)`, `newProjectorLink`, Session create / read / update / delete, `deleteCourse` | FR-ID-* |
+| **Accounts** | How Lecturers sign in: passwords, One-time links, sessions, sign-in limits; the Admin adding, pausing and Stepping in, and the list of what was changed | `signIn`, `whoIs(session)`, `setPassword(token)`, `addLecturer`, `newLink`, `pause`, `stepIn`, `recordChange`, `visits` | FR-ID-1 – FR-ID-1e |
 | **Attendance** | The Check-in window, the block match, Pending check-ins, Network approval for one Session, Manual marks, Held check-ins, the Attendance sheet | `openWindow`, `closeWindow`, `checkIn → Present \| Pending \| Held`, `approveNetwork`, `mark`, `allowHeld`, `keepAbsent`, `sheet`, `exportXlsx`, `isPresent`, `nextMoment` | FR-ATT-* |
 | **Feedback** | Topics (each Session's own Topic worked out from Course's Sessions, stored on first use), Comments with status and timing tags, Polls and Votes | `addTopic`, `renameTopic`, `archiveTopic`, `comment`, `setStatus`, `listComments`, `createPoll`, `openPoll`, `closePoll`, `vote`, `results(poll, viewer)`, `nextMoment` | FR-FB-* |
 | **Summaries** | Transcripts, Session summaries with version history, publishing and translations | `uploadTranscript`, `generate`, `saveEdit`, `restore`, `publish`, `forStudent` | FR-SUM-* |
@@ -113,7 +114,7 @@ Injected into the feature modules so that tests pass in fakes (see the [testing 
 
 ### Identity
 
-- **Lecturer:** one account; the password hash lives in server config, with the Lecturer ID (`LECTURER_ID_NUMBER`, required) that sign-in asks for too, and a signed cookie keeps the Lecturer signed in. Courses carry a `lecturer_id` so real accounts can come in v2.
+- **Lecturer:** an account each, in the Accounts module (ADR 0005): a Lecturer ID and a password, whose hash is stored. A signed cookie holds the Lecturer and a session version. The first Lecturer is the Admin, whose Lecturer ID (`LECTURER_ID_NUMBER`) and starting password come from server config. Every Lecturer route goes through `requireLecturer`, which says whose Courses the request is about, and `ownCourse`, which makes another's "not found".
 - **Student:** no account. A Claim sets a device-token cookie (`httpOnly`, `Secure`, `SameSite=Lax`, 400 days, refreshed each visit); only its hash is stored. `Course.whoIs(token)` resolves it on every request ([ADR 0002](adr/0002-no-student-accounts-roster-claim-and-device-binding.md)).
 
 ### Check-in and the network rule

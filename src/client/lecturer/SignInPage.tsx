@@ -6,7 +6,7 @@ import { ErrorMessage, Field, useFormErrors } from "../ui/fields";
 import { Page } from "../ui/Page";
 
 /**
- * The one Lecturer sign-in (the Student welcome page links here). Sign in stays enabled; a
+ * The Lecturer sign-in (the Student welcome page links here). Sign in stays enabled; a
  * missing field is reported under it on submit, and a refused sign-in under the form.
  */
 export function SignInPage() {
@@ -70,6 +70,7 @@ export function SignInPage() {
               <ErrorMessage>{signIn.error.message}</ErrorMessage>
             </p>
           )}
+          <p className="hint">Forgot your password? Ask the admin for a new link.</p>
           <Actions>
             {/* A full page load: the Student welcome page is the other app. */}
             <a className="btn" href="/">

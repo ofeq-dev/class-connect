@@ -205,7 +205,7 @@ it("a Student sees points and the grade once shared, never the guidance, notes o
 });
 
 describe("Drafting the points with AI", () => {
-  const ask = (gradingNotes = "") => homework().draftRubric({ title: "Unit 3", instructions: "Answer 1–5.", gradingNotes });
+  const ask = (gradingNotes = "") => homework().draftRubric(courseId, { title: "Unit 3", instructions: "Answer 1–5.", gradingNotes });
 
   it("returns Criteria with points that add up to 100 and saves nothing", async () => {
     t.fakes.llm.reply("draftRubric", { criteria: RUBRIC });

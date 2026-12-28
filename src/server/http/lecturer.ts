@@ -1,20 +1,16 @@
 import { Hono, type Context } from "hono";
-import { deleteCookie, getSignedCookie, setSignedCookie } from "hono/cookie";
-import { createMiddleware } from "hono/factory";
 import { validator } from "hono/validator";
 import type { SessionChanges } from "../course";
 import { NotFoundError } from "../errors";
 import { COMMENT_STATUSES, isOpen, TIMINGS, type CommentStatus, type Timing } from "../../shared/feedback";
 import type { CommentFilter, PollInput } from "../feedback";
 import type { CriterionInput } from "../homework";
-import { verifyPassword } from "../lecturer-auth";
 import { streamLiveEvents } from "../live-events";
 import { DAILY_LIMIT } from "../llm";
 import type { AppDeps } from "./app";
+import { clearSession, clearVisit, createAuth, setSession, type AuthEnv } from "./auth";
+import { clientIp } from "./client-ip";
 import { submissionBody, submissionInput } from "./submission-body";
-
-export const LECTURER_COOKIE = "cc_lecturer";
-const THIRTY_DAYS = 60 * 60 * 24 * 30;
 
 type Body = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -129,23 +125,14 @@ export function lecturerRoutes(deps: AppDeps) {
   const glance = (query: { diagnostics?: "1" }, sessionId: number) =>
     deps.attendance.forLecturer(sessionId, { diagnostics: query.diagnostics === "1" });
 
-  const requireLecturer = createMiddleware<{ Variables: { lecturerId: number } }>(
-    async (c, next) => {
-      const value = await getSignedCookie(c, deps.cookieSecret, LECTURER_COOKIE);
-      if (!value || Number(value) !== deps.lecturer.id) {
-        return c.json({ error: "unauthenticated", message: "Sign in first." }, 401);
-      }
-      c.set("lecturerId", deps.lecturer.id);
-      await next();
-    },
-  );
+  const { requireLecturer } = createAuth(deps);
 
-  /** Resolves :courseId to a Course owned by the signed-in Lecturer, else 404. */
-  const ownCourse = (c: Context<{ Variables: { lecturerId: number } }>) =>
+  /** Resolves :courseId to a Course of the Lecturer's (or the one the admin stepped in to), else 404. */
+  const ownCourse = (c: Context<AuthEnv>) =>
     deps.course.readCourse(c.var.lecturerId, idParam(c, "courseId"));
 
   /** Resolves :sessionId to a Session of the Lecturer's :courseId, else 404. */
-  const ownSession = (c: Context<{ Variables: { lecturerId: number } }>) => {
+  const ownSession = (c: Context<AuthEnv>) => {
     const course = ownCourse(c);
     const session = deps.course.readSession(idParam(c, "sessionId"));
     if (session.courseId !== course.id) throw new NotFoundError("Session");
@@ -153,7 +140,7 @@ export function lecturerRoutes(deps: AppDeps) {
   };
 
   /** Resolves :assignmentId to an Assignment of the Lecturer's :courseId, else 404. */
-  const ownAssignment = (c: Context<{ Variables: { lecturerId: number } }>) => {
+  const ownAssignment = (c: Context<AuthEnv>) => {
     const course = ownCourse(c);
     const assignment = deps.homework.lecturerView(idParam(c, "assignmentId"));
     if (assignment.courseId !== course.id) throw new NotFoundError("Assignment");
@@ -175,32 +162,34 @@ export function lecturerRoutes(deps: AppDeps) {
     connected: deps.projector.connected(courseId),
   });
 
-  return new Hono<{ Variables: { lecturerId: number } }>()
-    // The Lecturer ID (LECTURER_ID_NUMBER) and the password; without a stored ID, nobody signs in.
+  return new Hono<AuthEnv>()
+    // The Lecturer ID and the password. A wrong one of either gets the same answer.
     .post("/session", json((b) => ({ idNumber: str(b.idNumber), password: str(b.password) })), async (c) => {
       const { idNumber, password } = c.req.valid("json");
-      const expected = deps.course.readLecturer(deps.lecturer.id).idNumber;
-      const idOk = expected !== null && idNumber.trim() === expected;
-      if (!verifyPassword(password, deps.lecturer.passwordHash) || !idOk) {
+      const session = deps.accounts.signIn(idNumber, password, clientIp(c));
+      if (!session) {
         return c.json({ error: "wrong-password", message: "That Lecturer ID or password isn't right." }, 401);
       }
-      await setSignedCookie(c, LECTURER_COOKIE, String(deps.lecturer.id), deps.cookieSecret, {
-        httpOnly: true,
-        secure: true,
-        sameSite: "Lax",
-        path: "/",
-        maxAge: THIRTY_DAYS,
-      });
+      await setSession(c, deps, session);
+      clearVisit(c);
       return c.json({ ok: true });
     })
     .delete("/session", (c) => {
-      deleteCookie(c, LECTURER_COOKIE, { path: "/", secure: true });
+      clearSession(c);
       return c.json({ ok: true });
     })
     // Who is signed in: the name only. The Lecturer ID is for signing in and never shown after it.
+    // `visiting` is the Lecturer whose Courses the admin stepped in to.
     .get("/me", requireLecturer, (c) => {
-      const { id, name } = deps.course.readLecturer(c.var.lecturerId);
-      return c.json({ id, name });
+      const { accountId, admin, untold, visit } = c.var;
+      const { id, name } = deps.course.readLecturer(accountId);
+      return c.json({
+        id,
+        name,
+        admin,
+        untold,
+        visiting: visit && { name: deps.course.readLecturer(visit.lecturerId).name, endsAt: visit.endsAt },
+      });
     })
 
     // Courses, each with the facts its card shows on the Courses page.
@@ -533,7 +522,7 @@ export function lecturerRoutes(deps: AppDeps) {
       json((b) => ({ title: str(b.title), instructions: str(b.instructions) })),
       async (c) => {
         ownCourse(c);
-        return c.json({ criteria: await deps.homework.draftCriteria(c.req.valid("json")) });
+        return c.json({ criteria: await deps.homework.draftCriteria(ownCourse(c).id, c.req.valid("json")) });
       },
     )
     .post(
@@ -542,7 +531,7 @@ export function lecturerRoutes(deps: AppDeps) {
       json((b) => ({ title: str(b.title), instructions: str(b.instructions), gradingNotes: str(b.gradingNotes) })),
       async (c) => {
         ownCourse(c);
-        return c.json({ criteria: await deps.homework.draftRubric(c.req.valid("json")) });
+        return c.json({ criteria: await deps.homework.draftRubric(ownCourse(c).id, c.req.valid("json")) });
       },
     )
     .get("/courses/:courseId/assignments/:assignmentId", requireLecturer, (c) => c.json(ownAssignment(c)))
@@ -618,11 +607,11 @@ export function lecturerRoutes(deps: AppDeps) {
       c.json(deps.homework.matchNow(ownAssignment(c).id)),
     )
 
-    .get("/llm-usage", requireLecturer, (c) => c.json({ today: deps.llm.usageToday(), limit: DAILY_LIMIT }))
+    .get("/llm-usage", requireLecturer, (c) => c.json({ today: deps.llm.usageToday(), mine: deps.llm.usageToday(c.var.lecturerId), limit: DAILY_LIMIT }))
 
     .get("/events", requireLecturer, (c) => {
       const course = c.req.query("course");
       const courseId = course ? deps.course.readCourse(c.var.lecturerId, Number(course)).id : null;
-      return streamLiveEvents(c, deps.events, { courseId, role: "lecturer" }, deps.sseHeartbeatMs);
+      return streamLiveEvents(c, deps.events, { courseId, role: "lecturer", lecturerId: c.var.lecturerId }, deps.sseHeartbeatMs);
     });
 }
