@@ -185,7 +185,7 @@ button.link { min-block-size: var(--target); }
 .rack { background: var(--ink); border: var(--rule-w) solid var(--ink); display: grid; gap: var(--rule-w); }
 .rack > *, .split > * { background: var(--paper); min-inline-size: 0; }
 .split { display: grid; gap: var(--rule-w); background: var(--ink); }
-.plate { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--ink); color: var(--paper); padding: 8px 20px; min-block-size: 56px; }
+.plate { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--ink); color: var(--paper); padding: 8px 20px; min-block-size: 56px; flex-wrap: wrap; }
 .plate :is(h1, h2, h3) { font-size: 25px; font-weight: 700; font-stretch: 88%; letter-spacing: -.01em; line-height: 1.1; }
 .plate .meta { color: var(--ro-soft); }
 .plate.stop { background: var(--stop); }
@@ -524,6 +524,28 @@ span.chip { display: inline-block; min-block-size: 0; font-size: 13px; font-weig
 .poll-form .answer .btn[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 .correct { margin-inline-start: .5em; font-weight: 800; white-space: nowrap; }
 .correct svg.i { display: inline-block; inline-size: 1em; block-size: 1em; margin-inline-end: .2em; vertical-align: -.12em; }
+
+/* ---------- Print Reviews: a sheet a Student, on screen as on paper ---------- */
+.print-review { padding: var(--s4); background: var(--paper); border: var(--rule-w) solid var(--ink); }
+.print-review h2 { margin: 4px 0 0; }
+.hw-act .icon-btn { vertical-align: middle; }
+.print-review p { margin: 0; }
+.print-review ol { margin: var(--s3) 0 0; padding-inline-start: 1.6em; display: grid; gap: var(--s4); }
+.print-review li > * + * { margin-block-start: 6px; }
+.print-review q { display: block; }
+.print-review .print-crit { display: flex; justify-content: space-between; gap: var(--s3); font-size: 18px; }
+.print-review .print-crit span { flex: none; font-weight: 700; }
+.print-grade { font-size: 20px; }
+.print-grade b { font-size: 40px; line-height: 1.2; }
+@media print {
+  @page { size: A4; margin: 18mm; }
+  body, .page { background: #fff; }
+  .page { padding: 0; display: block; }
+  .no-print { display: none; }
+  .print-review { border: 0; padding: 0; break-after: page; }
+  .print-review:last-child { break-after: auto; }
+  .print-review li { break-inside: avoid; }
+}
 
 /* ---------- motion: live things only ---------- */
 @keyframes cc-swipe { from { background-size: 0% 100%; } }

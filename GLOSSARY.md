@@ -24,8 +24,12 @@ _Avoid_: Pupil, user, participant
 A class that runs over many Sessions, with its own Students and one Lecturer.
 _Avoid_: Class, module
 
+**Homework only Course**:
+A Course for a class without phones. It has just its Roster, Assignments and Reviews. The Lecturer adds each Student's work for them and prints the Reviews to give back. It is a setting: turning it on hides everything else and stops the Students' phones working with the Course, and turning it off brings it all back.
+_Avoid_: Offline course, lite mode, paper mode
+
 **Roster**:
-The list of Students enrolled in a Course. The Lecturer imports it.
+The list of Students enrolled in a Course. The Lecturer imports it. In a Homework only Course a name is enough; elsewhere each Student needs a student ID.
 _Avoid_: Class list, enrolment list, register
 
 **Session**:
@@ -127,7 +131,7 @@ A piece of homework the Lecturer sets, with instructions and a due date.
 _Avoid_: Homework (as a count noun), task, exercise
 
 **Submission**:
-What a Student hands in for an Assignment: pasted text or a PDF. They can replace it until the due date. One handed in after the due date is Late.
+What a Student hands in for an Assignment: pasted text or a PDF. They can replace it until the due date. One handed in after the due date is Late. In a Homework only Course the Lecturer adds it for them, and it is never Late.
 _Avoid_: Answer, upload, attempt
 
 **Criterion**:

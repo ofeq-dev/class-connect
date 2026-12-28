@@ -5,7 +5,10 @@ import { Actions } from "../ui/Dialog";
 import { Plate } from "../ui/marks";
 import { ErrorPage, Page } from "../ui/Page";
 import { api, ok } from "../api";
-import { useCourse, useCourseLive } from "./queries";
+import { useConfirm } from "../ui/confirm";
+import { HomeworkOnlyField } from "./HomeworkOnlyField";
+import { plural } from "./course-page";
+import { useCourse, useCourseLive, useRoster } from "./queries";
 import { ErrorMessage, Field, useFormErrors } from "../ui/fields";
 import { useProjectorLink } from "./projectorWindow";
 import { AccountMenu, CourseMenu } from "./menus";
@@ -25,12 +28,17 @@ export function CourseSettingsPage() {
   const client = useQueryClient();
   const [name, setName] = useState("");
   const [languages, setLanguages] = useState<string[]>([]);
+  const [homeworkOnly, setHomeworkOnly] = useState(false);
   const [saved, setSaved] = useState(false);
+  const confirm = useConfirm();
+  const roster = useRoster(courseId);
+  const claimed = roster.data?.filter((e) => e.claimed).length ?? 0;
 
   useEffect(() => {
     if (!course.data) return;
     setName(course.data.name);
     setLanguages(course.data.translationLanguages);
+    setHomeworkOnly(course.data.homeworkOnly);
   }, [course.data]);
 
   const save = useMutation({
@@ -38,20 +46,34 @@ export function CourseSettingsPage() {
       ok(
         await api.api.lecturer.courses[":courseId"].$patch({
           param: { courseId },
-          json: { name, translationLanguages: languages },
+          json: { name, translationLanguages: languages, homeworkOnly },
         }),
       ),
     onSuccess: () => {
       setSaved(true);
+      void client.invalidateQueries({ queryKey: ["courses"] });
       return client.invalidateQueries({ queryKey: ["course", Number(courseId)] });
     },
   });
 
   const { errors, check, clear, fieldId } = useFormErrors<"name">();
-  function submit(e: FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
     setSaved(false);
-    if (check({ name: !name.trim() && "Enter the Course’s name." })) save.mutate();
+    if (!check({ name: !name.trim() && "Enter the Course’s name." })) return;
+    const turnsOffPhones = homeworkOnly && !course.data?.homeworkOnly && claimed > 0;
+    if (
+      turnsOffPhones &&
+      !(await confirm({
+        title: "Turn on Homework only?",
+        body: `${plural(claimed, "Student has", "Students have")} claimed a phone. Their phones stop working with this Course until you turn this off again. Nothing is deleted.`,
+        action: "Turn on",
+        tone: "primary",
+      }))
+    ) {
+      return;
+    }
+    save.mutate();
   }
 
   if (course.error) return <ErrorPage error={course.error} backTo="/lecturer" backLabel="Your Courses" />;
@@ -84,7 +106,14 @@ export function CourseSettingsPage() {
               />
             )}
           </Field>
-          <fieldset className="field checks" aria-describedby="languages-hint">
+          <HomeworkOnlyField
+            checked={homeworkOnly}
+            onChange={(on) => {
+              setHomeworkOnly(on);
+              setSaved(false);
+            }}
+          />
+          {!homeworkOnly && <fieldset className="field checks" aria-describedby="languages-hint">
             <legend>Translations of Session summaries</legend>
             <small className="hint" id="languages-hint">Each shared Session summary is translated into the languages ticked here.</small>
             {/* Any other code set earlier stays listed, so it can be unticked. */}
@@ -103,7 +132,7 @@ export function CourseSettingsPage() {
                 </label>
               ),
             )}
-          </fieldset>
+          </fieldset>}
           {save.error && (
             <p role="alert">
               <ErrorMessage>{save.error.message}</ErrorMessage>
@@ -115,7 +144,7 @@ export function CourseSettingsPage() {
           </Actions>
         </form>
       </section>
-      <ProjectorSettings courseId={courseId} />
+      {course.data && !course.data.homeworkOnly && <ProjectorSettings courseId={courseId} />}
       </div>
     </Page>
   );

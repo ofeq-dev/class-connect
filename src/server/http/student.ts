@@ -8,6 +8,7 @@ import type { RosterEntry, Session, Viewer } from "../course";
 import { DomainError, NotFoundError } from "../errors";
 import { streamLiveEvents } from "../live-events";
 import type { AppDeps } from "./app";
+import { submissionBody, submissionInput } from "./submission-body";
 
 export const DEVICE_COOKIE = "cc_device";
 /** The longest lifetime browsers allow; refreshed on every visit (ADR 0002). */
@@ -171,22 +172,11 @@ export function studentRoutes(deps: AppDeps) {
     })
     .post(
       "/assignments/:assignmentId/submission",
-      validator("json", (value) => {
-        const b = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
-        return {
-          text: typeof b.text === "string" ? b.text : undefined,
-          pdfBase64: typeof b.pdfBase64 === "string" ? b.pdfBase64 : undefined,
-          fileName: typeof b.fileName === "string" ? b.fileName : "",
-        };
-      }),
+      validator("json", (value) => submissionBody(value && typeof value === "object" ? (value as Record<string, unknown>) : {})),
       async (c) => {
         const viewer = student(c);
         if (!viewer) return unclaimed(c);
-        const { text, pdfBase64, fileName } = c.req.valid("json");
-        const input =
-          pdfBase64 !== undefined
-            ? { pdf: new Uint8Array(Buffer.from(pdfBase64, "base64")), fileName }
-            : { text: text ?? "" };
+        const input = submissionInput(c.req.valid("json"));
         return c.json(await deps.homework.submit(assignmentParam(c), viewer.rosterEntry.id, input));
       },
     )

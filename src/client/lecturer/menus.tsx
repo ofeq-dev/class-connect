@@ -4,7 +4,7 @@ import { api, ok } from "../api";
 import { Menu } from "../ui/Menu";
 import { AttendanceSheetItem } from "./AttendanceSheetItem";
 import { DiagnosticsItem } from "./DiagnosticsItem";
-import { useLecturer, useLlmUsage } from "./queries";
+import { useCourse, useLecturer, useLlmUsage } from "./queries";
 
 /**
  * The top-right menu on every Lecturer screen, labelled with the Lecturer's name only (the
@@ -32,15 +32,16 @@ export function AccountMenu() {
   );
 }
 
-/** The Course's own pages: Roster, Topics, All comments, the Attendance sheet and Course settings. */
+/** The Course's own pages: Roster, Topics, All comments, the Attendance sheet and Course settings; Homework only, just the first and last. */
 export function CourseMenu({ courseId }: { courseId: string }) {
   const base = `/lecturer/courses/${courseId}`;
+  const homeworkOnly = useCourse(courseId).data?.homeworkOnly;
   return (
     <Menu label="Course">
       <Link to={`${base}/roster`}>Roster</Link>
-      <Link to={`${base}/topics`}>Topics</Link>
-      <Link to={`${base}/comments`}>All comments</Link>
-      <AttendanceSheetItem courseId={courseId} />
+      {!homeworkOnly && <Link to={`${base}/topics`}>Topics</Link>}
+      {!homeworkOnly && <Link to={`${base}/comments`}>All comments</Link>}
+      {!homeworkOnly && <AttendanceSheetItem courseId={courseId} />}
       <Link to={`${base}/settings`}>Course settings</Link>
     </Menu>
   );

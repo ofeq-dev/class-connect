@@ -199,6 +199,7 @@ classDiagram
     lecturer_id
     name
     translation_languages
+    homework_only
     projector_secret
   }
   class roster_entry {
@@ -448,6 +449,7 @@ classDiagram
     text
     file_hash
     submitted_at
+    by_lecturer
   }
   class review_run {
     <<table>>

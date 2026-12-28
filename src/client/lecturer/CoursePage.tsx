@@ -16,6 +16,7 @@ import { TIME_ERROR, TimeField } from "../ui/TimeField";
 import { CommentCard, useSetStatus } from "./CommentsColumn";
 import { checkedIn, plural, sessionGroups, sessionName, startLabel, summaryRows } from "./course-page";
 import { EditIcon, TrashIcon } from "./icons";
+import { CheckedTag } from "./HomeworkOnly";
 import { AssignmentStateTag } from "./AssignmentStateTag";
 import { AccountMenu, CourseMenu } from "./menus";
 import {
@@ -34,7 +35,8 @@ type SessionTimes = { date: string; start: string; end: string };
 
 /**
  * The Course page: Sessions (each with its Session summary once it has started) on the left,
- * Comments then Assignments on the right, under the Course's name and its Roster line.
+ * Comments then Assignments on the right, under the Course's name and its Roster line. A Homework
+ * only Course has just the Assignments.
  */
 export function CoursePage() {
   const { courseId = "" } = useParams();
@@ -44,10 +46,11 @@ export function CoursePage() {
   if (course.error) return <ErrorPage error={course.error} backTo="/lecturer" backLabel="Your Courses" />;
   const students = roster.data?.length ?? 0;
   const claimed = roster.data?.filter((e) => e.claimed).length ?? 0;
+  const homeworkOnly = course.data?.homeworkOnly;
 
   return (
     <Page title={[course.data?.name]} className="wide">
-      <div className="rack">
+      <div className="rack" aria-busy={course.isPending || undefined}>
         <header className="topbar">
           <Link className="crumb" to="/lecturer">← Your Courses</Link>
           <CourseMenu courseId={courseId} />
@@ -58,22 +61,27 @@ export function CoursePage() {
           {roster.data && (
             <Link className="roster-line dots num" to={`/lecturer/courses/${courseId}/roster`}>
               {students === 0 ? (
-                "No Students yet: import the Roster"
+                homeworkOnly ? "No Students yet: add their names" : "No Students yet: import the Roster"
+              ) : homeworkOnly ? (
+                plural(students, "Student")
               ) : (
                 <Facts items={[plural(students, "Student"), plural(claimed, "phone claimed", "phones claimed")]} />
               )}
             </Link>
           )}
         </div>
-        <div className="split course">
-          <div className="col-stack">
-            <SessionsSection courseId={courseId} students={students} />
+        {homeworkOnly && <AssignmentsSection courseId={courseId} homeworkOnly />}
+        {homeworkOnly === false && (
+          <div className="split course">
+            <div className="col-stack">
+              <SessionsSection courseId={courseId} students={students} />
+            </div>
+            <div className="col-stack">
+              <CommentsSection courseId={courseId} />
+              <AssignmentsSection courseId={courseId} />
+            </div>
           </div>
-          <div className="col-stack">
-            <CommentsSection courseId={courseId} />
-            <AssignmentsSection courseId={courseId} />
-          </div>
-        </div>
+        )}
       </div>
     </Page>
   );
@@ -410,7 +418,7 @@ function CommentsSection({ courseId }: { courseId: string }) {
   );
 }
 
-function AssignmentsSection({ courseId }: { courseId: string }) {
+function AssignmentsSection({ courseId, homeworkOnly }: { courseId: string; homeworkOnly?: boolean }) {
   const assignments = useAssignments(courseId);
   return (
     <section aria-labelledby="assignments-h" aria-busy={assignments.isPending || undefined}>
@@ -420,7 +428,11 @@ function AssignmentsSection({ courseId }: { courseId: string }) {
       </div>
       <div className="pad">
         {assignments.data?.length === 0 && (
-          <p className="empty">No Assignments yet. Set one with 3–5 Criteria and Students hand in from their phones.</p>
+          <p className="empty">
+            {homeworkOnly
+              ? "No Assignments yet. Create one, add each Student’s work, and get a draft Review of it."
+              : "No Assignments yet. Set one with 3–5 Criteria and Students hand in from their phones."}
+          </p>
         )}
         <ul className="rowlist" aria-labelledby="assignments-h">
           {assignments.data?.map((a) => (
@@ -432,12 +444,12 @@ function AssignmentsSection({ courseId }: { courseId: string }) {
                   Due <Time at={a.dueAt} format="instant" />.{" "}
                   {a.reviewing && a.reviewRun
                     ? `Drafting Reviews ${a.reviewRun.done} of ${a.reviewRun.total}`
-                    : a.state === "ready-to-share"
+                    : a.state === "ready-to-share" && !homeworkOnly
                       ? `${a.checked.checked} of ${a.checked.of} checked`
                       : `${a.submissionCount} handed in`}
                 </span>
               </span>
-              <AssignmentStateTag state={a.state} />
+              {homeworkOnly ? <CheckedTag {...a.checked} /> : <AssignmentStateTag state={a.state} />}
             </li>
           ))}
         </ul>

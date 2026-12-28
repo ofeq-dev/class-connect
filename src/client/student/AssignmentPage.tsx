@@ -5,19 +5,12 @@ import { useState, type FormEvent } from "react";
 import { useParams } from "react-router";
 import { BackLink } from "./BackLink";
 import { api, ok } from "../api";
+import { base64 } from "../base64";
 import { useStudentAssignment, type StudentAssignmentView } from "./queries";
 import { useConfirm } from "../ui/confirm";
 import { usePageTitle } from "../ui/Page";
 
 const MAX_BYTES = 10 * 1024 * 1024;
-
-/** Base64 of a file's bytes, for the JSON body. */
-async function base64(file: File): Promise<string> {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(binary);
-}
 
 /** An Assignment on the phone: instructions, due date and the Submission form (text or PDF). */
 export function AssignmentPage() {

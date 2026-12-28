@@ -20,6 +20,8 @@ export const course = sqliteTable(
     translationLanguages: text("translation_languages").notNull().default("[]"),
     /** The unguessable secret in the Course's Projector window link, /p/<secret>. Replaceable. */
     projectorSecret: text("projector_secret"),
+    /** For a class with no phones: only the Roster and Assignments are used. Hides the rest, deletes nothing. */
+    homeworkOnly: integer("homework_only", { mode: "boolean" }).notNull().default(false),
     createdAt: integer("created_at", { mode: "timestamp_ms" })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),
@@ -34,6 +36,7 @@ export const rosterEntry = sqliteTable(
     courseId: integer("course_id")
       .notNull()
       .references(() => course.id, { onDelete: "cascade" }),
+    /** A Student with no student ID (ADR 0004) has a random stand-in here, which the module never shows. */
     studentId: text("student_id").notNull(),
     name: text("name").notNull(),
     /** Hash of the device token that claimed this entry (ADR 0002); null when unclaimed. */

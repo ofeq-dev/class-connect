@@ -9,6 +9,8 @@ describe("The Assignment form", () => {
 
   it("starts graded only when the newest Assignment is, whatever the order", () => {
     expect(startsGraded([])).toBe(false);
+    expect(startsGraded([], true)).toBe(true);
+    expect(startsGraded([{ id: 1, graded: false }], true)).toBe(false);
     expect(startsGraded([{ id: 9, graded: true }, { id: 2, graded: false }])).toBe(true);
     expect(startsGraded([{ id: 2, graded: true }, { id: 9, graded: false }])).toBe(false);
   });

@@ -10,8 +10,12 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n ==
 export const sessionName = (s: When) => sharedSessionName(s.date, s.start);
 
 /** What a Course card says: "Next Session Tue 1 Dec 09:00", "31 Students", "5 open Comments". */
-export function courseFacts(c: { nextSession: When | null; students: number; openComments: number }, today: string): string[] {
+export function courseFacts(
+  c: { nextSession: When | null; students: number; openComments: number; homeworkOnly?: boolean },
+  today: string,
+): string[] {
   const next = c.nextSession;
+  if (c.homeworkOnly) return ["Homework only", c.students === 0 ? "No Students yet" : plural(c.students, "Student")];
   return [
     !next ? "No Sessions planned" : next.date === today ? `Next Session today ${next.start}` : `Next Session ${sessionName(next)}`,
     c.students === 0 ? "No Students yet" : plural(c.students, "Student"),

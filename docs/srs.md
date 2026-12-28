@@ -66,6 +66,7 @@ There is exactly one Lecturer account. It can run several Courses.
 | FR-ID-1 | The Lecturer must sign in with one password set in server configuration; the server then keeps a signed session cookie. |
 | FR-ID-2 | The Lecturer must be able to import a Roster per Course from a CSV of name and student ID. Bad rows are reported, and re-importing doesn't duplicate student IDs. |
 | FR-ID-3 | The Lecturer must be able to add a single Student to the Roster by hand. |
+| FR-ID-3a | A Course may be **Homework only** (ADR 0004). The Lecturer can then add Students by pasting names, one a line, with no student ID. No phone can claim in it, and claimed phones don't resolve to it, until the setting is turned off. Turning it on or off must delete nothing. |
 | FR-ID-4 | A Student must be able to Claim their Roster entry by entering their student ID and confirming "You are <name>. Correct?". |
 | FR-ID-5 | The first Claim of an entry wins. A Claim binds one Student to one phone: a phone that has claimed one entry can't claim another, and a claimed entry can't be claimed from another phone. |
 | FR-ID-6 | A Claim must set a device-token cookie (`httpOnly`, `Secure`, `SameSite=Lax`, 400 days), refreshed on each visit. Only the token's hash is stored. |
@@ -149,6 +150,8 @@ There is exactly one Lecturer account. It can run several Courses.
 | FR-HW-1 | The Lecturer must be able to set an Assignment on a Course with instructions, a due date and 3–5 Criteria. The LLM may draft Criteria for the Lecturer to edit. |
 | FR-HW-1a | The Lecturer may make an Assignment graded out of 100. It then has 1–10 Criteria, each with a whole number of points that together make exactly 100, optional guidance on what earns them, and an optional answer key. Students see each Criterion's points, never its guidance or the answer key. A new Assignment starts graded or not as the Course's newest one was. |
 | FR-HW-2 | A Student must be able to hand in one Submission per Assignment as pasted text or a PDF (text extracted in-app), and replace it until the due date. One handed in after the due date is accepted and marked Late. |
+| FR-HW-2a | In a Homework only Course the Lecturer must be able to add a Student's Submission for them at any time, and to remove it with its Review. It is never Late, and the review run doesn't wait for the due date. |
+| FR-HW-2b | In a Homework only Course the Lecturer must be able to print the Checked Reviews, starting a new page for each Student. The surprising-grade flag, what earns the points and the answer key are never printed. |
 
 **Review run**
 
@@ -192,6 +195,7 @@ There is exactly one Lecturer account. It can run several Courses.
 | FR-LC-6 | IP addresses, network blocks and a short device ID (the first 6 characters of the stored device-token hash) must be shown only when the Diagnostics flag is on (off by default). |
 | FR-LC-7 | The Projector window must be its own page, updated live, showing either the QR code with the Session title and checked-in count, or nothing; a Poll the Lecturer shows sits on top, with its own QR code and vote count (totals only once its results are shared) and, while Show QR is on, a small Check-in QR and count in the corner. Each QR code has its Word link under it. It never shows Comments or Pending names. It opens from an unguessable per-Course link (`/p/<secret>`) with no sign-in, so a classroom PC can be set up once; the Lecturer can make a new link, which stops the old one working. It shows the Course's Session whose projector mode was set most recently, else Blank. The projector mode is server state, so the live screen, the window and a classroom PC always agree. |
 | FR-LC-8 | The account menu, on every Lecturer screen, must show today's AI request count against the 1000-a-day limit. |
+| FR-LC-8a | In a Homework only Course the Lecturer's screens must show only the Roster, Assignments, Reviews and settings, and must not mention phones, QR codes or Check-in. |
 | FR-LC-9 | Outside a live Session, the Lecturer must work from a **Course page** per Course, named by the Course: its Sessions (with **Start Session**, or **Return to Session** once the Check-in window has been opened, and **Prepare** for today's), Session summaries, Comments and Assignments, with the Roster, Topics, All comments, the Attendance sheet and Course settings in its Course menu. The projector link is copied and renewed from Course settings. |
 
 ### 3.7 Student phone app — [#11](https://github.com/ofeq-dev/class-connect/issues/11)

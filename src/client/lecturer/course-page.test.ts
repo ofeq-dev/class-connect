@@ -35,6 +35,11 @@ describe("Course card facts", () => {
     ]);
   });
 
+  it("leaves out Sessions and Comments when it's Homework only", () => {
+    const c = { nextSession: { date: TODAY, start: "16:00" }, students: 28, openComments: 3, homeworkOnly: true };
+    expect(courseFacts(c, TODAY)).toEqual(["Homework only", "28 Students"]);
+  });
+
   it("pluralises", () => {
     expect(plural(0, "Student")).toBe("0 Students");
     expect(plural(2, "phone claimed", "phones claimed")).toBe("2 phones claimed");

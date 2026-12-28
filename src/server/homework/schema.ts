@@ -59,6 +59,8 @@ export const submission = sqliteTable(
     fileHash: text("file_hash"),
     fileName: text("file_name"),
     submittedAt: integer("submitted_at", { mode: "timestamp_ms" }).notNull(),
+    /** Handed in for the Student by the Lecturer, in a Homework only Course. Never Late. */
+    byLecturer: integer("by_lecturer", { mode: "boolean" }).notNull().default(false),
   },
   (t) => [uniqueIndex("submission_assignment_student").on(t.assignmentId, t.rosterEntryId)],
 );

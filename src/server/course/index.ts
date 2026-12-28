@@ -5,6 +5,7 @@ import type { Db } from "../db";
 import { DomainError, NotFoundError } from "../errors";
 import type { LiveEvents } from "../live-events";
 import { readRosterCsv } from "./roster-csv";
+import { readRosterNames } from "./roster-names";
 import { course, lecturer, rosterEntry, session } from "./schema";
 
 export interface Lecturer {
@@ -18,12 +19,15 @@ export interface Course {
   id: number;
   name: string;
   translationLanguages: string[];
+  /** For a class with no phones: only the Roster and Assignments are used. */
+  homeworkOnly: boolean;
   createdAt: string;
 }
 
 export interface RosterEntry {
   id: number;
   courseId: number;
+  /** "" when they have none (ADR 0004); they can't claim until they're given one. */
   studentId: string;
   name: string;
   claimed: boolean;
@@ -67,7 +71,7 @@ export interface CourseModule {
   /** Sets the Lecturer ID the Lecturer signs in with. */
   setLecturerIdNumber(lecturerId: number, idNumber: string): Lecturer;
 
-  createCourse(lecturerId: number, name: string): Course;
+  createCourse(lecturerId: number, name: string, options?: { homeworkOnly?: boolean }): Course;
   listCourses(lecturerId: number): Course[];
   /** The Course, if it is this Lecturer's; NotFoundError otherwise. */
   readCourse(lecturerId: number, courseId: number): Course;
@@ -75,14 +79,25 @@ export interface CourseModule {
   courseSummary(courseId: number): { id: number; name: string };
   /** The Course's extra languages for Session summary translations, in the Lecturer's order. */
   translationLanguages(courseId: number): string[];
-  updateCourse(courseId: number, changes: { name?: string; translationLanguages?: string[] }): Course;
+  /** Whether this is a Homework only Course. */
+  homeworkOnly(courseId: number): boolean;
+  /** Turning Homework only on or off deletes nothing: Claims, Sessions and the rest come back with it off. */
+  updateCourse(
+    courseId: number,
+    changes: { name?: string; translationLanguages?: string[]; homeworkOnly?: boolean },
+  ): Course;
   /**
    * Deletes the Course with its Roster (and so its Claims) and Sessions. The other modules
    * delete their own data for it first (the demo seed's --replace).
    */
   deleteCourse(courseId: number): void;
 
+  /**
+   * Adds the Students in a CSV of names and student IDs. In a Homework only Course it's a list of
+   * names, one a line, and the student ID is optional; a name already there isn't added again.
+   */
   importRoster(courseId: number, csv: string): RosterImportReport;
+  /** The student ID may be "" in a Homework only Course; the name must then tell them apart. */
   addRosterEntry(courseId: number, studentId: string, name: string): RosterEntry;
   /** The entry with this student ID on the Course's Roster, or null (the "You are <name>?" step). */
   findRosterEntry(courseId: number, studentId: string): RosterEntry | null;
@@ -94,7 +109,8 @@ export interface CourseModule {
   claim(courseId: number, studentId: string, deviceToken: string): RosterEntry;
   /**
    * The Student this device token is bound to, in the given Course, or else in the Course it
-   * claimed most recently (a Course switcher is v2). Null for a missing, unknown or reset token.
+   * claimed most recently (a Course switcher is v2). Null for a missing, unknown or reset token,
+   * and in a Homework only Course, whose Claims wait until that is turned off.
    */
   whoIs(deviceToken: string | undefined, courseId?: number): Viewer | null;
   /** Releases a Claim at once. Never touches attendance. */
@@ -157,11 +173,19 @@ function languages(raw: string[]): string[] {
   return codes;
 }
 
+/** Marks a stand-in for a missing student ID. Nobody can type one in as their own. */
+const NO_ID = "no-id:";
+const standIn = () => NO_ID + randomBytes(12).toString("base64url");
+
 function rosterStudentId(raw: string): string {
   const studentId = raw.trim();
   if (!studentId) throw new DomainError("roster.student-id-required", "Enter the student ID.");
+  if (studentId.startsWith(NO_ID)) throw new DomainError("roster.bad-student-id", "That isn't a student ID.");
   return studentId;
 }
+
+/** Names match whatever their case and spacing. */
+const sameName = (a: string, b: string) => a.toLocaleLowerCase() === b.toLocaleLowerCase();
 
 function rosterName(raw: string): string {
   const name = raw.trim().replace(/\s+/g, " ");
@@ -191,12 +215,13 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
     id: row.id,
     name: row.name,
     translationLanguages: JSON.parse(row.translationLanguages) as string[],
+    homeworkOnly: row.homeworkOnly,
     createdAt: row.createdAt.toISOString(),
   });
   const toEntry = (row: typeof rosterEntry.$inferSelect): RosterEntry => ({
     id: row.id,
     courseId: row.courseId,
-    studentId: row.studentId,
+    studentId: row.studentId.startsWith(NO_ID) ? "" : row.studentId,
     name: row.name,
     claimed: row.deviceTokenHash !== null,
     claimedAt: row.claimedAt?.toISOString() ?? null,
@@ -240,7 +265,24 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
     if (!row) throw new NotFoundError("Session");
     return row;
   }
+  /** Refuses a name that's already on the Roster, for a Student with no student ID to tell them apart. */
+  function requireNewName(courseId: number, name: string, exceptId?: number) {
+    const taken = db
+      .select()
+      .from(rosterEntry)
+      .where(eq(rosterEntry.courseId, courseId))
+      .all()
+      .some((e) => e.id !== exceptId && sameName(e.name, name));
+    if (taken) {
+      throw new DomainError(
+        "roster.duplicate-name",
+        `${name} is already on the Roster. Add something to tell them apart, such as a middle initial.`,
+      );
+    }
+  }
+  /** The entry with this real student ID; a stand-in never matches. */
   function entryRow(courseId: number, studentId: string) {
+    if (studentId.startsWith(NO_ID)) return undefined;
     return db
       .select()
       .from(rosterEntry)
@@ -293,10 +335,10 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
       return row;
     },
 
-    createCourse(lecturerId, rawName) {
+    createCourse(lecturerId, rawName, { homeworkOnly = false } = {}) {
       const row = db
         .insert(course)
-        .values({ lecturerId, name: courseName(rawName), projectorSecret: newSecret(), createdAt: clock.now() })
+        .values({ lecturerId, name: courseName(rawName), homeworkOnly, projectorSecret: newSecret(), createdAt: clock.now() })
         .returning()
         .get();
       courseChanged(row.id);
@@ -328,13 +370,19 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
       return toCourse(courseRow(courseId)).translationLanguages;
     },
 
+    homeworkOnly(courseId) {
+      return courseRow(courseId).homeworkOnly;
+    },
+
     updateCourse(courseId, changes) {
       courseRow(courseId);
       const set: Partial<typeof course.$inferInsert> = {};
       if (changes.name !== undefined) set.name = courseName(changes.name);
+      if (changes.homeworkOnly !== undefined) set.homeworkOnly = changes.homeworkOnly;
       if (changes.translationLanguages !== undefined) {
         set.translationLanguages = JSON.stringify(languages(changes.translationLanguages));
       }
+      if (!Object.keys(set).length) return toCourse(courseRow(courseId));
       const row = db.update(course).set(set).where(eq(course.id, courseId)).returning().get()!;
       courseChanged(courseId);
       return toCourse(row);
@@ -348,15 +396,36 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
     },
 
     importRoster(courseId, csv) {
-      courseRow(courseId);
+      const { homeworkOnly } = courseRow(courseId);
       const report: RosterImportReport = { added: 0, alreadyOnRoster: 0, problems: [] };
       const seen = new Set<string>();
+      const before = db.select().from(rosterEntry).where(eq(rosterEntry.courseId, courseId)).all();
+      const seenNames: string[] = [];
       db.transaction((tx) => {
-        for (const row of readRosterCsv(csv)) {
+        for (const row of homeworkOnly ? readRosterNames(csv) : readRosterCsv(csv)) {
           if (!row.ok) {
             report.problems.push({ line: row.line, reason: row.reason, raw: row.raw });
             continue;
           }
+          if (!row.studentId) {
+            if (seenNames.some((n) => sameName(n, row.name))) {
+              report.problems.push({
+                line: row.line,
+                reason: "This name appears twice. Add something to tell them apart.",
+                raw: row.name,
+              });
+              continue;
+            }
+            seenNames.push(row.name);
+            if (before.some((e) => sameName(e.name, row.name))) {
+              report.alreadyOnRoster++;
+              continue;
+            }
+            tx.insert(rosterEntry).values({ courseId, studentId: standIn(), name: row.name }).run();
+            report.added++;
+            continue;
+          }
+          seenNames.push(row.name);
           if (seen.has(row.studentId)) {
             report.problems.push({
               line: row.line,
@@ -379,9 +448,10 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
     },
 
     addRosterEntry(courseId, rawStudentId, rawName) {
-      courseRow(courseId);
-      const studentId = rosterStudentId(rawStudentId);
+      const noId = courseRow(courseId).homeworkOnly && !rawStudentId.trim();
       const name = rosterName(rawName);
+      if (noId) requireNewName(courseId, name);
+      const studentId = noId ? standIn() : rosterStudentId(rawStudentId);
       if (entryRow(courseId, studentId)) {
         throw new DomainError("roster.duplicate", `Student ID ${studentId} is already on the Roster.`);
       }
@@ -406,7 +476,9 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
     },
 
     claim(courseId, rawStudentId, deviceToken) {
-      courseRow(courseId);
+      if (courseRow(courseId).homeworkOnly) {
+        throw new DomainError("claim.homework-only", "This Course isn't using phones right now.");
+      }
       const entry = entryRow(courseId, rawStudentId.trim());
       if (!entry) {
         throw new DomainError("claim.unknown-student", "That student ID isn't on this Course's Roster.");
@@ -439,16 +511,16 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
 
     whoIs(deviceToken, courseId) {
       if (!deviceToken) return null;
-      const bound = eq(rosterEntry.deviceTokenHash, tokenHash(deviceToken));
-      const row = db
-        .select()
+      const bound = and(eq(rosterEntry.deviceTokenHash, tokenHash(deviceToken)), eq(course.homeworkOnly, false));
+      const found = db
+        .select({ entry: rosterEntry, course })
         .from(rosterEntry)
+        .innerJoin(course, eq(course.id, rosterEntry.courseId))
         .where(courseId === undefined ? bound : and(bound, eq(rosterEntry.courseId, courseId)))
         .orderBy(desc(rosterEntry.claimedAt), desc(rosterEntry.id))
         .limit(1)
         .get();
-      if (!row) return null;
-      return { course: toCourse(courseRow(row.courseId)), rosterEntry: toEntry(row) };
+      return found ? { course: toCourse(found.course), rosterEntry: toEntry(found.entry) } : null;
     },
 
     resetClaim(courseId, rosterEntryId) {
@@ -467,7 +539,12 @@ export function createCourseModule({ db, clock, events, timeZone }: CourseDeps):
       const current = ownEntryRow(courseId, rosterEntryId);
       const set: Partial<typeof rosterEntry.$inferInsert> = {};
       if (changes.name !== undefined) set.name = rosterName(changes.name);
-      if (changes.studentId !== undefined) {
+      const noId = current.studentId.startsWith(NO_ID);
+      if (changes.studentId !== undefined && !changes.studentId.trim() && courseRow(courseId).homeworkOnly) {
+        requireNewName(courseId, set.name ?? current.name, current.id);
+        // Their phone, if they had one, was claimed with the student ID: that Claim goes with it.
+        if (!noId) Object.assign(set, { studentId: standIn(), deviceTokenHash: null, claimedAt: null });
+      } else if (changes.studentId !== undefined) {
         const studentId = rosterStudentId(changes.studentId);
         const holder = entryRow(courseId, studentId);
         if (holder && holder.id !== current.id) {
