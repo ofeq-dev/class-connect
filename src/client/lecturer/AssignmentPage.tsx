@@ -15,6 +15,7 @@ import { TrashIcon } from "./icons";
 import { CRITERIA_LIMITS, FULL_GRADE } from "../../shared/homework";
 import { useAssignment, useAssignments, useCourse, useCourseLive } from "./queries";
 import { splitEvenly, startsGraded } from "./assignment-form";
+import { CheckedTag, PrintPanel } from "./HomeworkOnly";
 import { ReviewRun } from "./ReviewRun";
 import { HelpTables, SharePanel } from "./SharePanel";
 import { AccountMenu, CourseMenu } from "./menus";
@@ -41,6 +42,9 @@ interface CriterionForm {
 const blankCriterion: CriterionForm = { label: "", points: "", guidance: "" };
 
 
+/** Homework only, the due date holds nothing up, so it starts filled in. */
+const endOfToday = () => localInput(new Date(new Date().setHours(23, 59, 0, 0)));
+
 const formOf = (a: AssignmentData): Form => ({
   title: a.title,
   instructions: a.instructions,
@@ -60,6 +64,7 @@ function NewAssignment() {
   const { courseId = "" } = useParams();
   const course = useCourse(courseId);
   const assignments = useAssignments(courseId);
+  const homeworkOnly = course.data?.homeworkOnly ?? false;
   const navigate = useNavigate();
   const back = `/lecturer/courses/${courseId}`;
   return (
@@ -74,14 +79,14 @@ function NewAssignment() {
       </header>
       <section className="rack">
         <div className="pad">
-          {!assignments.isPending && (
+          {!assignments.isPending && !course.isPending && (
             <AssignmentForm
               courseId={courseId}
               initial={{
                 title: "",
                 instructions: "",
-                due: "",
-                graded: startsGraded(assignments.data ?? []),
+                due: homeworkOnly ? endOfToday() : "",
+                graded: startsGraded(assignments.data ?? [], homeworkOnly),
                 gradingNotes: "",
                 criteria: [blankCriterion, blankCriterion, blankCriterion],
               }}
@@ -107,6 +112,7 @@ function AssignmentScreen({ assignmentId }: { assignmentId: string }) {
   const assignment = useAssignment(courseId, assignmentId);
   const data = assignment.data;
   const [editing, setEditing] = useState(false);
+  const homeworkOnly = course.data?.homeworkOnly ?? false;
 
   return (
     <Page title={[data?.title ?? "Assignment", course.data?.name]} className="wide">
@@ -115,7 +121,7 @@ function AssignmentScreen({ assignmentId }: { assignmentId: string }) {
           <Link className="crumb" to={`/lecturer/courses/${courseId}`}>← {course.data?.name ?? "Course"}</Link>
           <div className="title-row">
             <h1 className="title">{data?.title ?? "Assignment"}</h1>
-            {data && <AssignmentStateTag state={data.state} />}
+            {data && (homeworkOnly ? <CheckedTag {...data.checked} /> : <AssignmentStateTag state={data.state} />)}
             {data && !data.releasedAt && (
               <button type="button" className="btn sm" onClick={() => setEditing(true)}>Edit Assignment</button>
             )}
@@ -131,14 +137,15 @@ function AssignmentScreen({ assignmentId }: { assignmentId: string }) {
       </header>
       {assignment.error && <p className="error">{assignment.error.message}</p>}
 
-      {data && (
+      {course.isPending && <p className="meta" aria-busy="true">Loading…</p>}
+      {data && !course.isPending && (
         <div className="hw-page">
           <div className="hw-main">
-            <ReviewRun courseId={courseId} data={data} />
-            {data.releasedAt && <HelpTables data={data} />}
+            <ReviewRun courseId={courseId} data={data} homeworkOnly={homeworkOnly} />
+            {data.releasedAt && !homeworkOnly && <HelpTables data={data} />}
           </div>
-          <aside className="hw-side" aria-label="Share reviews and Criteria">
-            <SharePanel courseId={courseId} data={data} />
+          <aside className="hw-side" aria-label={homeworkOnly ? "Give back and Criteria" : "Share reviews and Criteria"}>
+            {homeworkOnly ? <PrintPanel courseId={courseId} data={data} /> : <SharePanel courseId={courseId} data={data} />}
             <CriteriaPanel courseId={courseId} data={data} onEdit={() => setEditing(true)} />
             <section className="rack">
               <Plate title="Instructions" level={2} />

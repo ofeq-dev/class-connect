@@ -7,6 +7,7 @@ import { CoursePage } from "./CoursePage";
 import { CourseSettingsPage } from "./CourseSettingsPage";
 import { CoursesPage } from "./CoursesPage";
 import { LiveConsole } from "./LiveConsole";
+import { NotHomeworkOnly, PrintReviewsPage } from "./HomeworkOnly";
 import { useLecturer } from "./queries";
 import { RosterPage } from "./RosterPage";
 import { SignInPage } from "./SignInPage";
@@ -25,12 +26,13 @@ export function LecturerApp() {
       <Route path="courses/:courseId" element={<CoursePage />} />
       <Route path="courses/:courseId/roster" element={<RosterPage />} />
       <Route path="courses/:courseId/settings" element={<CourseSettingsPage />} />
-      <Route path="courses/:courseId/comments" element={<CommentsPage />} />
-      <Route path="courses/:courseId/topics" element={<TopicsPage />} />
-      <Route path="courses/:courseId/sessions/:sessionId/live" element={<LiveConsole />} />
-      <Route path="courses/:courseId/sessions/:sessionId/summary" element={<SummaryPage />} />
+      <Route path="courses/:courseId/comments" element={<NotHomeworkOnly><CommentsPage /></NotHomeworkOnly>} />
+      <Route path="courses/:courseId/topics" element={<NotHomeworkOnly><TopicsPage /></NotHomeworkOnly>} />
+      <Route path="courses/:courseId/sessions/:sessionId/live" element={<NotHomeworkOnly><LiveConsole /></NotHomeworkOnly>} />
+      <Route path="courses/:courseId/sessions/:sessionId/summary" element={<NotHomeworkOnly><SummaryPage /></NotHomeworkOnly>} />
       <Route path="courses/:courseId/assignments/new" element={<AssignmentPage />} />
       <Route path="courses/:courseId/assignments/:assignmentId" element={<AssignmentPage />} />
+      <Route path="courses/:courseId/assignments/:assignmentId/print" element={<PrintReviewsPage />} />
       <Route path="*" element={<NotFound backTo="/lecturer" backLabel="Your Courses" />} />
     </Routes>
   );

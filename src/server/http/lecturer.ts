@@ -11,6 +11,7 @@ import { verifyPassword } from "../lecturer-auth";
 import { streamLiveEvents } from "../live-events";
 import { DAILY_LIMIT } from "../llm";
 import type { AppDeps } from "./app";
+import { submissionBody, submissionInput } from "./submission-body";
 
 export const LECTURER_COOKIE = "cc_lecturer";
 const THIRTY_DAYS = 60 * 60 * 24 * 30;
@@ -202,8 +203,9 @@ export function lecturerRoutes(deps: AppDeps) {
         }),
       ),
     )
-    .post("/courses", requireLecturer, json((b) => ({ name: str(b.name) })), (c) => {
-      const created = deps.course.createCourse(c.var.lecturerId, c.req.valid("json").name);
+    .post("/courses", requireLecturer, json((b) => ({ name: str(b.name), homeworkOnly: b.homeworkOnly === true })), (c) => {
+      const { name, homeworkOnly } = c.req.valid("json");
+      const created = deps.course.createCourse(c.var.lecturerId, name, { homeworkOnly });
       return c.json(created, 201);
     })
     .get("/courses/:courseId", requireLecturer, (c) => c.json(ownCourse(c)))
@@ -213,6 +215,7 @@ export function lecturerRoutes(deps: AppDeps) {
       json((b) => ({
         name: optStr(b.name),
         translationLanguages: Array.isArray(b.translationLanguages) ? b.translationLanguages.map(str) : undefined,
+        homeworkOnly: typeof b.homeworkOnly === "boolean" ? b.homeworkOnly : undefined,
       })),
       (c) => c.json(deps.course.updateCourse(ownCourse(c).id, c.req.valid("json"))),
     )
@@ -528,6 +531,19 @@ export function lecturerRoutes(deps: AppDeps) {
       const { courseId, id } = ownAssignment(c);
       return c.json(deps.homework.setAssignment(courseId, c.req.valid("json"), id));
     })
+    // Homework only: the Lecturer hands in for a Student, or takes that back.
+    .post(
+      "/courses/:courseId/assignments/:assignmentId/submissions",
+      requireLecturer,
+      json((b) => ({ rosterEntryId: Number(b.rosterEntryId), ...submissionBody(b) })),
+      async (c) => {
+        const { rosterEntryId, ...body } = c.req.valid("json");
+        return c.json(await deps.homework.handInFor(ownAssignment(c).id, rosterEntryId, submissionInput(body)), 201);
+      },
+    )
+    .delete("/courses/:courseId/assignments/:assignmentId/submissions/:submissionId", requireLecturer, async (c) =>
+      c.json(await deps.homework.removeSubmission(ownAssignment(c).id, idParam(c, "submissionId"))),
+    )
     .post("/courses/:courseId/assignments/:assignmentId/review-run", requireLecturer, (c) =>
       c.json(deps.homework.startReviewRun(ownAssignment(c).id)),
     )

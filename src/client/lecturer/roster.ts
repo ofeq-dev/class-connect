@@ -24,7 +24,8 @@ export function filterRoster<T extends { studentId: string; name: string; claime
   );
 }
 
-/** "31 Students · 29 claimed", or "3 of 31 Students shown" while a filter hides some. */
-export function rosterCount(shown: number, total: number, claimed: number): string {
+/** "31 Students · 29 claimed" (just "31 Students" when claims don't matter), or "3 of 31 Students shown" while a filter hides some. */
+export function rosterCount(shown: number, total: number, claimed: number | null): string {
+  if (shown === total && claimed === null) return plural(total, "Student");
   return shown === total ? `${plural(total, "Student")} · ${claimed} claimed` : `${shown} of ${plural(total, "Student")} shown`;
 }

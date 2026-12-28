@@ -23,6 +23,7 @@ export function RosterPage() {
   const course = useCourse(courseId);
   const roster = useRoster(courseId);
   const [adding, setAdding] = useState(false);
+  const homeworkOnly = course.data?.homeworkOnly ?? false;
   if (course.error) return <ErrorPage error={course.error} backTo="/lecturer" backLabel="Your Courses" />;
 
   return (
@@ -37,9 +38,9 @@ export function RosterPage() {
       </header>
 
       <div className="side-page">
-        <Students courseId={courseId} entries={roster.data} error={roster.error} />
+        <Students courseId={courseId} entries={roster.data} error={roster.error} homeworkOnly={homeworkOnly} />
         <aside className="side-col" aria-label="Import and Add Student">
-          <ImportSection courseId={courseId} />
+          {course.data && <ImportSection courseId={courseId} homeworkOnly={homeworkOnly} />}
           <section className="rack" aria-labelledby="add-h">
             <Plate title={<span id="add-h">Add a Student</span>} />
             <div className="pad stack">
@@ -51,12 +52,22 @@ export function RosterPage() {
           </section>
         </aside>
       </div>
-      <StudentDialog open={adding} courseId={courseId} onClose={() => setAdding(false)} />
+      <StudentDialog open={adding} courseId={courseId} homeworkOnly={homeworkOnly} onClose={() => setAdding(false)} />
     </Page>
   );
 }
 
-function Students({ courseId, entries, error }: { courseId: string; entries: Entry[] | undefined; error: Error | null }) {
+function Students({
+  courseId,
+  entries,
+  error,
+  homeworkOnly,
+}: {
+  courseId: string;
+  entries: Entry[] | undefined;
+  error: Error | null;
+  homeworkOnly: boolean;
+}) {
   const confirm = useConfirm();
   const client = useQueryClient();
   const refresh = () => client.invalidateQueries({ queryKey: ["roster", Number(courseId)] });
@@ -82,11 +93,15 @@ function Students({ courseId, entries, error }: { courseId: string; entries: Ent
   return (
     <section className="rack" aria-labelledby="students-h" aria-busy={!entries || undefined}>
       <Plate title={<span id="students-h">Students</span>}>
-        {entries && <span className="meta num" role="status">{rosterCount(shown.length, all.length, claimed)}</span>}
+        {entries && <span className="meta num" role="status">{rosterCount(shown.length, all.length, homeworkOnly ? null : claimed)}</span>}
       </Plate>
       <div className="pad stack">
         {error && <p className="error" role="alert">{error.message}</p>}
-        {entries && all.length === 0 && <p className="empty">Nobody on the Roster yet. Import a CSV or add Students one at a time.</p>}
+        {entries && all.length === 0 && (
+          <p className="empty">
+            {homeworkOnly ? "Nobody on the Roster yet. Paste their names." : "Nobody on the Roster yet. Import a CSV or add Students one at a time."}
+          </p>
+        )}
         {all.length > 0 && (
           <div className="roster-filters">
             <Field label="Find a Student" className="grow">
@@ -94,16 +109,18 @@ function Students({ courseId, entries, error }: { courseId: string; entries: Ent
                 <input {...a11y} type="search" dir="auto" placeholder="Name or student ID" value={text} onChange={(e) => setText(e.target.value)} />
               )}
             </Field>
-            <div className="field">
-              <span id="claim-filter">Claim</span>
-              <div className="segs" role="group" aria-labelledby="claim-filter">
-                {CLAIM_FILTERS.map((f) => (
-                  <button key={f.value} type="button" aria-pressed={claim === f.value} onClick={() => setClaim(f.value)}>
-                    {f.label}
-                  </button>
-                ))}
+            {!homeworkOnly && (
+              <div className="field">
+                <span id="claim-filter">Claim</span>
+                <div className="segs" role="group" aria-labelledby="claim-filter">
+                  {CLAIM_FILTERS.map((f) => (
+                    <button key={f.value} type="button" aria-pressed={claim === f.value} onClick={() => setClaim(f.value)}>
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         )}
         {all.length > 0 && shown.length === 0 && <p className="empty">No Students match.</p>}
@@ -113,7 +130,7 @@ function Students({ courseId, entries, error }: { courseId: string; entries: Ent
               <tr>
                 <th scope="col">Name</th>
                 <th scope="col">Student ID</th>
-                <th scope="col">Claim</th>
+                {!homeworkOnly && <th scope="col">Claim</th>}
                 <th scope="col"><span className="vh">Actions</span></th>
               </tr>
             </thead>
@@ -121,16 +138,22 @@ function Students({ courseId, entries, error }: { courseId: string; entries: Ent
               {shown.map((e) => (
                 <tr key={e.id}>
                   <td className="r-name"><b dir="auto">{e.name}</b></td>
-                  <td className="r-id num">{e.studentId}</td>
-                  <td className="r-claim">
-                    {e.claimed ? <span className="tag">Claimed</span> : <span className="meta">Not claimed</span>}
-                  </td>
+                  <td className="r-id num">{e.studentId || <span className="meta">None</span>}</td>
+                  {!homeworkOnly && (
+                    <td className="r-claim">
+                      {e.claimed ? (
+                        <span className="tag">Claimed</span>
+                      ) : (
+                        <span className="meta">{e.studentId ? "Not claimed" : "Needs a student ID"}</span>
+                      )}
+                    </td>
+                  )}
                   <td className="r-act">
                     <span className="tools">
                       <button className="icon-btn" aria-label={`Edit ${e.name}`} title="Edit" onClick={() => setEditing(e)}>
                         <EditIcon />
                       </button>
-                      {e.claimed && (
+                      {e.claimed && !homeworkOnly && (
                         <button
                           className="icon-btn"
                           aria-label={`Reset ${e.name}’s Claim`}
@@ -155,9 +178,10 @@ function Students({ courseId, entries, error }: { courseId: string; entries: Ent
                         disabled={remove.isPending}
                         onClick={async () => {
                           const yes = await confirm({
-                            title: `Delete ${e.name} (${e.studentId})?`,
-                            body:
-                              "Their attendance, Comments, Poll votes, Submissions with their Reviews, and Help requests and offers " +
+                            title: `Delete ${e.name}${e.studentId && ` (${e.studentId})`}?`,
+                            body: homeworkOnly
+                              ? "Everything recorded for them is deleted too, including their Submissions and Reviews. This can’t be undone."
+                              : "Their attendance, Comments, Poll votes, Submissions with their Reviews, and Help requests and offers " +
                               "are deleted too (anyone they were matched with for Help loses that match), and their phone stops " +
                               "working. This can’t be undone. To move them to a new phone, reset their Claim instead.",
                             action: "Delete Student",
@@ -177,35 +201,57 @@ function Students({ courseId, entries, error }: { courseId: string; entries: Ent
         {reset.error && <p className="error" role="alert">{reset.error.message}</p>}
         {remove.error && <p className="error" role="alert">{remove.error.message}</p>}
       </div>
-      <StudentDialog open={editing !== null} courseId={courseId} entry={editing ?? undefined} onClose={() => setEditing(null)} />
+      <StudentDialog open={editing !== null} courseId={courseId} homeworkOnly={homeworkOnly} entry={editing ?? undefined} onClose={() => setEditing(null)} />
     </section>
   );
 }
 
-function ImportSection({ courseId }: { courseId: string }) {
+function ImportSection({ courseId, homeworkOnly }: { courseId: string; homeworkOnly: boolean }) {
   const client = useQueryClient();
+  const [names, setNames] = useState("");
   const [report, setReport] = useState<Report | null>(null);
   const importCsv = useMutation({
     mutationFn: async (csv: string) =>
       ok(await api.api.lecturer.courses[":courseId"].roster.import.$post({ param: { courseId }, json: { csv } })),
     onSuccess: (r) => {
       setReport(r);
+      setNames("");
       return client.invalidateQueries({ queryKey: ["roster", Number(courseId)] });
     },
   });
   return (
     <section className="rack" aria-labelledby="import-h">
-      <Plate title={<span id="import-h">Import</span>} />
+      <Plate title={<span id="import-h">{homeworkOnly ? "Paste names" : "Import"}</span>} />
       <div className="pad stack">
-        <FileDrop
-          name="Roster CSV file"
-          button="Choose CSV…"
-          accept=".csv,text/csv,text/plain"
-          disabled={importCsv.isPending}
-          hint="Each Student’s student ID and name, with or without a header row. Importing again adds only new student IDs."
-          sample="1001,Dana Levi"
-          onFile={async (file) => importCsv.mutate(await file.text())}
-        />
+        {homeworkOnly ? (
+          <form
+            className="stack-form"
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (names.trim()) importCsv.mutate(names);
+            }}
+          >
+            <Field label="Names, one on each line" hint="You can copy a column from Excel or Google Sheets. Student IDs are optional. Pasting again adds only new names.">
+              {(a11y) => (
+                <textarea {...a11y} dir="auto" rows={8} placeholder={"Dana Levi\nOmar Haddad"} value={names} onChange={(e) => setNames(e.target.value)} />
+              )}
+            </Field>
+            <Actions start>
+              <button type="submit" className="btn primary" disabled={!names.trim() || importCsv.isPending}>Add names</button>
+            </Actions>
+          </form>
+        ) : (
+          <FileDrop
+            name="Roster CSV file"
+            button="Choose CSV…"
+            accept=".csv,text/csv,text/plain"
+            disabled={importCsv.isPending}
+            hint="Each Student’s student ID and name, with or without a header row. Importing again adds only new student IDs."
+            sample="1001,Dana Levi"
+            onFile={async (file) => importCsv.mutate(await file.text())}
+          />
+        )}
         {importCsv.isPending && <p role="status">Importing…</p>}
         {importCsv.error && <p className="error" role="alert">{importCsv.error.message}</p>}
         {report && (
@@ -228,7 +274,7 @@ function ImportSection({ courseId }: { courseId: string }) {
 }
 
 /** Add Student, or Edit one (name and student ID; their Claim and records stay). */
-function StudentDialog(props: { open: boolean; courseId: string; entry?: Entry; onClose: () => void }) {
+function StudentDialog(props: { open: boolean; courseId: string; homeworkOnly: boolean; entry?: Entry; onClose: () => void }) {
   return (
     <Dialog open={props.open} onClose={props.onClose} title={props.entry ? `Edit ${props.entry.name}` : "Add Student"}>
       {props.open && <StudentForm {...props} />}
@@ -236,7 +282,7 @@ function StudentDialog(props: { open: boolean; courseId: string; entry?: Entry; 
   );
 }
 
-function StudentForm(props: { courseId: string; entry?: Entry; onClose: () => void }) {
+function StudentForm(props: { courseId: string; homeworkOnly: boolean; entry?: Entry; onClose: () => void }) {
   const client = useQueryClient();
   const [form, setForm] = useState({ studentId: props.entry?.studentId ?? "", name: props.entry?.name ?? "" });
   const routes = api.api.lecturer.courses[":courseId"].roster;
@@ -254,7 +300,7 @@ function StudentForm(props: { courseId: string; entry?: Entry; onClose: () => vo
   function submit(e: FormEvent) {
     e.preventDefault();
     const valid = check({
-      studentId: !form.studentId.trim() && "Enter the Student’s student ID.",
+      studentId: !props.homeworkOnly && !form.studentId.trim() && "Enter the Student’s student ID.",
       name: !form.name.trim() && "Enter the Student’s name.",
     });
     if (valid) save.mutate();
@@ -265,13 +311,13 @@ function StudentForm(props: { courseId: string; entry?: Entry; onClose: () => vo
   };
   return (
     <form className="stack-form" noValidate onSubmit={submit}>
-      <Field label="Student ID" id={fieldId("studentId")} error={errors.studentId}>
+      <Field label={props.homeworkOnly ? "Student ID (optional)" : "Student ID"} id={fieldId("studentId")} error={errors.studentId}>
         {(a11y) => <input {...a11y} type="text" inputMode="numeric" autoComplete="off" value={form.studentId} onChange={set("studentId")} />}
       </Field>
       <Field label="Name" id={fieldId("name")} error={errors.name}>
         {(a11y) => <input {...a11y} type="text" dir="auto" autoComplete="off" value={form.name} onChange={set("name")} />}
       </Field>
-      {props.entry && <p className="hint">Their Claim, attendance and Comments stay as they are.</p>}
+      {props.entry && !props.homeworkOnly && <p className="hint">Their Claim, attendance and Comments stay as they are.</p>}
       {save.error && (
         <p role="alert">
           <ErrorMessage>{save.error.message}</ErrorMessage>

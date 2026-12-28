@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lt } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
 import type { Clock } from "../clock";
 import type { CourseModule } from "../course";
 import type { Db } from "../db";
@@ -189,6 +189,8 @@ export interface LecturerSubmission {
   studentId: string;
   submittedAt: string;
   late: boolean;
+  /** The Lecturer handed it in for them. */
+  byLecturer: boolean;
   fileName: string | null;
   /** The pasted or extracted text, for reviewing by hand. */
   text: string;
@@ -345,13 +347,20 @@ export interface HomeworkModule {
    * still accepted and reads as Late; a replacement is refused.
    */
   submit(assignmentId: number, rosterEntryId: number, input: SubmissionInput): Promise<StudentSubmission>;
+  /**
+   * The Lecturer hands in a Student's work for them, in a Homework only Course, at any time. It
+   * replaces what they had, unless that has a Review or one is being drafted.
+   */
+  handInFor(assignmentId: number, rosterEntryId: number, input: SubmissionInput): Promise<LecturerAssignment>;
+  /** Deletes a Submission the Lecturer handed in, with its Review. Refused while a run is going. */
+  removeSubmission(assignmentId: number, submissionId: number): Promise<LecturerAssignment>;
   studentView(assignmentId: number, rosterEntryId: number): StudentAssignment;
   /** The PDF a Student handed in, for them to open again; 404 for pasted text. */
   submissionFile(assignmentId: number, rosterEntryId: number): Promise<{ fileName: string; bytes: Uint8Array }>;
   /** The Course's Assignments for the Student app's Today list, by due date. */
   forStudent(courseId: number, rosterEntryId: number): StudentAssignmentRow[];
   /**
-   * After the due date: queues one `review.submission` job per Submission without a Review. The
+   * After the due date, or at any time in a Homework only Course: queues one `review.submission` job per Submission without a Review. The
    * job settling the run's last draft queues `review.compare`, which queues `review.classSummary`.
    */
   startReviewRun(assignmentId: number): LecturerAssignment;
@@ -505,6 +514,8 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
       .where(and(eq(submissionTable.assignmentId, assignmentId), eq(submissionTable.rosterEntryId, rosterEntryId)))
       .get();
 
+  const isLate = (s: typeof submissionTable.$inferSelect, dueAt: Date) => !s.byLecturer && s.submittedAt >= dueAt;
+
   const toStudentSubmission = (
     s: typeof submissionTable.$inferSelect,
     dueAt: Date,
@@ -513,7 +524,7 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
     fileHash: s.fileHash,
     fileName: s.fileName,
     submittedAt: s.submittedAt.toISOString(),
-    late: s.submittedAt >= dueAt,
+    late: isLate(s, dueAt),
   });
 
   async function readSubmission(input: SubmissionInput) {
@@ -595,7 +606,7 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
       .where(
         and(
           eq(submissionTable.assignmentId, row.id),
-          lt(submissionTable.submittedAt, row.dueAt),
+          or(eq(submissionTable.byLecturer, true), lt(submissionTable.submittedAt, row.dueAt)),
           isNull(reviewTable.id),
         ),
       )
@@ -754,7 +765,8 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
         studentName: roster.get(s.rosterEntryId)?.name ?? "Unknown Student",
         studentId: roster.get(s.rosterEntryId)?.studentId ?? "",
         submittedAt: s.submittedAt.toISOString(),
-        late: s.submittedAt >= row.dueAt,
+        late: isLate(s, row.dueAt),
+        byLecturer: s.byLecturer,
         fileName: s.fileName,
         text: s.text,
         review,
@@ -915,6 +927,17 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
     lecturerChanged,
   });
 
+  /** Deletes these Submission files, except any that another Submission uses. */
+  const deleteFiles = (hashes: (string | null)[]) =>
+    deleteUnusedFiles(files, hashes.filter((h): h is string => h !== null), (left) =>
+      db
+        .select({ fileHash: submissionTable.fileHash })
+        .from(submissionTable)
+        .where(inArray(submissionTable.fileHash, left))
+        .all()
+        .map((r) => r.fileHash),
+    );
+
   /** A Submission of this Assignment, else 404. */
   function submissionOf(assignmentId: number, submissionId: number) {
     const sub = db.select().from(submissionTable).where(eq(submissionTable.id, submissionId)).get();
@@ -1058,14 +1081,7 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
         tx.delete(assignmentTable).where(inArray(assignmentTable.id, assignmentIds)).run();
         return submitted.map((r) => r.fileHash);
       });
-      await deleteUnusedFiles(files, hashes, (left) =>
-        db
-          .select({ fileHash: submissionTable.fileHash })
-          .from(submissionTable)
-          .where(inArray(submissionTable.fileHash, left))
-          .all()
-          .map((r) => r.fileHash),
-      );
+      await deleteFiles(hashes);
     },
 
     async deleteStudentData(rosterEntryId) {
@@ -1091,15 +1107,7 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
       for (const assignmentId of new Set([...submissions, ...helpAssignments].map((r) => r.assignmentId))) {
         changed(assignmentRow(assignmentId).courseId, assignmentId);
       }
-      const hashes = submissions.map((r) => r.fileHash).filter((h): h is string => h !== null);
-      await deleteUnusedFiles(files, hashes, (left) =>
-        db
-          .select({ fileHash: submissionTable.fileHash })
-          .from(submissionTable)
-          .where(inArray(submissionTable.fileHash, left))
-          .all()
-          .map((r) => r.fileHash),
-      );
+      await deleteFiles(submissions.map((r) => r.fileHash));
     },
 
     async submit(assignmentId, rosterEntryId, input) {
@@ -1111,7 +1119,7 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
       if (now >= row.dueAt && submissionRow(assignmentId, rosterEntryId)) {
         throw new DomainError("submission.closed", "The due date has passed, so your Submission can't be replaced.");
       }
-      const values = { assignmentId, rosterEntryId, ...read, submittedAt: now };
+      const values = { assignmentId, rosterEntryId, ...read, submittedAt: now, byLecturer: false };
       const saved = db
         .insert(submissionTable)
         .values(values)
@@ -1123,6 +1131,45 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
         .get();
       changed(row.courseId, assignmentId, "lecturer");
       return toStudentSubmission(saved, row.dueAt);
+    },
+
+    async handInFor(assignmentId, rosterEntryId, input) {
+      const row = assignmentRow(assignmentId);
+      const { name } = studentOn(row.courseId, rosterEntryId);
+      if (!course.homeworkOnly(row.courseId)) {
+        throw new DomainError("submission.students-hand-in", "Students hand in for themselves in this Course.");
+      }
+      const read = await readSubmission(input);
+      const previous = submissionRow(assignmentId, rosterEntryId);
+      if (previous) {
+        const jobId = latestJobs([previous.id]).get(previous.id);
+        const hasReview = reviewsOf([previous.id], criteriaOf(assignmentId)).has(previous.id);
+        if (hasReview || (jobId && busy(jobs.read(jobId).status))) {
+          throw new DomainError("submission.reviewed", `${name}'s work already has a Review. Remove it first to replace it.`);
+        }
+      }
+      const values = { assignmentId, rosterEntryId, ...read, submittedAt: clock.now(), byLecturer: true };
+      db.insert(submissionTable)
+        .values(values)
+        .onConflictDoUpdate({ target: [submissionTable.assignmentId, submissionTable.rosterEntryId], set: values })
+        .run();
+      if (previous?.fileHash && previous.fileHash !== read.fileHash) await deleteFiles([previous.fileHash]);
+      lecturerChanged(row.courseId, assignmentId);
+      return lecturerView(assignmentId);
+    },
+
+    async removeSubmission(assignmentId, submissionId) {
+      const row = assignmentRow(assignmentId);
+      const sub = submissionOf(assignmentId, submissionId);
+      if (!sub.byLecturer) throw new DomainError("submission.not-yours", "The Student handed this in, so it stays.");
+      if (runState(latestRun(assignmentId)) === "reviewing") {
+        throw new DomainError("review.running", "Wait for the review run to finish.");
+      }
+      // Its Review, similarity pairs and review_job rows go with it (on delete cascade).
+      db.delete(submissionTable).where(eq(submissionTable.id, submissionId)).run();
+      if (sub.fileHash) await deleteFiles([sub.fileHash]);
+      lecturerChanged(row.courseId, assignmentId);
+      return lecturerView(assignmentId);
     },
 
     studentView(assignmentId, rosterEntryId) {
@@ -1196,14 +1243,14 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
           dueAt: r.dueAt.toISOString(),
           state: studentStateOf(r),
           submitted: !!s,
-          late: !!s && s.submittedAt >= r.dueAt,
+          late: !!s && isLate(s, r.dueAt),
         };
       });
     },
 
     startReviewRun(assignmentId) {
       const row = assignmentRow(assignmentId);
-      if (stateOf(row.dueAt) === "open") {
+      if (stateOf(row.dueAt) === "open" && !course.homeworkOnly(row.courseId)) {
         throw new DomainError("review.not-due", "The review run starts after the due date.");
       }
       if (runState(latestRun(assignmentId)) === "reviewing") {

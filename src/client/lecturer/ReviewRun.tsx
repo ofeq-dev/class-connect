@@ -6,6 +6,9 @@ import { Time } from "../Time";
 import { Actions } from "../ui/Dialog";
 import { escapeTo, Field, useFormErrors } from "../ui/fields";
 import { Meter, Plate } from "../ui/marks";
+import { useConfirm } from "../ui/confirm";
+import { HandInDialog } from "./HomeworkOnly";
+import { TrashIcon } from "./icons";
 import { type useAssignment } from "./queries";
 import { CheckedCount } from "./SharePanel";
 
@@ -54,7 +57,9 @@ function useRoutes(courseId: string, assignmentId: number) {
  * one row per Submission (Draft, Checked or Shared) and the Review editor in a full-width row
  * under it, then the Similar Submissions and the class summary.
  */
-export function ReviewRun({ courseId, data }: { courseId: string; data: AssignmentData }) {
+export function ReviewRun({ courseId, data, homeworkOnly }: { courseId: string; data: AssignmentData; homeworkOnly: boolean }) {
+  const confirm = useConfirm();
+  const [adding, setAdding] = useState(false);
   const { routes, param, settle } = useRoutes(courseId, data.id);
   const [open, setOpen] = useState<number | null>(null);
 
@@ -85,9 +90,16 @@ export function ReviewRun({ courseId, data }: { courseId: string; data: Assignme
     onSuccess: settle,
   });
 
+  const remove = useMutation({
+    mutationFn: async (submissionId: number) =>
+      ok(await routes.submissions[":submissionId"].$delete({ param: { ...param, submissionId: String(submissionId) } })),
+    onSuccess: settle,
+  });
+
   const run = data.reviewRun;
   const unreviewed = data.submissions.filter((s) => s.review.status === "not-started").length;
-  const past = data.state !== "open";
+  // Homework only, reviewing doesn't wait for the due date.
+  const past = homeworkOnly || data.state !== "open";
   // Surprising grades first, each group in the order it was handed in.
   const subs = [...data.submissions].sort((a, b) => Number(!!b.review.surprise) - Number(!!a.review.surprise));
   const reviewed = subs.filter((s) => s.review.grade !== null);
@@ -102,7 +114,9 @@ export function ReviewRun({ courseId, data }: { courseId: string; data: Assignme
       <section className="rack">
         <Plate title="Submissions">
           <span className="meta num">{subs.length} handed in</span>
+          {homeworkOnly && <button type="button" className="btn inv" onClick={() => setAdding(true)}>Add a Submission</button>}
         </Plate>
+        {homeworkOnly && <HandInDialog open={adding} courseId={courseId} data={data} onClose={() => setAdding(false)} />}
         <div className="pad stack-form">
           {past && (data.reviewing || unreviewed > 0 || subs.length > 0) && (
             <div className="hw-toolbar">
@@ -139,7 +153,7 @@ export function ReviewRun({ courseId, data }: { courseId: string; data: Assignme
               </button>
             </p>
           )}
-          {[retryRun, start, retry, shareOne].map(
+          {[retryRun, start, retry, shareOne, remove].map(
             (m, i) => m.error && <p key={i} className="error">{m.error.message}</p>,
           )}
 
@@ -152,7 +166,11 @@ export function ReviewRun({ courseId, data }: { courseId: string; data: Assignme
             </p>
           )}
           {subs.length === 0 ? (
-            <p className="empty">Nothing handed in yet. Students hand in from the Assignment on their phone’s Today tab.</p>
+            <p className="empty">
+              {homeworkOnly
+                ? "Nothing handed in yet. Add each Student’s work, then start the review run."
+                : "Nothing handed in yet. Students hand in from the Assignment on their phone’s Today tab."}
+            </p>
           ) : (
             <div className="table-wrap">
               <table className="table hw-subs">
@@ -209,7 +227,25 @@ export function ReviewRun({ courseId, data }: { courseId: string; data: Assignme
                                 Retry
                               </button>
                             )}
-                            {data.releasedAt && r.status === "drafted" && !r.releasedAt && (
+                            {homeworkOnly && s.byLecturer && !data.reviewing && (
+                              <button
+                                className="icon-btn del"
+                                aria-label={`Remove ${s.studentName}’s Submission`}
+                                title="Remove"
+                                disabled={remove.isPending}
+                                onClick={async () => {
+                                  const yes = await confirm({
+                                    title: `Remove ${s.studentName}’s Submission?`,
+                                    body: "Its Review is deleted too. You can then add their work again. This can’t be undone.",
+                                    action: "Remove Submission",
+                                  });
+                                  if (yes) remove.mutate(s.id);
+                                }}
+                              >
+                                <TrashIcon />
+                              </button>
+                            )}
+                            {data.releasedAt && !homeworkOnly && r.status === "drafted" && !r.releasedAt && (
                               <button className="btn sm" disabled={shareOne.isPending} onClick={() => shareOne.mutate(s.id)}>
                                 Share this Review
                               </button>
@@ -261,7 +297,7 @@ export function ReviewRun({ courseId, data }: { courseId: string; data: Assignme
       </section>
 
       {run && <SimilarPairs data={data} />}
-      {data.classSummary && <ClassSummaryPreview summary={data.classSummary} shared={!!data.releasedAt} />}
+      {data.classSummary && <ClassSummaryPreview summary={data.classSummary} shared={homeworkOnly ? null : !!data.releasedAt} />}
     </>
   );
 }
@@ -525,13 +561,13 @@ function SimilarPairs({ data }: { data: AssignmentData }) {
   );
 }
 
-function ClassSummaryPreview({ summary, shared }: { summary: NonNullable<AssignmentData["classSummary"]>; shared: boolean }) {
+function ClassSummaryPreview({ summary, shared }: { summary: NonNullable<AssignmentData["classSummary"]>; /** Null when it's never shared (Homework only). */ shared: boolean | null }) {
   return (
     <section className="rack">
       <Plate title="Class summary">
         <span className="meta num">
-          from {summary.reviewCount} Reviews ·{" "}
-          {shared ? (summary.reviewCount < 5 ? "shared, hidden from Students below 5" : "shared") : "preview"}
+          from {summary.reviewCount} Reviews
+          {shared !== null && ` · ${shared ? (summary.reviewCount < 5 ? "shared, hidden from Students below 5" : "shared") : "preview"}`}
         </span>
       </Plate>
       <div className="pad stack-form">
