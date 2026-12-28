@@ -372,6 +372,8 @@ f="$(mktemp)"
 cat > "$f" <<'RULE'
 # Class Connect (#23): scripts/deploy.sh restarts the app, and a backup restore stops and starts it.
 josh ALL=(root) NOPASSWD: /usr/bin/systemctl restart class-connect.service, /usr/bin/systemctl stop class-connect.service, /usr/bin/systemctl start class-connect.service
+# Lets systemctl work inside the runner's sandbox (deploy/runner-sandbox.conf).
+Defaults!/usr/bin/systemctl env_keep += "SYSTEMCTL_FORCE_BUS"
 RULE
 sudo visudo -cf "$f"
 sudo install -m 0440 -o root -g root "$f" /etc/sudoers.d/class-connect

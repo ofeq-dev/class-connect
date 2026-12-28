@@ -53,7 +53,7 @@ A failure in steps 1–3 leaves the running release alone. The last 5 releases a
 
 Paths, the service name, the health URL and the commands are overridable with `CC_*` variables (listed at the top of the script); `scripts/deploy.test.ts` uses them to run the script on a temp directory with fakes.
 
-`deploy/` holds the systemd units: `class-connect.service` and the nightly `class-connect-backup.timer` + `.service`. Installing them, the runner, `/etc/class-connect.env` and the sudoers rule for `systemctl` is #23.
+`deploy/` holds the systemd units: `class-connect.service`, the nightly `class-connect-backup.timer` + `.service`, the every-minute hang check `class-connect-health.*`, the tunnel `cloudflared-class-connect.service`, and `runner-sandbox.conf`, which limits what a deploy job can see. The server is the `dev` WSL distro on workhorse; the move there from `Ubuntu`, with the rollback, is in [the runbook](docs/runbooks/move-server-to-dev.md). Installing them, the runner, `/etc/class-connect.env` and the sudoers rule for `systemctl` is #23.
 
 ## Operating `cc.ofeq.dev`
 
@@ -68,6 +68,36 @@ deploy/setup-home-server.sh
 ```
 
 It walks through each step: directories, the sudoers rule for restarts, `/etc/class-connect.env`, the systemd units, the GitHub runner and the tunnel route. It finishes with the acceptance checks from #23: a deploy, a rollback drill and a backup. It is safe to rerun. The values you enter include the Lecturer ID (`LECTURER_ID_NUMBER`), which the server requires and asks for at sign-in. An install from before it must add `LECTURER_ID_NUMBER` to `/etc/class-connect.env` (or rerun the wizard) before deploying this version, or the service won't start. The values are kept outside the repo in `~/.local/state/class-connect/server.env`. Backups cover the database only, not the uploaded files under `FILES_DIR`.
+
+### Pausing and resuming the live site
+
+The site was paused on 28 December 2026, until testing teachers get a link. While it is paused, `cc.ofeq.dev` answers with a Cloudflare error, and merges to `master` run the checks but don't deploy. The data, the settings and the releases stay where they are.
+
+`cloudflared-class-connect.service` keeps running: `ai.ofeq.dev` uses the same tunnel.
+
+To pause, in the `dev` distro:
+
+```sh
+gh variable set DEPLOY_PAUSED --body true -R ofeq-dev/class-connect
+sudo systemctl disable --now actions.runner.ofeq-dev-class-connect.workhorse-dev.service class-connect-health.timer class-connect-backup.timer
+sudo systemctl start class-connect-backup.service      # one last backup
+sudo systemctl disable --now class-connect.service
+systemctl --user disable --now cloudflared-cc1.service # cc1.ofeq.dev
+```
+
+To resume:
+
+```sh
+sudo systemctl enable --now class-connect.service class-connect-health.timer class-connect-backup.timer
+sudo systemctl enable --now actions.runner.ofeq-dev-class-connect.workhorse-dev.service
+systemctl --user enable --now cloudflared-cc1.service
+gh variable delete DEPLOY_PAUSED -R ofeq-dev/class-connect
+curl https://cc.ofeq.dev/healthz
+```
+
+Then deploy what was merged in the meantime: `bash scripts/deploy.sh <sha of master>`.
+
+GitHub removes a self-hosted runner that has been offline for 14 days. If the runner doesn't come online, register it again in `~/actions-runner`: `./config.sh remove --local`, then `./config.sh --url https://github.com/ofeq-dev/class-connect --name workhorse-dev --labels wsl --token <token>`, with a token from the repo's Settings → Actions → Runners → New runner, and restart its service.
 
 ### Rehearsing the demo on `cc.ofeq.dev`
 

@@ -16,3 +16,4 @@ The stack research recommended one Fly.io machine with a volume. Instead, Class 
 - Deploys run on the box: a merge to `master` passes CI, then a self-hosted GitHub Actions runner on the home server builds the commit into its own release directory, swaps a `current` symlink and restarts the systemd unit, rolling back if `/healthz` doesn't report the new commit. A GitHub-hosted runner can't reach the box, which accepts no inbound connections except through the tunnel.
 - Migrations run at app startup and stay additive, so the previous release still runs against the newer schema after a rollback.
 - There is no fallback host. If the home server is down during class, the demo is down.
+- On 28 December 2026 the server moved from the `Ubuntu` WSL distro to `dev` on the same PC. `dev` also holds other projects, so the app and the runner are sandboxed by systemd ([runbook](../runbooks/move-server-to-dev.md)).

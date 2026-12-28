@@ -11,6 +11,8 @@
 Description=Class Connect
 After=network-online.target
 Wants=network-online.target
+# Keep restarting for as long as it takes, e.g. while something else still holds the port.
+StartLimitIntervalSec=0
 
 [Service]
 Type=simple
@@ -23,9 +25,24 @@ Environment=FILES_DIR=/var/lib/class-connect/files
 EnvironmentFile=/etc/class-connect.env
 # Migrations apply at startup, then it listens on 127.0.0.1 only; the tunnel is the only way in.
 # Adjust the node path if Node is not installed at /usr/bin/node.
-ExecStart=/usr/bin/node dist/server/main.js
+# The shell stays as process 1 of the private PID namespace (PrivatePIDs below). Node must not be it:
+# Linux ignores SIGTERM for process 1 without a handler, and every stop would take 90 s.
+ExecStart=/bin/sh -c '/usr/bin/node dist/server/main.js; exit $?'
+SuccessExitStatus=143
 Restart=always
 RestartSec=2
+OOMScoreAdjust=-600
+
+# The app shares this distro with other projects. It needs none of them: an empty /home (tmpfs, not
+# hidden, so `git rev-parse` for the commit SHA still works), no Windows drives, no WSL interop.
+# Leave /mnt/wsl visible: /etc/resolv.conf points into it, and without it there is no DNS.
+ProtectHome=tmpfs
+ProtectSystem=strict
+ReadWritePaths=/var/lib/class-connect
+InaccessiblePaths=-/mnt/c -/mnt/d -/mnt/e -/mnt/f -/run/WSL -/run/user
+PrivateTmp=yes
+PrivatePIDs=yes
+NoNewPrivileges=yes
 
 [Install]
 WantedBy=multi-user.target

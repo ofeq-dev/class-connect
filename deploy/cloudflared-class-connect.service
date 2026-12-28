@@ -1,0 +1,19 @@
+# The tunnel behind cc.ofeq.dev. Its routes are managed in the Cloudflare dashboard; the token is in
+# /etc/cloudflared/class-connect.token (root, 0600). The `dev` distro has other tunnels
+# (cloudflared.service, cloudflared-workhorse.service) that don't belong to Class Connect.
+[Unit]
+Description=Cloudflare Tunnel for Class Connect (cc.ofeq.dev)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=notify
+TimeoutStartSec=15
+ExecStart=/usr/bin/cloudflared --no-autoupdate tunnel run --token-file /etc/cloudflared/class-connect.token
+Restart=always
+RestartSec=10
+OOMScoreAdjust=-600
+
+[Install]
+WantedBy=multi-user.target
