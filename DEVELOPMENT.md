@@ -53,7 +53,7 @@ A failure in steps 1–3 leaves the running release alone. The last 5 releases a
 
 Paths, the service name, the health URL and the commands are overridable with `CC_*` variables (listed at the top of the script); `scripts/deploy.test.ts` uses them to run the script on a temp directory with fakes.
 
-`deploy/` holds the systemd units: `class-connect.service` and the nightly `class-connect-backup.timer` + `.service`. Installing them, the runner, `/etc/class-connect.env` and the sudoers rule for `systemctl` is #23.
+`deploy/` holds the systemd units: `class-connect.service`, the nightly `class-connect-backup.timer` + `.service`, the every-minute hang check `class-connect-health.*`, the tunnel `cloudflared-class-connect.service`, and `runner-sandbox.conf`, which limits what a deploy job can see. The server is the `dev` WSL distro on workhorse; the move there from `Ubuntu`, with the rollback, is in [the runbook](docs/runbooks/move-server-to-dev.md). Installing them, the runner, `/etc/class-connect.env` and the sudoers rule for `systemctl` is #23.
 
 ## Operating `cc.ofeq.dev`
 

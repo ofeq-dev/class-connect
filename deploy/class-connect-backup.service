@@ -14,3 +14,11 @@ Environment=DATABASE_PATH=/var/lib/class-connect/app.db
 Environment=BACKUP_DIR=/mnt/d/class-connect-backups
 EnvironmentFile=/etc/class-connect.env
 ExecStart=/usr/bin/node dist/server/backup.js --kind nightly
+# Same limits as class-connect.service, plus D: for the copies.
+ProtectHome=tmpfs
+ProtectSystem=strict
+ReadWritePaths=/var/lib/class-connect /mnt/d/class-connect-backups
+InaccessiblePaths=-/mnt/c -/mnt/e -/mnt/f -/mnt/wsl -/run/WSL -/run/user
+PrivateTmp=yes
+PrivatePIDs=yes
+NoNewPrivileges=yes

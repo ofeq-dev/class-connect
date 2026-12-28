@@ -1,0 +1,9 @@
+#!/bin/sh
+# Restarts class-connect after three failed checks in a row, a minute apart (class-connect-health.timer).
+# Does nothing while the service is stopped on purpose. Installed as /usr/local/sbin/class-connect-health.
+f=/run/class-connect-health.fails
+systemctl is-active -q class-connect || { rm -f $f; exit 0; }
+if curl -s -o /dev/null --max-time 10 http://127.0.0.1:3000/; then rm -f $f; exit 0; fi
+n=$(( $(cat $f 2>/dev/null || echo 0) + 1 )); echo $n > $f
+echo "class-connect not answering ($n/3)"
+if [ $n -ge 3 ]; then rm -f $f; echo "restarting class-connect"; systemctl restart class-connect; fi

@@ -1,0 +1,6 @@
+[Unit]
+Description=Restart class-connect if it hangs
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/class-connect-health
