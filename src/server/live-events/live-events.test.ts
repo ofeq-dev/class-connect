@@ -31,14 +31,21 @@ describe("Live events", () => {
     expect(seen).toEqual(["lecturer@1", "student@1"]);
   });
 
-  it("sends Lecturer-wide notices to every Lecturer stream and never to Students", () => {
-    const lecturer = collect({ courseId: 7, role: "lecturer" });
-    lecturer.bus.publish(null, "lecturer", notice);
-    expect(lecturer.got).toEqual([notice]);
-
-    const scoped = collect({ courseId: 3, role: "student" });
-    scoped.bus.publish(null, "all", notice);
-    expect(scoped.got).toEqual([]);
+  it("sends a Lecturer's notices to all their streams, and to no other Lecturer or Student", () => {
+    const bus = createLiveEvents();
+    const seen: string[] = [];
+    const scopes: [string, Scope][] = [
+      ["mine", { courseId: null, role: "lecturer", lecturerId: 1 }],
+      ["mine@7", { courseId: 7, role: "lecturer", lecturerId: 1 }],
+      ["theirs", { courseId: null, role: "lecturer", lecturerId: 2 }],
+      ["theirs@8", { courseId: 8, role: "lecturer", lecturerId: 2 }],
+      ["student@7", { courseId: 7, role: "student" }],
+      ["nobody", { courseId: null, role: "lecturer" }],
+    ];
+    for (const [name, scope] of scopes) bus.subscribe(scope, () => seen.push(name));
+    bus.publish({ lecturerId: 1 }, "lecturer", notice);
+    bus.publish({ lecturerId: 1 }, "all", notice);
+    expect(seen).toEqual(["mine", "mine@7", "mine", "mine@7"]);
   });
 
   it("stops delivering after a subscriber unsubscribes", () => {

@@ -61,6 +61,8 @@ export function createOpenRouterGateway(deps: OpenRouterDeps): LlmGateway {
   const usage = createUsage(deps.db, clock);
   const sentAt: number[] = [];
   let queue: Promise<unknown> = Promise.resolve();
+  /** Whose Course the call now running is for. There is only ever one: calls are serial. */
+  let forLecturer: number | undefined;
 
   /** Waits for a free slot in the per-minute window, then counts the request. */
   async function takeSlot() {
@@ -72,7 +74,7 @@ export function createOpenRouterGateway(deps: OpenRouterDeps): LlmGateway {
     }
     if (usage.today() >= dailyLimit) throw new DailyLimitReached();
     sentAt.push(clock.now().getTime());
-    usage.count();
+    usage.count(forLecturer);
   }
 
   async function complete(model: string, messages: Message[], timeoutMs: number): Promise<string> {
@@ -196,21 +198,24 @@ export function createOpenRouterGateway(deps: OpenRouterDeps): LlmGateway {
   }
 
   /** One call at a time, generate and embed alike. */
-  function serial<T>(work: () => Promise<T>): Promise<T> {
-    const result = queue.then(work);
+  function serial<T>(lecturerId: number | undefined, work: () => Promise<T>): Promise<T> {
+    const result = queue.then(() => {
+      forLecturer = lecturerId;
+      return work();
+    });
     queue = result.catch(() => {});
     return result;
   }
 
   return {
-    generate(task, input) {
-      return serial(() => run(task, input));
+    generate(task, input, lecturerId) {
+      return serial(lecturerId, () => run(task, input));
     },
-    embed(texts) {
+    embed(texts, lecturerId) {
       if (texts.length === 0) return Promise.resolve([]);
-      return serial(() => embedAll(texts));
+      return serial(lecturerId, () => embedAll(texts));
     },
-    usageToday: () => usage.today(),
+    usageToday: (lecturerId) => usage.today(lecturerId),
   };
 }
 

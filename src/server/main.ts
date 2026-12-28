@@ -1,6 +1,7 @@
 import { execSync } from "node:child_process";
 import path from "node:path";
 import { serve } from "@hono/node-server";
+import { createAccountsModule } from "./accounts";
 import { createAttendanceModule } from "./attendance";
 import { systemClock } from "./clock";
 import { loadConfig } from "./config";
@@ -43,6 +44,8 @@ const course = createCourseModule({
 });
 const lecturer = course.ensureLecturer(config.lecturerName);
 course.setLecturerIdNumber(lecturer.id, config.lecturerIdNumber);
+const accounts = createAccountsModule({ db: database.db, clock: systemClock, course });
+accounts.ensureAdmin(lecturer.id, config.lecturerPasswordHash);
 const attendance = createAttendanceModule({
   db: database.db,
   clock: systemClock,
@@ -100,7 +103,7 @@ const app = createApp({
   projector,
   llm,
   events,
-  lecturer: { id: lecturer.id, passwordHash: config.lecturerPasswordHash },
+  accounts,
   cookieSecret: config.cookieSecret,
   sseHeartbeatMs: config.sseHeartbeatMs,
   health: () => ({ sha, migration: database.migrationVersion() }),

@@ -40,9 +40,9 @@ export function createScriptedGateway({ db, clock, delayMs = 0 }: ScriptedDeps):
     fail(taskName, kind, message = `Scripted ${kind}.`) {
       scripts.set(taskName, { error: { kind, message } });
     },
-    async generate<I, O>(task: LlmTask<I, O>, input: I): Promise<LlmResult<O>> {
+    async generate<I, O>(task: LlmTask<I, O>, input: I, lecturerId?: number): Promise<LlmResult<O>> {
       calls.push({ task: task.name, input });
-      usage.count();
+      usage.count(lecturerId);
       if (delayMs > 0) await new Promise((r) => setTimeout(r, delayMs));
       const script = scripts.get(task.name);
       if (!script) {
@@ -62,7 +62,7 @@ export function createScriptedGateway({ db, clock, delayMs = 0 }: ScriptedDeps):
     embed(texts) {
       return Promise.resolve(texts.map(textVector));
     },
-    usageToday: () => usage.today(),
+    usageToday: (lecturerId) => usage.today(lecturerId),
   };
 }
 

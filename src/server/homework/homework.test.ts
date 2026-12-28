@@ -177,7 +177,7 @@ describe("Drafting Criteria with the LLM", () => {
 
   it("proposes Criteria from the title and instructions, for the Lecturer to edit", async () => {
     t.fakes.llm.reply("draftCriteria", CANNED);
-    const draft = await homework().draftCriteria({
+    const draft = await homework().draftCriteria(courseId, {
       title: "Assignment 2",
       instructions: "Write three use cases for the library system.",
     });
@@ -193,13 +193,13 @@ describe("Drafting Criteria with the LLM", () => {
   });
 
   it("refuses to draft without instructions, without spending a request", async () => {
-    await expect(homework().draftCriteria({ title: "A2", instructions: "  " })).rejects.toThrow(DomainError);
+    await expect(homework().draftCriteria(courseId, { title: "A2", instructions: "  " })).rejects.toThrow(DomainError);
     expect(t.fakes.llm.calls).toEqual([]);
   });
 
   it("reports a failed request so the Lecturer can try again", async () => {
     t.fakes.llm.fail("draftCriteria", "daily-limit", "The daily limit is reached.");
-    await expect(homework().draftCriteria({ title: "A2", instructions: "Do it." })).rejects.toThrow(
+    await expect(homework().draftCriteria(courseId, { title: "A2", instructions: "Do it." })).rejects.toThrow(
       "The daily limit is reached.",
     );
   });
@@ -213,6 +213,6 @@ describe("The scripted adapter's contract", () => {
     [{ items: ["A", "B", "C"] }],
   ])("holds the draftCriteria reply %j to the task's schema, as the real gateway would", async (reply) => {
     t.fakes.llm.reply("draftCriteria", reply);
-    await expect(homework().draftCriteria({ title: "A2", instructions: "Do it." })).rejects.toThrow(DomainError);
+    await expect(homework().draftCriteria(courseId, { title: "A2", instructions: "Do it." })).rejects.toThrow(DomainError);
   });
 });

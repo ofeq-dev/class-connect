@@ -395,7 +395,7 @@ function CommentsSection({ courseId }: { courseId: string }) {
             {open.length === 0 ? "No open Comments." : `${plural(open.length, "open Comment")}${pinned.length > 0 ? `, ${pinned.length} pinned` : ""}.`}
           </p>
         )}
-        <div className="cm-list" aria-label="Open Comments">
+        <div className="cm-list" role="group" aria-label="Open Comments">
           {shown.map((c) => (
             <CommentCard
               key={c.id}

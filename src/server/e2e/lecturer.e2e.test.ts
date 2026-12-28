@@ -72,7 +72,7 @@ describe("Lecturer identity", () => {
     t.modules.course.setLecturerIdNumber(t.lecturer.id, "123456789");
     const cookie = await signInLecturer(server.url, { idNumber: "123456789" });
     const me = await fetch(`${server.url}/api/lecturer/me`, { headers: { cookie } });
-    expect(await me.json()).toEqual({ id: t.lecturer.id, name: t.lecturer.name });
+    expect(await me.json()).toEqual({ id: t.lecturer.id, name: t.lecturer.name, admin: true, untold: false, visiting: null });
     expect((await fetch(`${server.url}/api/lecturer/me`)).status).toBe(401);
   });
 

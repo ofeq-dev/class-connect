@@ -341,9 +341,9 @@ export interface HomeworkModule {
    */
   setAssignment(courseId: number, input: AssignmentInput, assignmentId?: number): LecturerAssignment;
   /** Asks the LLM to propose 3–5 Criteria from the instructions, for the Lecturer to edit. Saves nothing. */
-  draftCriteria(input: { title: string; instructions: string }): Promise<string[]>;
+  draftCriteria(courseId: number, input: { title: string; instructions: string }): Promise<string[]>;
   /** The same for a graded Assignment: Criteria with points adding up to 100, and guidance. */
-  draftRubric(input: { title: string; instructions: string; gradingNotes: string }): Promise<RubricDraft["criteria"]>;
+  draftRubric(courseId: number, input: { title: string; instructions: string; gradingNotes: string }): Promise<RubricDraft["criteria"]>;
   lecturerView(assignmentId: number): LecturerAssignment;
   /**
    * The questions on a blank sheet, for the Lecturer to correct, and its number of pages. The text is
@@ -934,6 +934,7 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
     db,
     clock,
     llm,
+    course,
     jobs,
     assignmentRow,
     criteriaOf,
@@ -1065,21 +1066,21 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
       return lecturerView(id);
     },
 
-    async draftCriteria({ title, instructions }) {
+    async draftCriteria(courseId, { title, instructions }) {
       if (!instructions.trim()) {
         throw new DomainError("assignment.no-instructions", "Write the instructions first, then draft Criteria from them.");
       }
-      const result = await llm.generate(draftCriteriaTask, { title: title.trim(), instructions: instructions.trim() });
+      const result = await llm.generate(draftCriteriaTask, { title: title.trim(), instructions: instructions.trim() }, course.lecturerOf(courseId));
       if (!result.ok) throw new DomainError("assignment.draft-failed", result.error.message);
       return result.value.criteria;
     },
 
-    async draftRubric({ title, instructions, gradingNotes }) {
+    async draftRubric(courseId, { title, instructions, gradingNotes }) {
       if (!instructions.trim()) {
         throw new DomainError("assignment.no-instructions", "Write the instructions first, then draft Criteria from them.");
       }
       const input = { title: title.trim(), instructions: instructions.trim(), notes: gradingNotes.trim() };
-      const result = await llm.generate(draftRubricTask, input);
+      const result = await llm.generate(draftRubricTask, input, course.lecturerOf(courseId));
       if (!result.ok) throw new DomainError("assignment.draft-failed", result.error.message);
       return result.value.criteria;
     },

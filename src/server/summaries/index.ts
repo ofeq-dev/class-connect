@@ -315,6 +315,9 @@ export function createSummariesModule({ db, clock, course, llm, jobs, files, eve
     return course.whoIs(deviceToken, session.courseId) ? session : null;
   }
 
+  /** Whose AI usage a Session's summary counts towards. */
+  const lecturerOf = (sessionId: number) => course.lecturerOf(course.readSession(sessionId).courseId);
+
   async function handleGenerate(job: Job<"summary.generate">) {
     const { sessionId } = job.payload;
     const t = transcriptRow(sessionId);
@@ -322,7 +325,7 @@ export function createSummariesModule({ db, clock, course, llm, jobs, files, eve
     if (!t || !row) return jobs.fail(job, "The Transcript is gone.");
 
     // The slow work happens before anything is written.
-    const result = await llm.generate(summarise, { transcript: t.text, hasTimestamps: t.hasTimestamps });
+    const result = await llm.generate(summarise, { transcript: t.text, hasTimestamps: t.hasTimestamps }, lecturerOf(sessionId));
     if (!result.ok) {
       jobs.fail(job, result.error.message);
     } else {
@@ -350,7 +353,7 @@ export function createSummariesModule({ db, clock, course, llm, jobs, files, eve
     const source = db.select().from(summaryVersion).where(eq(summaryVersion.id, tr.sourceVersionId)).get();
     if (!source) return jobs.fail(job, "The published version is gone.");
 
-    const result = await llm.generate(translate(source.markdown), { markdown: source.markdown, language });
+    const result = await llm.generate(translate(source.markdown), { markdown: source.markdown, language }, lecturerOf(sessionId));
     if (!result.ok) {
       jobs.fail(job, result.error.message);
       changed(sessionId);

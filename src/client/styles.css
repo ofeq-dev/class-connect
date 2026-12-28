@@ -525,6 +525,14 @@ span.chip { display: inline-block; min-block-size: 0; font-size: 13px; font-weig
 .correct { margin-inline-start: .5em; font-weight: 800; white-space: nowrap; }
 .correct svg.i { display: inline-block; inline-size: 1em; block-size: 1em; margin-inline-end: .2em; vertical-align: -.12em; }
 
+/* ---------- accounts ---------- */
+.visit-bar { position: sticky; inset-block-start: 0; z-index: 25; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px var(--s4); padding: 10px 20px; background: var(--todo); color: var(--ink); border-block-end: var(--rule-w) solid var(--ink); }
+.visit-bar p { margin: 0; flex: 1 1 260px; font-weight: 600; }
+.lecturers { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s4); }
+.lecturer-card { display: grid; gap: var(--s3); padding: var(--s4); background: var(--paper); border: var(--rule-w) solid var(--ink); }
+.lecturer-card :is(h2, p) { margin: 0; }
+.lecturer-card ul { margin: 0; padding-inline-start: 1.3em; }
+
 /* ---------- Print Reviews: a sheet a Student, on screen as on paper ---------- */
 .print-review { padding: var(--s4); background: var(--paper); border: var(--rule-w) solid var(--ink); }
 .print-review h2 { margin: 4px 0 0; }
@@ -566,7 +574,7 @@ span.chip { display: inline-block; min-block-size: 0; font-size: 13px; font-weig
   .sheet-set:last-child .sheet-page:last-child { break-after: auto; }
   body, .page { background: #fff; }
   .page { padding: 0; display: block; }
-  .no-print { display: none; }
+  .no-print, .visit-bar { display: none; }
   .print-review { border: 0; padding: 0; break-after: page; }
   .print-review:last-child { break-after: auto; }
   .print-review li { break-inside: avoid; }

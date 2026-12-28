@@ -1,4 +1,5 @@
 import path from "node:path";
+import { createAccountsModule } from "../accounts";
 import { createAttendanceModule } from "../attendance";
 import { DEFAULT_TIME_ZONE } from "../clock";
 import { createCourseModule } from "../course";
@@ -40,6 +41,8 @@ export function makeTestApp(options: TestAppOptions = {}) {
   const scheduleChanged = () => timer?.recompute();
   const course = createCourseModule({ db: database.db, clock, events, timeZone: DEFAULT_TIME_ZONE });
   const lecturer = course.setLecturerIdNumber(course.ensureLecturer("Test Lecturer").id, TEST_ID_NUMBER);
+  const accounts = createAccountsModule({ db: database.db, clock, course });
+  accounts.ensureAdmin(lecturer.id, passwordHash);
   const attendance = createAttendanceModule({
     db: database.db,
     clock,
@@ -78,7 +81,7 @@ export function makeTestApp(options: TestAppOptions = {}) {
     projector,
     llm,
     events,
-    lecturer: { id: lecturer.id, passwordHash },
+    accounts,
     cookieSecret: TEST_COOKIE_SECRET,
     sseHeartbeatMs: options.sseHeartbeatMs ?? 25_000,
     health: () => ({ sha: "test-sha", migration: database.migrationVersion() }),
@@ -86,7 +89,7 @@ export function makeTestApp(options: TestAppOptions = {}) {
 
   return {
     app,
-    modules: { course, attendance, feedback, summaries, homework, wordLinks, projector },
+    modules: { accounts, course, attendance, feedback, summaries, homework, wordLinks, projector },
     fakes: { clock, events, llm, files, timers },
     jobs,
     timer,
