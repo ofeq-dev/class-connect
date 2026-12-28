@@ -148,6 +148,87 @@ function HandInForm({ courseId, data, onClose }: { courseId: string; data: Assig
   );
 }
 
+/** Before class: the sheet to hand out, a copy for each Student. */
+export function SheetPanel({ courseId, data }: { courseId: string; data: AssignmentData }) {
+  const client = useQueryClient();
+  const remove = useMutation({
+    mutationFn: async () =>
+      ok(
+        await api.api.lecturer.courses[":courseId"].assignments[":assignmentId"].sheet.$delete({
+          param: { courseId, assignmentId: String(data.id) },
+        }),
+      ),
+    onSuccess: (a) => client.setQueryData(["assignment", data.id], a),
+  });
+  const printable = data.sheet || data.instructions.trim();
+  return (
+    <section className="rack hw-share">
+      <Plate title="Hand out" />
+      <div className="pad stack-form">
+        <p className="hint">Print a copy for each Student, with their name and a QR code that says whose it is.</p>
+        {data.sheet && (
+          <p className="row">
+            <span className="grow" dir="auto">{data.sheet.fileName}</span>
+            <button type="button" className="btn sm" disabled={remove.isPending} onClick={() => remove.mutate()}>Remove PDF</button>
+          </p>
+        )}
+        {printable ? (
+          <Link className="btn primary" to={`/lecturer/courses/${courseId}/assignments/${data.id}/sheets`}>Print homework</Link>
+        ) : (
+          <p className="empty">Nothing to print yet: write the questions, or add a PDF, in Edit Assignment.</p>
+        )}
+        {remove.error && <p className="error">{remove.error.message}</p>}
+      </div>
+    </section>
+  );
+}
+
+/** The blank sheet as a PDF: its text goes into the Questions, and the PDF is kept for printing. */
+export function BlankSheetField(props: {
+  courseId: string;
+  /** The PDF chosen in this form, not saved yet. */
+  chosen: File | null;
+  /** The name of the one saved earlier. */
+  saved: string | null;
+  onRead: (file: File, text: string) => void;
+  onClear: () => void;
+}) {
+  const read = useMutation({
+    mutationFn: async (file: File) => {
+      const json = { pdfBase64: await base64(file), fileName: file.name };
+      const { text } = await ok(
+        await api.api.lecturer.courses[":courseId"].assignments["read-sheet"].$post({ param: { courseId: props.courseId }, json }),
+      );
+      props.onRead(file, text);
+      return text;
+    },
+  });
+  return (
+    <div className="stack-form">
+      <FileDrop
+        name="The blank sheet as a PDF"
+        button={props.chosen || props.saved ? "Choose another PDF…" : "Choose PDF…"}
+        accept="application/pdf,.pdf"
+        disabled={read.isPending}
+        hint="Already have a sheet? Add it blank, up to 10 pages. Its questions are copied above for you to correct, and it’s printed with your own layout. In Word, use Save as PDF."
+        onFile={(file) => read.mutate(file)}
+      />
+      {read.isPending && <p role="status">Reading the PDF…</p>}
+      {read.error && <p className="error" role="alert">{read.error.message}</p>}
+      {(props.chosen || props.saved) && !read.isPending && (
+        <p className="row" role="status">
+          <span className="grow">
+            <b dir="auto">{props.chosen?.name ?? props.saved}</b>
+            {props.chosen && read.data === "" && " has no text to copy, only pictures. Type its questions above, so the Reviews know them."}
+            {props.chosen && !!read.data && " added. Check the questions above."}
+          </span>
+          {props.chosen && <button type="button" className="btn sm" onClick={props.onClear}>Remove PDF</button>}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** In place of Share reviews: how many are Checked, and the page that prints them. */
 export function PrintPanel({ courseId, data }: { courseId: string; data: AssignmentData }) {
   return (

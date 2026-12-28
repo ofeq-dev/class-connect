@@ -130,6 +130,10 @@ _Avoid_: Video summary, lecture summary, notes
 A piece of homework the Lecturer sets, with instructions and a due date.
 _Avoid_: Homework (as a count noun), task, exercise
 
+**Homework sheet**:
+An Assignment's questions on paper, printed from the app in a Homework only Course: a copy for each Student with their name, the page number and a QR code. It is typeset from the questions, or is the Lecturer's own PDF. The QR code says whose copy it is only to the app; it holds no name and isn't a link.
+_Avoid_: Worksheet, handout, form
+
 **Submission**:
 What a Student hands in for an Assignment: pasted text or a PDF. They can replace it until the due date. One handed in after the due date is Late. In a Homework only Course the Lecturer adds it for them, and it is never Late.
 _Avoid_: Answer, upload, attempt

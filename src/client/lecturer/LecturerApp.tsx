@@ -9,6 +9,7 @@ import { CoursesPage } from "./CoursesPage";
 import { LiveConsole } from "./LiveConsole";
 import { NotHomeworkOnly, PrintReviewsPage } from "./HomeworkOnly";
 import { useLecturer } from "./queries";
+import { SheetsPage } from "./SheetsPage";
 import { RosterPage } from "./RosterPage";
 import { SignInPage } from "./SignInPage";
 import { SummaryPage } from "./SummaryPage";
@@ -32,6 +33,7 @@ export function LecturerApp() {
       <Route path="courses/:courseId/sessions/:sessionId/summary" element={<NotHomeworkOnly><SummaryPage /></NotHomeworkOnly>} />
       <Route path="courses/:courseId/assignments/new" element={<AssignmentPage />} />
       <Route path="courses/:courseId/assignments/:assignmentId" element={<AssignmentPage />} />
+      <Route path="courses/:courseId/assignments/:assignmentId/sheets" element={<SheetsPage />} />
       <Route path="courses/:courseId/assignments/:assignmentId/print" element={<PrintReviewsPage />} />
       <Route path="*" element={<NotFound backTo="/lecturer" backLabel="Your Courses" />} />
     </Routes>

@@ -1,7 +1,7 @@
 import { useMemo, type CSSProperties } from "react";
 import type { ProjectorView as View } from "../../server/http/projector";
 import { CorrectMark } from "../ui/marks";
-import { qrModules } from "./qr";
+import { qrModules } from "../ui/qr";
 import "./projector.css";
 
 export type { View };

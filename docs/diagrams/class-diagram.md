@@ -427,6 +427,8 @@ classDiagram
     instructions
     graded
     grading_notes
+    sheet_file_hash
+    sheet_file_name
     due_at
     released_at
     match_deadline
@@ -440,6 +442,13 @@ classDiagram
     max_points
     guidance
     position
+  }
+  class sheet {
+    <<table>>
+    code
+    assignment_id
+    roster_entry_id
+    created_at
   }
   class submission {
     <<table>>
@@ -521,6 +530,7 @@ classDiagram
   course "1" --> "*" assignment
   assignment "1" --> "3..5" criterion
   assignment "1" --> "*" submission
+  assignment "1" --> "*" sheet : one per Student
   roster_entry "1" --> "*" submission : at most one per Assignment
   submission ..> file : PDF, text extracted in-app
   assignment "1" --> "*" review_run

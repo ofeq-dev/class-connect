@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { api, ok } from "../api";
+import { base64 } from "../base64";
 import { localInput } from "../time";
 import { Time } from "../Time";
 import { useConfirm } from "../ui/confirm";
@@ -15,7 +16,7 @@ import { TrashIcon } from "./icons";
 import { CRITERIA_LIMITS, FULL_GRADE } from "../../shared/homework";
 import { useAssignment, useAssignments, useCourse, useCourseLive } from "./queries";
 import { splitEvenly, startsGraded } from "./assignment-form";
-import { CheckedTag, PrintPanel } from "./HomeworkOnly";
+import { BlankSheetField, CheckedTag, PrintPanel, SheetPanel } from "./HomeworkOnly";
 import { ReviewRun } from "./ReviewRun";
 import { HelpTables, SharePanel } from "./SharePanel";
 import { AccountMenu, CourseMenu } from "./menus";
@@ -91,6 +92,7 @@ function NewAssignment() {
                 criteria: [blankCriterion, blankCriterion, blankCriterion],
               }}
               criteriaLocked={false}
+              homeworkOnly={homeworkOnly}
               onDone={(a) => void navigate(`${back}/assignments/${a.id}`, { replace: true })}
               onCancel={() => void navigate(back)}
             />
@@ -144,16 +146,17 @@ function AssignmentScreen({ assignmentId }: { assignmentId: string }) {
             <ReviewRun courseId={courseId} data={data} homeworkOnly={homeworkOnly} />
             {data.releasedAt && !homeworkOnly && <HelpTables data={data} />}
           </div>
-          <aside className="hw-side" aria-label={homeworkOnly ? "Give back and Criteria" : "Share reviews and Criteria"}>
+          <aside className="hw-side" aria-label={homeworkOnly ? "Hand out, Give back and Criteria" : "Share reviews and Criteria"}>
+            {homeworkOnly && <SheetPanel courseId={courseId} data={data} />}
             {homeworkOnly ? <PrintPanel courseId={courseId} data={data} /> : <SharePanel courseId={courseId} data={data} />}
             <CriteriaPanel courseId={courseId} data={data} onEdit={() => setEditing(true)} />
             <section className="rack">
-              <Plate title="Instructions" level={2} />
+              <Plate title={homeworkOnly ? "Questions" : "Instructions"} level={2} />
               <div className="pad">
                 {data.instructions ? (
                   <p className="hw-instructions" dir="auto">{data.instructions}</p>
                 ) : (
-                  <p className="empty">No instructions.</p>
+                  <p className="empty">{homeworkOnly ? "No questions yet." : "No instructions."}</p>
                 )}
               </div>
             </section>
@@ -165,6 +168,8 @@ function AssignmentScreen({ assignmentId }: { assignmentId: string }) {
                 assignmentId={data.id}
                 initial={formOf(data)}
                 criteriaLocked={data.criteriaLocked}
+                homeworkOnly={homeworkOnly}
+                savedSheet={data.sheet?.fileName}
                 onDone={() => setEditing(false)}
                 onCancel={() => setEditing(false)}
               />
@@ -263,11 +268,15 @@ function AssignmentForm(props: {
   assignmentId?: number;
   initial: Form;
   criteriaLocked: boolean;
+  /** The instructions are then the questions on a sheet, which can come from a PDF. */
+  homeworkOnly: boolean;
+  savedSheet?: string;
   onDone: (a: AssignmentData) => void;
   onCancel: () => void;
 }) {
   const confirm = useConfirm();
-  const { courseId, assignmentId, criteriaLocked } = props;
+  const { courseId, assignmentId, criteriaLocked, homeworkOnly } = props;
+  const [sheet, setSheet] = useState<File | null>(null);
   const client = useQueryClient();
   const [form, setForm] = useState(props.initial);
   const routes = api.api.lecturer.courses[":courseId"].assignments;
@@ -281,6 +290,7 @@ function AssignmentForm(props: {
         graded: form.graded,
         gradingNotes: form.gradingNotes,
         criteria: form.criteria.map((c) => ({ label: c.label, points: Number(c.points) || 0, guidance: c.guidance })),
+        sheet: sheet ? { pdfBase64: await base64(sheet), fileName: sheet.name } : undefined,
       };
       return assignmentId
         ? ok(await routes[":assignmentId"].$put({ param: { courseId, assignmentId: String(assignmentId) }, json }))
@@ -355,11 +365,33 @@ function AssignmentForm(props: {
           />
         )}
       </Field>
-      <Field label="Instructions">
+      <Field
+        label={homeworkOnly ? "Questions" : "Instructions"}
+        hint={homeworkOnly ? "Everything on the sheet, with the questions numbered: 1. 2. 3. The Reviews are made from this." : undefined}
+      >
         {(a11y) => (
-          <textarea {...a11y} dir="auto" rows={6} value={form.instructions} onChange={(e) => edit({ instructions: e.target.value })} />
+          <textarea
+            {...a11y}
+            dir="auto"
+            rows={homeworkOnly ? 10 : 6}
+            value={form.instructions}
+            onChange={(e) => edit({ instructions: e.target.value })}
+          />
         )}
       </Field>
+      {homeworkOnly && (
+        <BlankSheetField
+          courseId={courseId}
+          chosen={sheet}
+          saved={props.savedSheet ?? null}
+          onRead={(file, text) => {
+            setSheet(file);
+            // Never over what's already written: the Lecturer may have corrected it.
+            setForm((f) => (text && !f.instructions.trim() ? { ...f, instructions: text } : f));
+          }}
+          onClear={() => setSheet(null)}
+        />
+      )}
       <Field label="Due" id={fieldId("due")} error={errors.due}>
         {(a11y) => (
           <DateTimeField
@@ -428,7 +460,7 @@ function AssignmentForm(props: {
               >
                 {draft.isPending ? "Drafting…" : "Draft with AI"}
               </button>
-              {noInstructions && <span id="draft-ai-reason" className="hint">Write the instructions first, then Draft with AI.</span>}
+              {noInstructions && <span id="draft-ai-reason" className="hint">{homeworkOnly ? "Write the questions first, then Draft with AI." : "Write the instructions first, then Draft with AI."}</span>}
             </div>
             <ol className="list hw-criteria-inputs" aria-label="Criteria">
               {form.criteria.map((c, i) => (
