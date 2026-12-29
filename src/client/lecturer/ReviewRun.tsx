@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useState } from "react";
+import { Link } from "react-router";
 import { FULL_GRADE, isPoints, LEVEL_LABEL, LEVELS, sumPoints } from "../../shared/homework";
 import { api, ok } from "../api";
 import { Time } from "../Time";
@@ -8,6 +9,7 @@ import { escapeTo, Field, useFormErrors } from "../ui/fields";
 import { Meter, Plate } from "../ui/marks";
 import { useConfirm } from "../ui/confirm";
 import { HandInDialog } from "./HomeworkOnly";
+import { ScanStrip, useScans } from "./ScansPage";
 import { TrashIcon } from "./icons";
 import { type useAssignment } from "./queries";
 import { CheckedCount } from "./SharePanel";
@@ -96,6 +98,7 @@ export function ReviewRun({ courseId, data, homeworkOnly }: { courseId: string; 
     onSuccess: settle,
   });
 
+  const scans = useScans(courseId, String(data.id), homeworkOnly).data;
   const run = data.reviewRun;
   const unreviewed = data.submissions.filter((s) => s.review.status === "not-started").length;
   // Homework only, reviewing doesn't wait for the due date.
@@ -114,6 +117,7 @@ export function ReviewRun({ courseId, data, homeworkOnly }: { courseId: string; 
       <section className="rack">
         <Plate title="Submissions">
           <span className="meta num">{subs.length} handed in</span>
+          {homeworkOnly && <Link className="btn inv" to={`/lecturer/courses/${courseId}/assignments/${data.id}/scans`}>Scanned pages</Link>}
           {homeworkOnly && <button type="button" className="btn inv" onClick={() => setAdding(true)}>Add a Submission</button>}
         </Plate>
         {homeworkOnly && <HandInDialog open={adding} courseId={courseId} data={data} onClose={() => setAdding(false)} />}
@@ -168,7 +172,7 @@ export function ReviewRun({ courseId, data, homeworkOnly }: { courseId: string; 
           {subs.length === 0 ? (
             <p className="empty">
               {homeworkOnly
-                ? "Nothing handed in yet. Add each Student’s work, then start the review run."
+                ? "Nothing handed in yet. Add the scanned pages, type in each Student’s work beside them, then start the review run."
                 : "Nothing handed in yet. Students hand in from the Assignment on their phone’s Today tab."}
             </p>
           ) : (
@@ -276,6 +280,7 @@ export function ReviewRun({ courseId, data, homeworkOnly }: { courseId: string; 
                                 key={s.id}
                                 courseId={courseId}
                                 data={data}
+                                scans={scans}
                                 submission={s}
                                 position={{ index: i, total: subs.length }}
                                 onPrevious={i > 0 ? () => setOpen(subs[i - 1]!.id) : undefined}
@@ -309,6 +314,8 @@ export function ReviewRun({ courseId, data, homeworkOnly }: { courseId: string; 
 function ReviewEditor(props: {
   courseId: string;
   data: AssignmentData;
+  /** The scanned pages, in a Homework only Course. */
+  scans: ReturnType<typeof useScans>["data"];
   submission: SubmissionData;
   position: { index: number; total: number };
   onPrevious?: () => void;
@@ -411,6 +418,7 @@ function ReviewEditor(props: {
             Submission
             {submission.fileName && <span className="meta"> · {submission.fileName}</span>}
           </h4>
+          <ScanStrip courseId={props.courseId} assignmentId={data.id} scans={props.scans} rosterEntryId={submission.rosterEntryId} />
           <p className="transcript" dir="auto" tabIndex={0} role="region" aria-label={`${submission.studentName}’s Submission`}>
             {submission.text}
           </p>

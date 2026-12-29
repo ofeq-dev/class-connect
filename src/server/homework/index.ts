@@ -25,6 +25,7 @@ import {
 import { draftRubric as draftRubricTask, type RubricDraft } from "./draft-rubric-task";
 import { MAX_SHEET_PAGES, SHEET_ALPHABET, SHEET_CODE_LENGTH } from "../../shared/sheet";
 import { createHelp } from "./help";
+import { createScans, type ScanOps } from "./scans";
 import { registerReviewRunJobs } from "./review-run-jobs";
 import {
   assignment as assignmentTable,
@@ -36,6 +37,7 @@ import {
   reviewJob,
   reviewLevel,
   reviewRun,
+  scanPage,
   sheet as sheetTable,
   similarityPair,
   submission as submissionTable,
@@ -46,6 +48,7 @@ export { LEVELS, reviewSubmission, type Level, type ReviewSubmissionInput } from
 export { classSummary, type ClassSummaryInput } from "./class-summary-task";
 export { draftCriteria, type DraftCriteriaInput } from "./draft-criteria-task";
 export { draftRubric, type DraftRubricInput } from "./draft-rubric-task";
+export { MAX_SCAN_BYTES, type ScanPage, type ScanProblem, type ScansView } from "./scans";
 export { gradeSubmission, type GradeSubmissionInput } from "./grade-task";
 
 export const MAX_PDF_BYTES = 10 * 1024 * 1024;
@@ -333,7 +336,7 @@ export interface StudentAssignmentRow {
   late: boolean;
 }
 
-export interface HomeworkModule {
+export interface HomeworkModule extends ScanOps {
   /**
    * Creates an Assignment, or edits the given one. 3–5 Criteria, or 1–10 with points adding up to
    * 100 when graded, else refused. Once the Criteria are locked nothing Reviews are judged by can
@@ -947,7 +950,7 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
     lecturerChanged,
   });
 
-  /** Deletes these files, except any that another Submission or blank sheet uses. */
+  /** Deletes these files, except any that another Submission, blank sheet or scan uses. */
   const deleteFiles = (hashes: (string | null)[]) =>
     deleteUnusedFiles(files, hashes.filter((h): h is string => h !== null), (left) =>
       db
@@ -961,6 +964,7 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
             .from(assignmentTable)
             .where(inArray(assignmentTable.sheetFileHash, left))
             .all(),
+          db.select({ fileHash: scanPage.fileHash }).from(scanPage).where(inArray(scanPage.fileHash, left)).all(),
         )
         .map((r) => r.fileHash),
     );
@@ -1011,6 +1015,8 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
   }
 
   const api: HomeworkModule = {
+    ...createScans({ db, clock, course, files, assignmentRow, studentOn, deleteFiles, lecturerChanged }),
+
     setAssignment(courseId, input, assignmentId) {
       course.courseSummary(courseId);
       const { title, instructions, dueAt, criteria, graded, gradingNotes } = read(input);
@@ -1175,6 +1181,7 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
               .from(assignmentTable)
               .where(inArray(assignmentTable.id, assignmentIds))
               .all(),
+            tx.select({ fileHash: scanPage.fileHash }).from(scanPage).where(inArray(scanPage.assignmentId, assignmentIds)).all(),
           );
         // Everything under an Assignment goes with it (on delete cascade).
         tx.delete(assignmentTable).where(inArray(assignmentTable.id, assignmentIds)).run();
@@ -1190,6 +1197,7 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
         .where(eq(submissionTable.rosterEntryId, rosterEntryId))
         .all();
       const submissionIds = new Set(submissions.map((r) => r.id));
+      const scanned = db.delete(scanPage).where(eq(scanPage.rosterEntryId, rosterEntryId)).returning().all();
       jobs.discard((job) => job.kind === "review.submission" && submissionIds.has(job.payload.submissionId));
       const helpAssignments = db.transaction((tx) => {
         const criterionIds = [
@@ -1204,10 +1212,10 @@ export function createHomeworkModule({ db, clock, course, llm, files, events, jo
           ? tx.select({ assignmentId: criterion.assignmentId }).from(criterion).where(inArray(criterion.id, criterionIds)).all()
           : [];
       });
-      for (const assignmentId of new Set([...submissions, ...helpAssignments].map((r) => r.assignmentId))) {
+      for (const assignmentId of new Set([...submissions, ...helpAssignments, ...scanned].map((r) => r.assignmentId))) {
         changed(assignmentRow(assignmentId).courseId, assignmentId);
       }
-      await deleteFiles(submissions.map((r) => r.fileHash));
+      await deleteFiles([...submissions, ...scanned].map((r) => r.fileHash));
     },
 
     async submit(assignmentId, rosterEntryId, input) {

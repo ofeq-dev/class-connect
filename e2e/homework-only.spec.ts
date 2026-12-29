@@ -70,7 +70,7 @@ test("a Homework only Course, from its name to printed Reviews", async ({ page }
   await expect(page.getByText("100 of 100 points")).toBeVisible();
   await look(page);
   await page.getByRole("button", { name: "Create Assignment" }).click();
-  await expect(page.getByText("Add each Student’s work, then start the review run.")).toBeVisible();
+  await expect(page.getByText("type in each Student’s work beside them, then start the review run.")).toBeVisible();
   await look(page);
 
   // The work, one Student after another without closing the form.

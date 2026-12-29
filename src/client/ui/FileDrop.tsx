@@ -11,7 +11,9 @@ export function FileDrop({
   hint,
   sample,
   disabled,
+  multiple,
   onFile,
+  onFiles,
 }: {
   /** The input's accessible name: "Roster CSV file". */
   name: string;
@@ -22,8 +24,16 @@ export function FileDrop({
   /** An example line of the file, shown in code type. */
   sample?: string;
   disabled?: boolean;
-  onFile: (file: File) => void;
+  /** Takes several files at once, all given to `onFiles`. */
+  multiple?: boolean;
+  onFile?: (file: File) => void;
+  onFiles?: (files: File[]) => void;
 }) {
+  const give = (files: File[]) => {
+    if (!files.length) return;
+    if (multiple) onFiles?.(files);
+    else onFile?.(files[0]!);
+  };
   const id = useId();
   const [over, setOver] = useState(false);
   return (
@@ -38,28 +48,28 @@ export function FileDrop({
       onDrop={(e) => {
         e.preventDefault();
         setOver(false);
-        const file = e.dataTransfer.files[0];
-        if (file && !disabled) onFile(file);
+        if (!disabled) give([...e.dataTransfer.files]);
       }}
     >
       <input
         id={id}
         className="vh"
         type="file"
+        multiple={multiple}
         accept={accept}
         aria-label={name}
         aria-describedby={hint ? `${id}-hint` : undefined}
         disabled={disabled}
         onChange={(e) => {
-          const file = e.target.files?.[0];
+          const files = [...(e.target.files ?? [])];
           e.target.value = "";
-          if (file) onFile(file);
+          give(files);
         }}
       />
       <label htmlFor={id} className="btn" aria-hidden="true">
         {button}
       </label>
-      <span className="drop-or">or drop the file here</span>
+      <span className="drop-or">or drop {multiple ? "files" : "the file"} here</span>
       {hint && (
         <small className="hint" id={`${id}-hint`}>
           {hint}

@@ -525,6 +525,23 @@ span.chip { display: inline-block; min-block-size: 0; font-size: 13px; font-weig
 .correct { margin-inline-start: .5em; font-weight: 800; white-space: nowrap; }
 .correct svg.i { display: inline-block; inline-size: 1em; block-size: 1em; margin-inline-end: .2em; vertical-align: -.12em; }
 
+/* ---------- scanned pages ---------- */
+.scan-sort { list-style: none; margin: 0; padding: 0; }
+.scan-sort > li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s4); padding: var(--s4); background: var(--paper); border-block-start: 1px solid var(--hair); }
+@media (max-width: 800px) { .scan-sort > li { grid-template-columns: minmax(0, 1fr); } }
+.scan-thumb { display: grid; justify-items: center; gap: 4px; padding: 4px; border: 2px solid var(--ink); background: #fff; color: var(--ink); font-weight: 700; cursor: zoom-in; min-inline-size: 0; }
+.scan-thumb img { display: block; inline-size: 96px; block-size: 136px; object-fit: contain; }
+.scan-thumb.big img { inline-size: 100%; block-size: auto; max-block-size: 420px; object-fit: cover; object-position: top; }
+.scan-place { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s3); }
+.scan-place .field:first-child { flex: 1 1 180px; }
+.scan-students { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: var(--s4); }
+.scan-students h3 { margin: 0 0 6px; }
+.scan-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.scan-full { display: block; max-inline-size: 100%; margin: 0 auto var(--s3); border: 1px solid var(--hair); }
+.scan-strip { display: grid; gap: 8px; max-block-size: 60vh; overflow: auto; border: 2px solid var(--ink); background: #fff; }
+.dialog .scan-strip { max-block-size: 42vh; }
+.scan-strip img { display: block; inline-size: 100%; }
+
 /* ---------- accounts ---------- */
 .visit-bar { position: sticky; inset-block-start: 0; z-index: 25; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px var(--s4); padding: 10px 20px; background: var(--todo); color: var(--ink); border-block-end: var(--rule-w) solid var(--ink); }
 .visit-bar p { margin: 0; flex: 1 1 260px; font-weight: 600; }

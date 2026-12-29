@@ -158,6 +158,9 @@ Each Lecturer has an account and can run several Courses. The first is the Admin
 | FR-HW-2a | In a Homework only Course the Lecturer must be able to add a Student's Submission for them at any time, and to remove it with its Review. It is never Late, and the review run doesn't wait for the due date. |
 | FR-HW-2c | In a Homework only Course the Lecturer must be able to print the homework on A4, a copy for each Student or for one, with their name, page number and QR code on every page. It is typeset from the questions with lines to write on, or is the Lecturer's own PDF (up to 10 pages) shrunk to leave room for them. The text of that PDF is copied into the questions for the Lecturer to correct. |
 | FR-HW-2d | The QR code must hold only a random code and the page number, never a name, a student ID or a link. A Student's code for an Assignment stays the same however often it's printed. |
+| FR-HW-2e | In a Homework only Course the Lecturer must be able to add a pile of scanned homework, as PDFs or pictures, in any order and any way up. The browser must split it into pages, read each Homework sheet's QR code, turn the page upright and leave out blank pages, saying how many. No page may go to an outside service. |
+| FR-HW-2f | A Scanned page whose code isn't found, isn't known, is from another Assignment, or repeats a page must be shown to the Lecturer to place or delete, never placed by guessing. The Lecturer must see who has nothing in the pile and which pages are missing, and must confirm the pile before its pages show beside a Student's work. |
+| FR-HW-2g | The Lecturer must be able to delete a Scanned page, or all of an Assignment's. Deleting a Student deletes theirs. |
 | FR-HW-2b | In a Homework only Course the Lecturer must be able to print the Checked Reviews, starting a new page for each Student. The surprising-grade flag, what earns the points and the answer key are never printed. |
 
 **Review run**

@@ -550,6 +550,41 @@ export function lecturerRoutes(deps: AppDeps) {
     .post("/courses/:courseId/assignments/:assignmentId/sheet-codes", requireLecturer, (c) =>
       c.json(deps.homework.sheetCodes(ownAssignment(c).id)),
     )
+    // Scanned pages (#128), one at a time: the browser splits the pile and reads the QR codes.
+    .get("/courses/:courseId/assignments/:assignmentId/scans", requireLecturer, (c) => c.json(deps.homework.scans(ownAssignment(c).id)))
+    .post(
+      "/courses/:courseId/assignments/:assignmentId/scans",
+      requireLecturer,
+      json((b) => ({ imageBase64: str(b.imageBase64), qr: optStr(b.qr) })),
+      async (c) => {
+        const { imageBase64, qr } = c.req.valid("json");
+        const image = new Uint8Array(Buffer.from(imageBase64, "base64"));
+        return c.json(await deps.homework.addScan(ownAssignment(c).id, { image, qr: qr ?? null }), 201);
+      },
+    )
+    .delete("/courses/:courseId/assignments/:assignmentId/scans", requireLecturer, async (c) =>
+      c.json(await deps.homework.deleteScans(ownAssignment(c).id)),
+    )
+    .post("/courses/:courseId/assignments/:assignmentId/scans/confirm", requireLecturer, (c) =>
+      c.json(deps.homework.confirmScans(ownAssignment(c).id)),
+    )
+    .get("/courses/:courseId/assignments/:assignmentId/scans/:scanId/image", requireLecturer, async (c) =>
+      c.body(new Uint8Array(await deps.homework.scanImage(ownAssignment(c).id, idParam(c, "scanId"))), 200, {
+        "Content-Type": "image/jpeg",
+        "X-Content-Type-Options": "nosniff",
+        // The picture of a scan never changes, but it shows a Student's work: this browser only.
+        "Cache-Control": "private, max-age=3600",
+      }),
+    )
+    .patch(
+      "/courses/:courseId/assignments/:assignmentId/scans/:scanId",
+      requireLecturer,
+      json((b) => ({ rosterEntryId: Number(b.rosterEntryId), page: Number(b.page) })),
+      (c) => c.json(deps.homework.placeScan(ownAssignment(c).id, idParam(c, "scanId"), c.req.valid("json"))),
+    )
+    .delete("/courses/:courseId/assignments/:assignmentId/scans/:scanId", requireLecturer, async (c) =>
+      c.json(await deps.homework.deleteScan(ownAssignment(c).id, idParam(c, "scanId"))),
+    )
     // Homework only: the Lecturer hands in for a Student, or takes that back.
     .post(
       "/courses/:courseId/assignments/:assignmentId/submissions",

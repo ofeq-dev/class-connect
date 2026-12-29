@@ -61,6 +61,31 @@ export const sheet = sqliteTable(
   (t) => [uniqueIndex("sheet_assignment_student").on(t.assignmentId, t.rosterEntryId)],
 );
 
+/** One scanned page of homework. Its picture may show a Student's name: only the Lecturer sees it. */
+export const scanPage = sqliteTable(
+  "scan_page",
+  {
+    id: integer("id").primaryKey(),
+    assignmentId: integer("assignment_id")
+      .notNull()
+      .references(() => assignment.id, { onDelete: "cascade" }),
+    /** The order they were scanned in. */
+    position: integer("position").notNull(),
+    /** The JPEG in the File store. */
+    fileHash: text("file_hash").notNull(),
+    /** What its QR code said, if one of ours was read. */
+    code: text("code"),
+    /** Whose it is, by its code or placed by the Lecturer; null while nobody knows. */
+    rosterEntryId: integer("roster_entry_id"),
+    page: integer("page"),
+    /** The code is another Assignment's. Not a foreign key: that one may be deleted. */
+    otherAssignmentId: integer("other_assignment_id"),
+    confirmedAt: integer("confirmed_at", { mode: "timestamp_ms" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (t) => [index("scan_page_assignment").on(t.assignmentId, t.position)],
+);
+
 /** One per Student per Assignment; a replacement overwrites it. Late is worked out from submitted_at and due_at. */
 export const submission = sqliteTable(
   "submission",

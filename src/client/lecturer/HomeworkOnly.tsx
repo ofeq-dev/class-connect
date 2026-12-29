@@ -10,6 +10,7 @@ import { FileDrop } from "../ui/FileDrop";
 import { Plate, Tag } from "../ui/marks";
 import { ErrorPage, Page } from "../ui/Page";
 import { useAssignment, useCourse, useRoster } from "./queries";
+import { ScanStrip, useScans } from "./ScansPage";
 import { CheckedCount } from "./SharePanel";
 
 /*
@@ -37,7 +38,7 @@ export function CheckedTag({ checked, of }: { checked: number; of: number }) {
 /** Hand in a Student's work for them: pasted text or a PDF with text in it. */
 export function HandInDialog({ open, courseId, data, onClose }: { open: boolean; courseId: string; data: AssignmentData; onClose: () => void }) {
   return (
-    <Dialog open={open} onClose={onClose} title="Add a Submission">
+    <Dialog open={open} onClose={onClose} title="Add a Submission" wide>
       {open && <HandInForm courseId={courseId} data={data} onClose={onClose} />}
     </Dialog>
   );
@@ -50,6 +51,8 @@ function HandInForm({ courseId, data, onClose }: { courseId: string; data: Assig
   const [added, setAdded] = useState<string | null>(null);
   const { errors, check, clear, fieldId } = useFormErrors<"student" | "work">();
   const handedIn = new Set(data.submissions.map((s) => s.rosterEntryId));
+  const scans = useScans(courseId, String(data.id)).data;
+  const scanned = new Set(scans?.pages.filter((p) => p.confirmed).map((p) => p.rosterEntryId));
   const waiting = (roster.data ?? []).filter((e) => !handedIn.has(e.id));
 
   const save = useMutation({
@@ -96,10 +99,11 @@ function HandInForm({ courseId, data, onClose }: { courseId: string; data: Assig
             }}
           >
             <option value="">Choose a Student</option>
-            {waiting.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+            {waiting.map((e) => <option key={e.id} value={e.id}>{e.name}{scanned.has(e.id) && " (scanned)"}</option>)}
           </select>
         )}
       </Field>
+      {form.student && <ScanStrip courseId={courseId} assignmentId={data.id} scans={scans} rosterEntryId={Number(form.student)} />}
       {form.file ? (
         <p className="row">
           <span className="grow">{form.file.name}</span>
@@ -126,7 +130,7 @@ function HandInForm({ courseId, data, onClose }: { courseId: string; data: Assig
               name="Their work as a PDF"
               button="Choose PDF…"
               accept="application/pdf,.pdf"
-              hint="A PDF with text in it, up to 10 MB. Photos and scans can’t be read yet."
+              hint="A PDF with text in it, up to 10 MB. For scans, use Scanned pages: they show here while you type."
               onFile={(file) => {
                 setForm((f) => ({ ...f, file }));
                 clear("work");
